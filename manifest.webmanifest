@@ -1,0 +1,28 @@
+{
+  "id": "./",
+  "name": "GX Launcher",
+  "short_name": "GX Launcher",
+  "description": "GX Launcher — browser-based Eaglercraft launcher with offline game clients.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#090909",
+  "theme_color": "#c90000",
+  "orientation": "landscape",
+  "icons": [
+    {
+      "src": "./resources/main.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "categories": [
+    "games",
+    "entertainment"
+  ]
+}

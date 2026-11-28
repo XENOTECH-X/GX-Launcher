@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#c90000">
+  <link rel="manifest" href="./manifest.webmanifest">
   <title>GX-Launcher</title>
   <meta name="description" content="GX-Launcher is a free browser-based Eaglercraft launcher. Play Eaglercraft 1.5.2, 1.8.8 and 1.12 clients, beta clients and servers, with mods, skins and downloads. Minecraft in your browser, no install needed.">
   <meta name="keywords" content="GX-Launcher, GX Launcher, Eaglercraft, Eagler, Eagler launcher, Eagler client, Eagler servers, Eagler mods, Eaglercraft launcher, Eaglercraft client, Eaglercraft clients, Eaglercraft servers, Eaglercraft mods, Eaglercraft skins, Eaglercraft download, Eaglercraft unblocked, Minecraft in browser, play Minecraft online, browser Minecraft, Minecraft web client, Eaglercraft 1.8.8, Eaglercraft 1.5.2, Eaglercraft 1.12, Eaglercraft 1.21, Eaglercraft 26.2, Eaglercraft 26.3, EaglercraftX, Eaglercraft beta client, Minecraft unblocked, WebMC, Web MC, WebMC launcher, WebMC client, eaglercraft.com, eaglercraft">
@@ -86,6 +88,10 @@
         <div class="nav-item" onclick="redirectToDownloads()">
           <svg class="nav-svg" viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="15"/><polyline points="7 10 12 15 17 10"/><line x1="4" y1="19" x2="20" y2="19"/></svg>
           Downloads
+        </div>
+        <div class="nav-item" onclick="window.location.href='offline.html'">
+          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>
+          Offline Setup
         </div>
         <div class="nav-item" onclick="redirectToMods()">
           <svg class="nav-svg" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><polyline points="3 7 12 12 21 7"/><line x1="12" y1="12" x2="12" y2="22"/></svg>
