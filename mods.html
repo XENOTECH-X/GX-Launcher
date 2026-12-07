@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GX-Launcher - Mods</title>
+  <meta name="theme-color" content="#070709">
+  <title>GX-Launcher — Mods</title>
   <link rel="icon" type="image/png" href="resources/main.png">
   <link rel="stylesheet" href="styles.css">
   <script src="script.js" defer></script>
@@ -58,7 +59,7 @@
   <div class="title-bar">
     <div class="title-logo">
       <div class="title-dot"></div>
-      GX-LAUNCHER <span class="ver">2.6</span>
+      GX-LAUNCHER <span class="ver">v3.0.5</span>
     </div>
   </div>
 
@@ -334,7 +335,7 @@ const MODS=[...document.querySelectorAll("#mod-grid .mod-card")].map(el=>{
   return{el,folder:f,key:clean(f)+".js",file:el.dataset.file||f+"/mod.js",
     name:el.querySelector(".mn").textContent,by:(el.querySelector(".by")||{}).textContent||"",desc:(el.querySelector(".md")||{}).textContent||""};
 });
-const MODS_BASE="https://raw.githubusercontent.com/XENOTECH-X/GX-Launcher/main/mods/";
+const MODS_BASE="https://raw.githack.com/XENOTECH-X/GX-Launcher/main/mods/";
 const modPath=p=>MODS_BASE+p.split("/").map(encodeURIComponent).join("/");
 async function fetchMod(m){
   const r=await fetch(modPath(m.file),{cache:"no-store"});

@@ -1,0 +1,32 @@
+name: Deploy part 2 (game files)
+
+# Part 2 of 3: uploads the game/ folder (~2.7GB) as the "site-game"
+# artifact for deploymerge.yml. This workflow does not deploy
+# anything itself; it only stages the big files. Sparse checkout
+# means it only downloads game/, not the rest of the repo.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload-game:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout game files only
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            game
+          sparse-checkout-cone-mode: true
+
+      - name: Upload game artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-game
+          path: game
+          retention-days: 7

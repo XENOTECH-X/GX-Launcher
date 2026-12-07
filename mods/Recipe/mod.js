@@ -16,7 +16,7 @@ function displayMessage(msg) {
     document.body.appendChild(advancement);
 }
 
-fetch("https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.8/recipes.json")
+fetch("https://raw.githack.com/PrismarineJS/minecraft-data/master/data/pc/1.8/recipes.json")
 .then(response => response.json())
 .then(json => recipes = json)
 .then(() => addAllItems())
@@ -156,7 +156,7 @@ function addItem(url, id) {
     let name = String(id).replaceAll('_', ' ');
     item.setAttribute('class', 'item');
     item.setAttribute('itemName', name);
-    item.style.background = `url('${url}'), url('https://raw.githubusercontent.com/kuronekony4n/mcicons/main/assets/itemBg.png')`;
+    item.style.background = `url('${url}'), url('https://raw.githack.com/kuronekony4n/mcicons/main/assets/itemBg.png')`;
     item.style.backgroundSize = "75% 75%, cover";
     item.style.backgroundPosition = "center";
     item.style.backgroundRepeat = "no-repeat";
@@ -230,10 +230,10 @@ function addAllItems() {
         let name = ModAPI.getItemById(item);
         let url = "";
         if (exceptions[name]) {
-            url = `https://raw.githubusercontent.com/kuronekony4n/mcicons/main/icons-1.21-thumb/${exceptions[name]}.png`;
+            url = `https://raw.githack.com/kuronekony4n/mcicons/main/icons-1.21-thumb/${exceptions[name]}.png`;
         } else {
             if (name != undefined) {
-                url = `https://raw.githubusercontent.com/kuronekony4n/mcicons/main/icons-1.21-thumb/${name}.png`;
+                url = `https://raw.githack.com/kuronekony4n/mcicons/main/icons-1.21-thumb/${name}.png`;
             } else {
                 url = `https://static.wikia.nocookie.net/minecraft_gamepedia/images/b/b5/Missing_Texture_JE4.png`;
             }

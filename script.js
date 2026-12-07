@@ -1,5 +1,5 @@
 /* ============================================================
-   GX-LAUNCHER 2.4 SCRIPT
+   GX-LAUNCHER 3.0 SCRIPT
    ============================================================ */
 
 // ===== STORAGE HELPERS =====
@@ -49,22 +49,23 @@ function setLoadingBar(pct) {
 
 // ===== THEME SYSTEM =====
 const GX_THEMES = {
-    'default':  { '--accent':'#cc0000','--accent-hi':'#ff2222','--accent-dim':'#7a0000','--accent-glow':'rgba(200,0,0,0.22)','--border':'#2a2a2a','--border2':'#8a0000','--bg':'#070707','--bg2':'#0b0b0b','--bg3':'#101010','--panel':'#0d0d0d' },
-    'green':    { '--accent':'#00cc44','--accent-hi':'#00ff55','--accent-dim':'#006622','--accent-glow':'rgba(0,180,60,0.18)','--border':'#2a2a2a','--border2':'#00802b','--bg':'#070707','--bg2':'#0b0b0b','--bg3':'#101010','--panel':'#0d0d0d' },
-    'blood':    { '--accent':'#cc0000','--accent-hi':'#ff4444','--accent-dim':'#800000','--accent-glow':'rgba(200,0,0,0.22)','--border2':'#4a0000','--bg':'#080000','--bg2':'#0d0000','--bg3':'#120000','--panel':'#0f0000' },
-    'midnight': { '--accent':'#5566ff','--accent-hi':'#7788ff','--accent-dim':'#2233bb','--accent-glow':'rgba(80,100,255,0.18)','--border2':'#1a2050','--bg':'#070710','--bg2':'#0c0c1a','--bg3':'#111125','--panel':'#0e0e1e' },
-    'ash':      { '--accent':'#999999','--accent-hi':'#cccccc','--accent-dim':'#555555','--accent-glow':'rgba(150,150,150,0.15)','--border2':'#404040' },
-    'amber':    { '--accent':'#cc7700','--accent-hi':'#ffaa00','--accent-dim':'#7a4400','--accent-glow':'rgba(200,120,0,0.18)','--border2':'#3a2200','--bg':'#090600','--bg2':'#100d00','--bg3':'#181200','--panel':'#130f00' },
-    'blue':       { '--accent':'#3d8bff','--accent-hi':'#6aa8ff','--accent-dim':'#1c4a99','--accent-glow':'rgba(60,130,255,0.18)','--border':'#2a2a2a','--border2':'#2563c4','--bg':'#070707','--bg2':'#0b0b0b','--bg3':'#101010','--panel':'#0d0d0d' },
-    'amber-grey': { '--accent':'#e07b00','--accent-hi':'#ffa326','--accent-dim':'#8a4a00','--accent-glow':'rgba(224,123,0,0.18)','--border':'#2a2a2a','--border2':'#a85a00','--bg':'#070707','--bg2':'#0b0b0b','--bg3':'#101010','--panel':'#0d0d0d' },
-    'matrix':     { '--accent':'#00cc44','--accent-hi':'#00ff55','--accent-dim':'#006622','--accent-glow':'rgba(0,180,60,0.15)','--bg':'#010a04','--bg2':'#04110a','--bg3':'#07180e','--panel':'#05130a','--border':'#12331f','--border2':'#003318','--text':'#9fd9b0','--text-dim':'#2f6b44','--text-bright':'#d6ffe3' },
-    'light':      { '--accent':'#cc0000','--accent-hi':'#e01010','--accent-dim':'#e8a0a0','--accent-glow':'rgba(200,0,0,0.12)','--bg':'#f1f1f1','--bg2':'#e7e7e7','--bg3':'#dddddd','--panel':'#fafafa','--border':'#cfcfcf','--border2':'#b5b5b5','--scroll':'#b5b5b5','--line2':'#b5b5b5','--text':'#333333','--text-dim':'#7a7a7a','--text-bright':'#111111','--hover':'rgba(0,0,0,0.05)' },
+    'default':  { '--accent':'#e10600','--accent-hi':'#ff2b1f','--accent-dim':'#8f0400','--accent-glow':'rgba(225,6,0,0.20)','--accent-grad':'linear-gradient(135deg,#ff2b1f 0%,#e10600 45%,#a30400 100%)','--border':'#232329','--border2':'#7a100c','--bg':'#070709','--bg2':'#0b0b0e','--bg3':'#101014','--panel':'#0d0d11','--panel-2':'#121218','--glass':'rgba(13,13,17,0.78)' },
+    'green':    { '--accent':'#00cc44','--accent-hi':'#00ff55','--accent-dim':'#006622','--accent-glow':'rgba(0,180,60,0.18)','--border':'#2a2a2a','--border2':'#00802b','--bg':'#070707','--bg2':'#0b0b0b','--bg3':'#101010','--panel':'#0d0d0d','--accent-grad':'linear-gradient(135deg,#00ff55 0%,#00cc44 45%,#00802b 100%)' },
+    'blood':    { '--accent':'#cc0000','--accent-hi':'#ff4444','--accent-dim':'#800000','--accent-glow':'rgba(200,0,0,0.22)','--border2':'#4a0000','--bg':'#080000','--bg2':'#0d0000','--bg3':'#120000','--panel':'#0f0000','--accent-grad':'linear-gradient(135deg,#ff4444 0%,#cc0000 45%,#800000 100%)' },
+    'midnight': { '--accent':'#5566ff','--accent-hi':'#7788ff','--accent-dim':'#2233bb','--accent-glow':'rgba(80,100,255,0.18)','--border2':'#1a2050','--bg':'#070710','--bg2':'#0c0c1a','--bg3':'#111125','--panel':'#0e0e1e','--accent-grad':'linear-gradient(135deg,#7788ff 0%,#5566ff 45%,#2233bb 100%)' },
+    'ash':      { '--accent':'#999999','--accent-hi':'#cccccc','--accent-dim':'#555555','--accent-glow':'rgba(150,150,150,0.15)','--border2':'#404040','--accent-grad':'linear-gradient(135deg,#cccccc 0%,#999999 45%,#666666 100%)' },
+    'amber':    { '--accent':'#cc7700','--accent-hi':'#ffaa00','--accent-dim':'#7a4400','--accent-glow':'rgba(200,120,0,0.18)','--border2':'#3a2200','--bg':'#090600','--bg2':'#100d00','--bg3':'#181200','--panel':'#130f00','--accent-grad':'linear-gradient(135deg,#ffaa00 0%,#cc7700 45%,#8a4d00 100%)' },
+    'blue':       { '--accent':'#3d8bff','--accent-hi':'#6aa8ff','--accent-dim':'#1c4a99','--accent-glow':'rgba(60,130,255,0.18)','--border':'#2a2a2a','--border2':'#2563c4','--bg':'#070707','--bg2':'#0b0b0b','--bg3':'#101010','--panel':'#0d0d0d','--accent-grad':'linear-gradient(135deg,#6aa8ff 0%,#3d8bff 45%,#1c4a99 100%)' },
+    'amber-grey': { '--accent':'#e07b00','--accent-hi':'#ffa326','--accent-dim':'#8a4a00','--accent-glow':'rgba(224,123,0,0.18)','--border':'#2a2a2a','--border2':'#a85a00','--bg':'#070707','--bg2':'#0b0b0b','--bg3':'#101010','--panel':'#0d0d0d','--accent-grad':'linear-gradient(135deg,#ffa326 0%,#e07b00 45%,#9a5600 100%)' },
+    'matrix':     { '--accent':'#00cc44','--accent-hi':'#00ff55','--accent-dim':'#006622','--accent-glow':'rgba(0,180,60,0.15)','--bg':'#010a04','--bg2':'#04110a','--bg3':'#07180e','--panel':'#05130a','--panel-2':'#071a0d','--glass':'rgba(5,19,10,0.78)','--border':'#12331f','--border2':'#003318','--text':'#9fd9b0','--text-dim':'#2f6b44','--text-bright':'#d6ffe3','--accent-grad':'linear-gradient(135deg,#00ff55 0%,#00cc44 45%,#006622 100%)' },
+    'light':      { '--accent':'#cc0000','--accent-hi':'#e01010','--accent-dim':'#e8a0a0','--accent-glow':'rgba(200,0,0,0.12)','--bg':'#f1f1f1','--bg2':'#e7e7e7','--bg3':'#dddddd','--panel':'#fafafa','--panel-2':'#f0f0f0','--glass':'rgba(250,250,250,0.82)','--border':'#cfcfcf','--border2':'#b5b5b5','--scroll':'#b5b5b5','--line2':'#b5b5b5','--text':'#333333','--text-dim':'#7a7a7a','--text-bright':'#111111','--hover':'rgba(0,0,0,0.05)','--accent-grad':'linear-gradient(135deg,#e01010 0%,#cc0000 45%,#a30000 100%)' },
 };
 const GX_DEFAULTS = {
-    '--accent':'#cc0000','--accent-hi':'#ff2222','--accent-dim':'#7a0000',
-    '--accent-glow':'rgba(180,0,0,0.18)','--bg':'#0a0a0a','--bg2':'#111111',
-    '--bg3':'#181818','--panel':'#141414','--border2':'#404040',
-    '--border':'#2a2a2a','--scroll':'#404040','--line2':'#404040','--text':'#cccccc','--text-dim':'#555555','--text-bright':'#eeeeee','--hover':'rgba(255,255,255,0.035)'
+    '--accent':'#e10600','--accent-hi':'#ff2b1f','--accent-dim':'#8f0400',
+    '--accent-glow':'rgba(225,6,0,0.20)','--accent-grad':'linear-gradient(135deg,#ff2b1f 0%,#e10600 45%,#a30400 100%)',
+    '--bg':'#070709','--bg2':'#0b0b0e','--bg3':'#101014','--panel':'#0d0d11','--panel-2':'#121218','--glass':'rgba(13,13,17,0.78)',
+    '--border':'#232329','--border2':'#7a100c','--scroll':'#3a3a42','--line2':'#2c2c33',
+    '--text':'#c9c9d1','--text-dim':'#7d7d88','--text-bright':'#f4f4f6','--hover':'rgba(255,255,255,0.045)'
 };
 
 function applyTheme(name) {
@@ -72,6 +73,7 @@ function applyTheme(name) {
     for (const [k, v] of Object.entries(GX_DEFAULTS)) root.style.setProperty(k, v);
     const t = GX_THEMES[name] || {};
     for (const [k, v] of Object.entries(t)) root.style.setProperty(k, v);
+    try { root.dataset.theme = name; } catch(e) {}
     setCookie('launcherTheme', name, 365);
     document.querySelectorAll('.theme-swatch').forEach(s => {
         s.classList.toggle('selected', s.dataset.themeName === name);
@@ -101,6 +103,7 @@ function toggleVersionDropdown() {
 }
 
 function filterVersionDropdown(input) {
+    document.querySelectorAll('.version-option.kbd-active').forEach(o => o.classList.remove('kbd-active'));
     const dd = document.getElementById('version-dropdown');
     if (!dd) return;
     const query = input.value.trim().toLowerCase();
@@ -113,7 +116,7 @@ function filterVersionDropdown(input) {
             currentGroup = el;
             groupHasMatch = false;
         } else {
-            const text = el.textContent.toLowerCase();
+            const text = (el.textContent + ' ' + (el.getAttribute('onclick') || '')).toLowerCase();
             const match = !query || text.includes(query);
             el.style.display = match ? '' : 'none';
             if (match) groupHasMatch = true;
@@ -158,14 +161,149 @@ function selectVersion(path, label, isWasm) {
     document.getElementById('version-select')?.classList.remove('open');
     const btn = document.getElementById('play-btn');
     if (btn) btn.disabled = false;
-    document.querySelectorAll('.version-option').forEach(o => o.classList.remove('active-ver'));
-    if (event && event.currentTarget) event.currentTarget.classList.add('active-ver');
+    const _ipb = document.getElementById('play-inpage-btn');
+    if (_ipb) _ipb.disabled = false;
+    document.querySelectorAll('.version-option').forEach(o => { o.classList.remove('active-ver'); o.classList.remove('kbd-active'); });
+    let _marked = false;
+    try {
+        const _ct = (window.event && window.event.currentTarget) || null;
+        if (_ct && _ct.classList && _ct.classList.contains('version-option')) { _ct.classList.add('active-ver'); _marked = true; }
+    } catch(e) {}
+    if (!_marked) {
+        const _needle = "'" + path + "'";
+        document.querySelectorAll('.version-option').forEach(o => {
+            if (!_marked && (o.getAttribute('onclick') || '').indexOf(_needle) > -1) { o.classList.add('active-ver'); _marked = true; }
+        });
+    }
+    gxRememberVersion(path, label, isWasm);
     const method = getEffectiveLaunchMethod();
     const modeLabels = { regular:'REGULAR', 'about-blank':'ABOUT:BLANK', 'data-uri':'DATA URI', blob:'BLOB URL', popup:'POPUP' };
     const badge = document.getElementById('mode-badge-text');
     if (badge) badge.textContent = modeLabels[method] || method.toUpperCase();
     setStatus('VERSION: <span class="hl">' + label + '</span>');
 }
+
+
+// ===== LAST VERSION + RECENTS + QUICK LAUNCH (3.0) =====
+function gxRememberVersion(path, label, isWasm) {
+    try { _lsSet('gxLastVersion', JSON.stringify({ path: path, label: label, wasm: !!isWasm })); } catch(e) {}
+}
+function gxFindVersionOption(path) {
+    const needle = "'" + path + "'";
+    let found = null;
+    document.querySelectorAll('.version-option').forEach(o => {
+        if (!found && (o.getAttribute('onclick') || '').indexOf(needle) > -1) found = o;
+    });
+    return found;
+}
+function gxRestoreLastVersion() {
+    let saved = null;
+    try { saved = JSON.parse(_lsGet('gxLastVersion') || 'null'); } catch(e) {}
+    if (!saved || !saved.path) return;
+    if (!gxFindVersionOption(saved.path)) return; // not offered on this page (e.g. a client picked on index)
+    _selectedVersion = saved.path;
+    const lbl = document.getElementById('version-label');
+    if (lbl) lbl.textContent = saved.label || saved.path;
+    const btn = document.getElementById('play-btn');
+    if (btn) btn.disabled = false;
+    const _ipb = document.getElementById('play-inpage-btn');
+    if (_ipb) _ipb.disabled = false;
+    document.querySelectorAll('.version-option').forEach(o => o.classList.remove('active-ver'));
+    const opt = gxFindVersionOption(saved.path);
+    if (opt) opt.classList.add('active-ver');
+    const method = getEffectiveLaunchMethod();
+    const modeLabels = { regular:'REGULAR', 'about-blank':'ABOUT:BLANK', 'data-uri':'DATA URI', blob:'BLOB URL', popup:'POPUP' };
+    const badge = document.getElementById('mode-badge-text');
+    if (badge) badge.textContent = modeLabels[method] || method.toUpperCase();
+}
+function gxGetRecent() {
+    try { const r = JSON.parse(_lsGet('gxRecent') || '[]'); return Array.isArray(r) ? r : []; } catch(e) { return []; }
+}
+function gxRecordRecent(path, label) {
+    if (!path || path.indexOf('custom:') === 0) return;
+    const active = document.querySelector('.version-option.active-ver');
+    const wasm = !!(active && active.querySelector('.version-badge.wasm'));
+    let list = gxGetRecent().filter(r => r.path !== path);
+    list.unshift({ path: path, label: label || path, wasm: wasm, ts: Date.now() });
+    list = list.slice(0, 6);
+    try { _lsSet('gxRecent', JSON.stringify(list)); } catch(e) {}
+    gxRenderRecent();
+}
+function gxClearRecent() {
+    try { _lsSet('gxRecent', '[]'); } catch(e) {}
+    gxRenderRecent();
+}
+function gxRenderRecent() {
+    const wrap = document.getElementById('recent-wrap');
+    const box = document.getElementById('recent-chips');
+    if (!wrap || !box) return;
+    const list = gxGetRecent();
+    box.textContent = '';
+    if (!list.length) { wrap.style.display = 'none'; return; }
+    wrap.style.display = '';
+    list.forEach(r => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'recent-chip';
+        chip.title = 'Launch ' + r.label;
+        const dot = document.createElement('span'); dot.className = 'rc-dot';
+        const txt = document.createElement('span'); txt.textContent = r.label;
+        chip.appendChild(dot); chip.appendChild(txt);
+        chip.addEventListener('click', () => quickLaunch(r.path, r.label, r.wasm));
+        box.appendChild(chip);
+    });
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'recent-chip';
+    clear.title = 'Clear recent launches';
+    const cx = document.createElement('span'); cx.className = 'rc-clear'; cx.textContent = '× CLEAR';
+    clear.appendChild(cx);
+    clear.addEventListener('click', gxClearRecent);
+    box.appendChild(clear);
+}
+// One-click launch from hero cards / recent chips: select, then launch.
+function quickLaunch(path, label, isWasm) {
+    selectVersion(path, label, isWasm);
+    playGame();
+}
+
+// Keyboard: Ctrl/Cmd+K focuses version search; arrows + Enter drive the open dropdown.
+function gxMoveVersionSelection(dir) {
+    const opts = Array.prototype.slice.call(document.querySelectorAll('.version-option'))
+        .filter(o => o.style.display !== 'none');
+    if (!opts.length) return;
+    let i = -1;
+    opts.forEach((o, idx) => { if (o.classList.contains('kbd-active')) i = idx; });
+    i = (i < 0) ? (dir > 0 ? 0 : opts.length - 1) : Math.min(opts.length - 1, Math.max(0, i + dir));
+    opts.forEach(o => o.classList.remove('kbd-active'));
+    const el = opts[i];
+    el.classList.add('kbd-active');
+    try { el.scrollIntoView({ block: 'nearest' }); } catch(e) {}
+}
+document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+        const dd = document.getElementById('version-dropdown');
+        const search = document.getElementById('version-search');
+        if (dd && search) {
+            e.preventDefault();
+            if (!dd.classList.contains('open')) toggleVersionDropdown();
+            setTimeout(() => { search.focus(); search.select(); }, 0);
+        } else {
+            const alt = document.getElementById('dl-search');
+            if (alt) { e.preventDefault(); alt.focus(); alt.select(); }
+        }
+        return;
+    }
+    const dd = document.getElementById('version-dropdown');
+    if (!dd || !dd.classList.contains('open')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        gxMoveVersionSelection(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Enter') {
+        const act = dd.querySelector('.version-option.kbd-active');
+        if (act) { e.preventDefault(); act.click(); }
+    }
+});
 
 document.addEventListener('click', e => {
     if (!e.target.closest('.version-wrapper')) {
@@ -283,6 +421,70 @@ const GX_SOURCES = [
     // 'https://raw.githack.com/SOME-OTHER-ACCOUNT/GX-Launcher/main',
 ];
 
+// Remote-only builds: single-file clients hosted in the
+// MilkdromedaStudios/all-of-eaglercraft archive. The launcher folder
+// (game/<folder>/) holds just a favicon.png logo; the game file itself
+// is fetched from the archive at launch time, like the GX_SOURCES mirrors.
+const GX_EXTERNAL = {
+    'Aerospace Client 26.3': 'Aerospace Client 26.3.html',
+    'ForestX Client': 'ForestX Client.html',
+    'Wurst Client': 'Wurst Client.html',
+    'Nit Client': 'Nit Client.html',
+    'Nova Client': 'Nova Client.html',
+    'Mega Client': 'Mega Client.html',
+    'Kerosene Client': 'Kerosene Client.html',
+    'Camo Client': 'Camo Client.html',
+    'Lambda Client': 'Lambda Client.html',
+    'Zeta Client': 'Zeta Client.html',
+    'Solar Client': 'Solar Client.html',
+    'Justin Client': 'Justin Client.html',
+    'Pi Client': 'Pi Client.html',
+    'UwU Client': 'UwU Client.html',
+    '3TERN4L Client': '3TERN4L Client V2.1.html',
+    'Prism Client': 'Prism Client.html',
+    'Reborn Client': 'Reborn Client.html',
+    'Starlike Client': 'Starlike Client.html',
+    'Archimedes Client': 'Archimedes Client.html',
+    'CoderCraft': 'CoderCraft.html',
+    'DeathClient': 'DeathClient 1.4.1 1.8 WASM.html',
+    'EntropyX': 'EntropyX 1.8 WASM.html',
+    'AutoClient': 'AutoClient.html',
+    'Shadow Client 4.0': 'Shadow Client 4.0.html',
+    'SkyFactory': 'Eaglercraft Skyfactory.html',
+    'Eaglercraft Ultimate': 'Eaglercraft Ultimate.html',
+    'Eaglercraft Explore': 'Eaglercraft WASM JSPI Explore.html',
+    'Eaglercraft Lite': 'Eaglercraft WASM JSPI Lite.html',
+    'Eaglercraft Magic': 'Eaglercraft WASM JSPI Magic.html',
+    'Eaglercraft Tech': 'Eaglercraft WASM JSPI Tech.html',
+    'Eagler Modpack 1.12.2': 'Eagler Modpack 1.12.2 New.html',
+    'Immersive Engineering': 'Immersive Engineering 1.12 New.html',
+    'JEI Biomes O Plenty': 'JEI Biomes O Plenty 1.8.8.html',
+    'EaglerCreate': 'EaglerCreate fast WASM.html',
+    'Eagler Modpack': 'Eaglercraft Vanilla.html',
+    'Weird Chest Thing': 'Eaglercraft Weird Chest Thing.html',
+    '1.17-wasm': 'Eaglercraft 1.17.html',
+    '1.11.2': 'Eaglercraft 1.11.2.html',
+    '1.7.10-wasm': 'EaglercraftX 1.7.10 WASM.html',
+    '1.5.2-legacy': 'Eaglercraft 1.5.2 Legacy.html',
+    'EVILcraft': 'EVILcraft 1.21.11.html',
+    'TungSahur': 'TungSahur1.21.11.html',
+    'NX Mobile': 'NX Eaglercraft Mobile 1.21.11 WASM.html',
+    '26.2 Modded': 'Eaglercraft 26.2 Modded.html',
+    'Aether 1.14.4': 'Eaglercraft 1.14 Aether.html',
+    'Winston Horror': 'Eaglercraft IR Winston Horror.html',
+    'Custom 1.12.2 Beta': 'Eaglercraft Custom 1.12.2 Beta.html',
+    'EaglercraftZ 1.20': 'EaglercraftZ 1.20u3 WASM.html',
+    'EaglercraftZ 1.20 Beta': 'EaglercraftZ 1.20 u4 Beta Intl.html',
+};
+function gxExternalUrls(folder) {
+    const f = GX_EXTERNAL[folder];
+    if (!f) return [];
+    const enc = f.split('/').map(encodeURIComponent).join('/');
+    // raw.githack only: raw.githubusercontent.com refuses connections
+    // for some networks, and githack serves the same repo files.
+    return ['https://raw.githack.com/MilkdromedaStudios/all-of-eaglercraft/main/' + enc];
+}
+
 function gxBuildUrl(base, folder) {
     return base + '/game/' + folder.split('/').map(encodeURIComponent).join('/') + '/index.html';
 }
@@ -296,7 +498,15 @@ async function resolveGameUrl(folder) {
     try {
         const res = await fetch(localUrl, { method: 'HEAD' });
         if (res.ok) return localUrl;
-    } catch (e) { /* fall through to mirrors */ }
+    } catch (e) { /* fall through to remote sources */ }
+
+    const extUrls = gxExternalUrls(folder);
+    for (const url of extUrls) {
+        try {
+            const res = await fetch(url, { method: 'HEAD' });
+            if (res.ok) return url;
+        } catch (e) { /* try next source */ }
+    }
 
     for (const base of GX_SOURCES) {
         const url = gxBuildUrl(base, folder);
@@ -305,9 +515,9 @@ async function resolveGameUrl(folder) {
             if (res.ok) return url;
         } catch (e) { /* try next source */ }
     }
-    // Everything failed — return the first mirror anyway so the user gets
+    // Everything failed — return the first candidate anyway so the user gets
     // a real error instead of nothing happening.
-    return gxBuildUrl(GX_SOURCES[0], folder);
+    return extUrls[0] || gxBuildUrl(GX_SOURCES[0], folder);
 }
 
 // ===== MOD COMPATIBILITY WARNING =====
@@ -344,10 +554,68 @@ async function warnIfModsWontWork() {
     showToast('Warning: your ' + n + ' installed mod' + (n === 1 ? '' : 's') + " won't work on " + name + '. Mods only work on EFI 1.12.2 and EFI 1.8.8.', true, 8000);
 }
 
+
+// ===== IN-PAGE PLAYER (popup-blocked fallback + explicit Play in page) =====
+// Some browsers/contexts (embedded previews, strict popup settings) block
+// window.open. gxLaunchUrl tries a real pop-up first and falls back to
+// playing in a full-page overlay iframe inside the launcher itself.
+function gxCurrentLabel() {
+    const el = document.getElementById('version-label');
+    const t = el ? el.textContent.trim() : '';
+    return t || _selectedVersion || 'GX-Launcher';
+}
+function gxCloseInPage() {
+    document.getElementById('gx-player-overlay')?.remove();
+}
+function gxOpenInPage(url, title) {
+    gxCloseInPage();
+    const ov = document.createElement('div');
+    ov.className = 'gx-player-overlay';
+    ov.id = 'gx-player-overlay';
+    const bar = document.createElement('div');
+    bar.className = 'gx-player-bar';
+    const t = document.createElement('span');
+    t.className = 'gx-player-title';
+    t.textContent = title || 'GX-Launcher';
+    const btns = document.createElement('div');
+    btns.className = 'gx-player-btns';
+    const mk = (label, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'gx-player-btn'; b.textContent = label;
+        b.addEventListener('click', fn);
+        return b;
+    };
+    btns.appendChild(mk('Open in new tab', () => { try { window.open(url, '_blank'); } catch(e) {} }));
+    btns.appendChild(mk('Fullscreen', () => { try { ov.requestFullscreen?.().catch(() => {}); } catch(e) {} }));
+    btns.appendChild(mk('Close', gxCloseInPage));
+    bar.appendChild(t); bar.appendChild(btns);
+    const fr = document.createElement('iframe');
+    fr.className = 'gx-player-frame';
+    fr.title = title || 'Game';
+    fr.setAttribute('allow', 'fullscreen; autoplay; clipboard-write; gamepad');
+    fr.src = url;
+    ov.appendChild(bar); ov.appendChild(fr);
+    document.body.appendChild(ov);
+    setTimeout(() => { try { fr.contentWindow?.focus(); } catch(e) {} }, 60);
+}
+function gxLaunchUrl(url, title, features) {
+    let w = null;
+    try { w = features ? window.open(url, '_blank', features) : window.open(url, '_blank'); } catch(e) {}
+    if (!w) {
+        gxOpenInPage(url, title);
+        showToast('Pop-up was blocked — playing in page instead.');
+    }
+    return w;
+}
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('gx-player-overlay')) gxCloseInPage();
+});
+
 // ===== LAUNCH LOGIC =====
-async function playGame() {
-    if (window._customActive && window._customHtml) { return playCustom(); }
+async function playGame(inPage) {
+    if (window._customActive && window._customHtml) { return playCustom(inPage); }
     if (!_selectedVersion) { showToast('Select a version first.', true); return; }
+    try { const _lbl = document.getElementById('version-label'); gxRecordRecent(_selectedVersion, (_lbl && _lbl.textContent.trim()) || _selectedVersion); } catch(e) {}
     await warnIfModsWontWork();
 
     // HARD OVERRIDE: on Cloudflare Workers (*.workers.dev), always use blob.
@@ -360,13 +628,35 @@ async function playGame() {
     const popupFeatures = 'width=1280,height=720,toolbar=0,menubar=0,location=0,status=0';
     const wispOn = isWispEnabled();
 
+    // Explicit "Play in page": never opens a pop-up window.
+    if (inPage) {
+        const label = gxCurrentLabel();
+        if (method === 'regular' || method === 'popup') {
+            gxOpenInPage(absUrl, label);
+            setStatus('PLAYING IN PAGE: <span class="hl">' + label + '</span>');
+        } else {
+            setStatus('PREPARING IN-PAGE GAME...');
+            try {
+                let html = await _fetchWithProgress(absUrl);
+                if (wispOn) { try { html = await injectWispIntoHtml(html); } catch(e) { showToast('WISP failed (' + e.message + ') — launching without WISP.', true); } }
+                try { html = await injectServersIntoHtml(html); } catch(e) {}
+                gxOpenInPage(URL.createObjectURL(new Blob([html], { type: 'text/html' })), label);
+                setStatus('PLAYING IN PAGE: <span class="hl">' + label + '</span>');
+            } catch(e) {
+                gxOpenInPage(absUrl, label);
+                setStatus('PLAYING IN PAGE: <span class="hl">' + label + '</span>');
+            }
+        }
+        return;
+    }
+
     // Regular mode: always open the real URL directly.
     // WISP injection requires fetching/rewriting HTML and is not compatible with regular mode.
     if (method === 'regular') {
         if (wispOn) {
             showToast('WISP injection is not supported in Regular mode — use Blob or About:Blank instead.', true);
         }
-        window.open(absUrl, '_blank');
+        gxLaunchUrl(absUrl, gxCurrentLabel());
         setStatus('LAUNCHED');
         return;
     }
@@ -377,14 +667,12 @@ async function playGame() {
         _fetchWithProgress(absUrl).then(html => injectWispIntoHtml(html)).then(html => injectServersIntoHtml(html)).then(html => {
             const blob = new Blob([html], { type: 'text/html' });
             const blobUrl = URL.createObjectURL(blob);
-            const w = window.open(blobUrl, '_blank', popupFeatures);
-            if (!w) showToast('Popup blocked — allow popups for this site.', true);
+            gxLaunchUrl(blobUrl, gxCurrentLabel(), popupFeatures);
             setStatus('LAUNCHED WITH <span class="hl">WISP + POPUP</span>');
         }).catch(err => {
             showToast('WISP failed (' + err.message + ') — launching without WISP.', true);
             setStatus('WISP ERROR — LAUNCHING WITHOUT WISP');
-            const w = window.open(absUrl, '_blank', popupFeatures);
-            if (!w) showToast('Popup blocked — allow popups for this site.', true);
+            gxLaunchUrl(absUrl, gxCurrentLabel(), popupFeatures);
         });
         return;
     }
@@ -394,8 +682,7 @@ async function playGame() {
 
 
     if (method === 'popup') {
-        const w = window.open(absUrl, '_blank', popupFeatures);
-        if (!w) showToast('Popup blocked — allow popups for this site.', true);
+        gxLaunchUrl(absUrl, gxCurrentLabel(), popupFeatures);
 
     } else if (method === 'about-blank') {
         _fetchWithProgress(absUrl).then(html => {
@@ -404,7 +691,7 @@ async function playGame() {
             return injectServersIntoHtml(html);
         }).then(html => {
             const win = window.open('', '_blank');
-            if (!win) { showToast('Popup blocked.', true); return; }
+            if (!win) { gxOpenInPage(URL.createObjectURL(new Blob([html], { type: 'text/html' })), gxCurrentLabel()); showToast('Pop-up was blocked — playing in page instead.'); return; }
             win.document.open();
             win.document.write(html);
             win.document.close();
@@ -417,7 +704,7 @@ async function playGame() {
                 setStatus('WISP ERROR — LAUNCHING WITHOUT WISP');
                 _fetchWithProgress(absUrl).then(html => injectServersIntoHtml(html)).then(html => {
                     const win = window.open('', '_blank');
-                    if (!win) { showToast('Popup blocked.', true); return; }
+                    if (!win) { gxOpenInPage(URL.createObjectURL(new Blob([html], { type: 'text/html' })), gxCurrentLabel()); showToast('Pop-up was blocked — playing in page instead.'); return; }
                     win.document.open();
                     win.document.write(html);
                     win.document.close();
@@ -440,7 +727,7 @@ async function playGame() {
         }).then(html => {
             const blob    = new Blob([html], { type: 'text/html' });
             const blobUrl = URL.createObjectURL(blob);
-            window.open(blobUrl, '_blank');
+            gxLaunchUrl(blobUrl, gxCurrentLabel());
             setStatus(wispOn
                 ? 'LAUNCHED AS <span class="hl">BLOB + WISP</span>'
                 : 'LAUNCHED AS <span class="hl">BLOB URL</span>');
@@ -451,7 +738,7 @@ async function playGame() {
                 _fetchWithProgress(absUrl).then(html => injectServersIntoHtml(html)).then(html => {
                     const blob = new Blob([html], { type: 'text/html' });
                     const blobUrl = URL.createObjectURL(blob);
-                    window.open(blobUrl, '_blank');
+                    gxLaunchUrl(blobUrl, gxCurrentLabel());
                     setStatus('LAUNCHED AS <span class="hl">BLOB URL</span>');
                 }).catch(err2 => {
                     showToast('Fetch failed: ' + err2.message, true);
@@ -874,6 +1161,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Restore UI scale
     loadUiScale();
+
+    // 3.0: restore last picked version (if offered on this page) + recent chips
+    try { gxRestoreLastVersion(); } catch(e) {}
+    try { gxRenderRecent(); } catch(e) {}
 });
 
 // ===== CUSTOM HTML UPLOAD =====
@@ -902,11 +1193,13 @@ async function onCustomHtml(input) {
     document.querySelectorAll('.version-option').forEach(o => o.classList.remove('active-ver'));
     const btn = document.getElementById('play-btn');
     if (btn) btn.disabled = false;
+    const _ipb = document.getElementById('play-inpage-btn');
+    if (_ipb) _ipb.disabled = false;
     const safe = f.name.replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
     setStatus('CUSTOM GAME: <span class="hl">' + safe + '</span>');
 }
 
-async function playCustom() {
+async function playCustom(inPage) {
     const method = getEffectiveLaunchMethod();
     const wispOn = isWispEnabled();
     const name = window._customName || 'custom.html';
@@ -920,18 +1213,18 @@ async function playCustom() {
     try { html = await injectServersIntoHtml(html); } catch (e) { /* launch as-is */ }
 
     // An uploaded file has no URL of its own, so every mode except about:blank runs it from a blob URL.
-    if (method === 'about-blank') {
+    if (inPage) {
+        gxOpenInPage(URL.createObjectURL(new Blob([html], { type: 'text/html' })), 'Custom: ' + name);
+    } else if (method === 'about-blank') {
         const win = window.open('', '_blank');
-        if (!win) { showToast('Popup blocked.', true); return; }
+        if (!win) { gxOpenInPage(URL.createObjectURL(new Blob([html], { type: 'text/html' })), 'Custom: ' + name); showToast('Pop-up was blocked — playing in page instead.'); return; }
         win.document.open();
         win.document.write(html);
         win.document.close();
     } else {
         const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-        const w = method === 'popup'
-            ? window.open(blobUrl, '_blank', 'width=1280,height=720,toolbar=0,menubar=0,location=0,status=0')
-            : window.open(blobUrl, '_blank');
-        if (!w) { showToast('Popup blocked — allow popups for this site.', true); return; }
+        if (method === 'popup') gxLaunchUrl(blobUrl, 'Custom: ' + name, 'width=1280,height=720,toolbar=0,menubar=0,location=0,status=0');
+        else gxLaunchUrl(blobUrl, 'Custom: ' + name);
     }
     const safe = name.replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
     setStatus('LAUNCHED <span class="hl">CUSTOM: ' + safe + '</span>');
