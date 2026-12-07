@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GX-Launcher</title>
+  <meta name="theme-color" content="#070709">
+  <title>GX-Launcher — Eaglercraft Clients</title>
   <link rel="icon" type="image/png" href="resources/main.png">
   <link rel="stylesheet" href="styles.css">
   <script src="script.js" defer></script>
@@ -12,7 +13,7 @@
 <div class="launcher">
 
   <div class="title-bar">
-    <div class="title-logo"><div class="title-dot"></div>GX-LAUNCHER <span class="ver">v2.6</span></div>
+    <div class="title-logo"><div class="title-dot"></div>GX-LAUNCHER <span class="ver">v3.0</span></div>
     
   </div>
 
@@ -81,6 +82,12 @@
       <div class="main-content">
         <img src="resources/clientphoto.png" alt="" class="hero-image" onerror="this.style.display='none'">
         <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <div class="hero-eyebrow">GX-Launcher // Clients</div>
+          <h1 class="hero-title">Pick your<br><span class="accent">client</span></h1>
+          <p class="hero-sub">32 community clients &mdash; from GX-Client and Dylan to Eaglerforge and the Broken Script. Search below, hit launch, play.</p>
+          <div class="hero-hint">Press <kbd class="key">Ctrl</kbd> + <kbd class="key">K</kbd> to search clients &middot; &uarr;&darr; + Enter to pick</div>
+        </div>
       </div>
 
       <div class="launch-bar">
@@ -171,18 +178,18 @@
               <span>EFI (1.12.2-u2)</span>
             </div>
             <div class="version-option" onclick="selectVersion('efi-1.8.8','efi-1.8.8 (1.8.8-u53)',false)">
-              <img src="./game/efi-1.12.2/favicon.png" onerror="this.style.display='none'">
+              <img src="./game/efi-1.8.8/favicon.png" onerror="this.style.display='none'">
               <span>EFI (1.8.8-u53)</span>
             </div>
             <div class="version-option" onclick="selectVersion('Kozmo Client','Kozmo Client (1.12.2 u2)',true)">
               <img src="./game/Kozmo Client/favicon.png" onerror="this.style.display='none'">
               <span>Kozmo Client (1.12.2 u2)</span><span class="version-badge wasm">WASM</span>
             </div>
-            <div class="version-option" onclick="selectVersion('Astra CLient','Astra Client (1.8.8-u53)',true)">
+            <div class="version-option" onclick="selectVersion('Astra Client','Astra Client (1.8.8-u53)',true)">
               <img src="./game/Astra Client/favicon.png" onerror="this.style.display='none'">
               <span>Astra Client (1.8.8-u53)</span><span class="version-badge wasm">WASM</span>
             </div>
-            <div class="version-option" onclick="selectVersion('Astra CLient 2','Astra Client 2 (1.8.8-u53)',true)">
+            <div class="version-option" onclick="selectVersion('Astra Client 2-1.8.8','Astra Client 2 (1.8.8-u53)',true)">
               <img src="./game/Astra Client 2-1.8.8/favicon.png" onerror="this.style.display='none'">
               <span>Astra Client 2 (1.8.8-u53)</span><span class="version-badge wasm">WASM</span>
             </div>
@@ -216,11 +223,11 @@
             </div>
             <div class="version-option" onclick="selectVersion('Forge 1.6.4','Forge 1.6.4',false)">
               <img src="./game/Forge 1.6.4/favicon.png" onerror="this.style.display='none'">
-              <span></span>Forge 1.6.4</span>
+              <span>Forge 1.6.4</span>
             </div>
             <div class="version-option" onclick="selectVersion('Forge 1.0.0','Forge 1.0.0',true)">
               <img src="./game/Forge 1.0.0/favicon.png" onerror="this.style.display='none'">
-              <span></span>Forge 1.0.0</span><span class="version-badge wasm">WASM</span>
+              <span>Forge 1.0.0</span><span class="version-badge wasm">WASM</span>
             </div>
             <div class="version-option" onclick="selectVersion('Modern Client','Modern Client (1.12.2-u2) WASM',true)">
               <img src="./game/Modern Client/favicon.png" onerror="this.style.display='none'">

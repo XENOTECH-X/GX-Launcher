@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GX-Launcher</title>
+  <meta name="theme-color" content="#070709">
+  <title>GX-Launcher — Play Eaglercraft in Your Browser</title>
   <meta name="description" content="GX-Launcher is a free browser-based Eaglercraft launcher. Play Eaglercraft 1.5.2, 1.8.8 and 1.12 clients, beta clients and servers, with mods, skins and downloads. Minecraft in your browser, no install needed.">
   <meta name="keywords" content="GX-Launcher, GX Launcher, Eaglercraft, Eagler, Eagler launcher, Eagler client, Eagler servers, Eagler mods, Eaglercraft launcher, Eaglercraft client, Eaglercraft clients, Eaglercraft servers, Eaglercraft mods, Eaglercraft skins, Eaglercraft download, Eaglercraft unblocked, Minecraft in browser, play Minecraft online, browser Minecraft, Minecraft web client, Eaglercraft 1.8.8, Eaglercraft 1.5.2, Eaglercraft 1.12, Eaglercraft 1.21, Eaglercraft 26.2, Eaglercraft 26.3, EaglercraftX, Eaglercraft beta client, Minecraft unblocked, WebMC, Web MC, WebMC launcher, WebMC client, eaglercraft.com, eaglercraft">
   <meta name="robots" content="index, follow, max-image-preview:large">
@@ -47,7 +48,7 @@
   <div class="title-bar">
     <div class="title-logo">
       <div class="title-dot"></div>
-      GX-LAUNCHER <span class="ver">v2.6</span>
+      GX-LAUNCHER <span class="ver">v3.0</span>
     </div>
     <div class="title-controls">
       <div class="wdot min"></div>
@@ -125,6 +126,45 @@
         <!-- Background art -->
         <img src="./resources/fixed2.png" alt="" class="hero-image" onerror="this.style.display='none'">
         <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <div class="hero-eyebrow">GX-Launcher 3.0 &mdash; No install. Just play.</div>
+          <h1 class="hero-title">Minecraft<br>in your <span class="accent">browser</span></h1>
+          <p class="hero-sub">Every Eaglercraft era in one launcher &mdash; modern WASM builds, the original 1.8.8, beta, alpha and classic, plus clients, servers, mods and skins.</p>
+          <div class="hero-stats">
+            <span><b>120</b>builds</span><span><b>32</b>clients</span><span><b>26</b>mods</span><span><b>0</b>installs</span>
+          </div>
+          <div class="quick-grid">
+            <button type="button" class="quick-card" onclick="quickLaunch('26.3-wasm','26.3 WASM (u0)',true)">
+              <span class="qc-tag">Latest drop</span>
+              <span class="qc-name">26.3 WASM</span>
+              <span class="qc-desc">The newest build in the launcher. Fast and current.</span>
+              <span class="qc-go">LAUNCH &rarr;</span>
+            </button>
+            <button type="button" class="quick-card" onclick="quickLaunch('1.8.8-wasm','1.8.8 WASM (u53)',true)">
+              <span class="qc-tag">The classic</span>
+              <span class="qc-name">1.8.8 WASM</span>
+              <span class="qc-desc">PvP-era Eaglercraft the way most people remember it.</span>
+              <span class="qc-go">LAUNCH &rarr;</span>
+            </button>
+            <button type="button" class="quick-card" onclick="quickLaunch('1.12.2-wasm','1.12.2 WASM (u3)',true)">
+              <span class="qc-tag">World of Color</span>
+              <span class="qc-name">1.12.2 WASM</span>
+              <span class="qc-desc">Shields, dual-wielding and the full 1.12 feature set.</span>
+              <span class="qc-go">LAUNCH &rarr;</span>
+            </button>
+            <button type="button" class="quick-card" onclick="quickLaunch('beta-1.7.3','Beta 1.7.3',false)">
+              <span class="qc-tag">Time machine</span>
+              <span class="qc-name">Beta 1.7.3</span>
+              <span class="qc-desc">Pistons, maps and nostalgia. Infdev energy.</span>
+              <span class="qc-go">LAUNCH &rarr;</span>
+            </button>
+          </div>
+          <div class="recent-wrap" id="recent-wrap" style="display:none">
+            <div class="recent-label">Jump back in</div>
+            <div class="recent-chips" id="recent-chips"></div>
+          </div>
+          <div class="hero-hint">Press <kbd class="key">Ctrl</kbd> + <kbd class="key">K</kbd> to search every version &middot; &uarr;&darr; + Enter to pick</div>
+        </div>
       </div>
 
       <!-- LAUNCH BAR -->
@@ -406,7 +446,7 @@
               <img src="resources/main.png">
               <span>Indev</span>
             </div>
-            <div class="version-option" onclick="selectVersion('4K','4K',false)">
+            <div class="version-option" onclick="selectVersion('4k','4K',false)">
               <img src="resources/main.png">
               <span>4K</span>
             </div>
