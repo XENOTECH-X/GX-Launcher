@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GX-Launcher</title>
+  <meta name="theme-color" content="#070709">
+  <title>GX-Launcher — Eaglercraft Clients</title>
   <link rel="icon" type="image/png" href="resources/main.png">
   <link rel="stylesheet" href="styles.css">
   <script src="script.js" defer></script>
@@ -12,7 +13,7 @@
 <div class="launcher">
 
   <div class="title-bar">
-    <div class="title-logo"><div class="title-dot"></div>GX-LAUNCHER <span class="ver">v2.6</span></div>
+    <div class="title-logo"><div class="title-dot"></div>GX-LAUNCHER <span class="ver">v3.0.5</span></div>
     
   </div>
 
@@ -81,6 +82,12 @@
       <div class="main-content">
         <img src="resources/clientphoto.png" alt="" class="hero-image" onerror="this.style.display='none'">
         <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <div class="hero-eyebrow">GX-Launcher // Clients</div>
+          <h1 class="hero-title">Pick your<br><span class="accent">client</span></h1>
+          <p class="hero-sub">70 clients. Pick one, hit launch. Ctrl+K searches the list.</p>
+          <div class="hero-hint">Press <kbd class="key">Ctrl</kbd> + <kbd class="key">K</kbd> to search clients &middot; &uarr;&darr; + Enter to pick</div>
+        </div>
       </div>
 
       <div class="launch-bar">
@@ -97,6 +104,124 @@
               <span class="up-ico">&#8679;</span><span>Upload your own HTML...</span>
             </div>
             <input type="file" id="custom-html-input" accept=".html,.htm,text/html" style="display:none" onchange="onCustomHtml(this)" onclick="event.stopPropagation()">
+            <div class="version-group-label">Added in 3.0.2</div>
+            <div class="version-option" onclick="selectVersion('Aerospace Client 26.3','Aerospace Client (26.3)',true)">
+              <img src="./game/Aerospace Client 26.3/favicon.png" onerror="this.style.display='none'">
+              <span>Aerospace Client (26.3)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('ForestX Client','ForestX Client (26.3)',true)">
+              <img src="./game/ForestX Client/favicon.png" onerror="this.style.display='none'">
+              <span>ForestX Client (26.3)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Wurst Client','Wurst Client (1.8.8)',false)">
+              <img src="./game/Wurst Client/favicon.png" onerror="this.style.display='none'">
+              <span>Wurst Client (1.8.8)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Nit Client','Nit Client',false)">
+              <img src="./game/Nit Client/favicon.png" onerror="this.style.display='none'">
+              <span>Nit Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Nova Client','Nova Client',false)">
+              <img src="./game/Nova Client/favicon.png" onerror="this.style.display='none'">
+              <span>Nova Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Mega Client','Mega Client',false)">
+              <img src="./game/Mega Client/favicon.png" onerror="this.style.display='none'">
+              <span>Mega Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Kerosene Client','Kerosene Client',false)">
+              <img src="./game/Kerosene Client/favicon.png" onerror="this.style.display='none'">
+              <span>Kerosene Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Camo Client','Camo Client',false)">
+              <img src="./game/Camo Client/favicon.png" onerror="this.style.display='none'">
+              <span>Camo Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Lambda Client','Lambda Client',false)">
+              <img src="./game/Lambda Client/favicon.png" onerror="this.style.display='none'">
+              <span>Lambda Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Zeta Client','Zeta Client',false)">
+              <img src="./game/Zeta Client/favicon.png" onerror="this.style.display='none'">
+              <span>Zeta Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Solar Client','Solar Client',false)">
+              <img src="./game/Solar Client/favicon.png" onerror="this.style.display='none'">
+              <span>Solar Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Justin Client','Justin Client',false)">
+              <img src="./game/Justin Client/favicon.png" onerror="this.style.display='none'">
+              <span>Justin Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Pi Client','Pi Client',false)">
+              <img src="./game/Pi Client/favicon.png" onerror="this.style.display='none'">
+              <span>Pi Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('UwU Client','UwU Client',false)">
+              <img src="./game/UwU Client/favicon.png" onerror="this.style.display='none'">
+              <span>UwU Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('3TERN4L Client','3TERN4L Client V2.1',false)">
+              <img src="./game/3TERN4L Client/favicon.png" onerror="this.style.display='none'">
+              <span>3TERN4L Client V2.1</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Prism Client','Prism Client',false)">
+              <img src="./game/Prism Client/favicon.png" onerror="this.style.display='none'">
+              <span>Prism Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Reborn Client','Reborn Client',false)">
+              <img src="./game/Reborn Client/favicon.png" onerror="this.style.display='none'">
+              <span>Reborn Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Starlike Client','Starlike Client (1.8.8)',false)">
+              <img src="./game/Starlike Client/favicon.png" onerror="this.style.display='none'">
+              <span>Starlike Client (1.8.8)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Archimedes Client','Archimedes Client',false)">
+              <img src="./game/Archimedes Client/favicon.png" onerror="this.style.display='none'">
+              <span>Archimedes Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('CoderCraft','CoderCraft',false)">
+              <img src="./game/CoderCraft/favicon.png" onerror="this.style.display='none'">
+              <span>CoderCraft</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('DeathClient','DeathClient (1.8.8 WASM)',true)">
+              <img src="./game/DeathClient/favicon.png" onerror="this.style.display='none'">
+              <span>DeathClient (1.8.8)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('EntropyX','EntropyX (1.8.8 WASM)',true)">
+              <img src="./game/EntropyX/favicon.png" onerror="this.style.display='none'">
+              <span>EntropyX (1.8.8)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('AutoClient','AutoClient',false)">
+              <img src="./game/AutoClient/favicon.png" onerror="this.style.display='none'">
+              <span>AutoClient</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Shadow Client 4.0','Shadow Client 4.0 (1.8.8)',false)">
+              <img src="./game/Shadow Client 4.0/favicon.png" onerror="this.style.display='none'">
+              <span>Shadow Client 4.0 (1.8.8)</span>
+            </div>
+            <div class="version-group-label">Added in 3.0.1</div>
+            <div class="version-option" onclick="selectVersion('DragonX Client','DragonX Client (1.8.8)',false)">
+              <img src="./game/DragonX Client/favicon.png" onerror="this.style.display='none'">
+              <span>DragonX Client (1.8.8)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('ActX WASM','ActX WASM v1.8.0 (1.8.8)',true)">
+              <img src="./game/ActX WASM/favicon.png" onerror="this.style.display='none'">
+              <span>ActX WASM v1.8.0 (1.8.8)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('LiquidBounce','LiquidBounce NextGen (1.8.8 WASM)',true)">
+              <img src="./game/LiquidBounce/favicon.png" onerror="this.style.display='none'">
+              <span>LiquidBounce NextGen (1.8.8)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('RavenBS','RavenBS (1.8.8 WASM)',true)">
+              <img src="./game/RavenBS/favicon.png" onerror="this.style.display='none'">
+              <span>RavenBS (1.8.8)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Crystal Client 1.12','Crystal Client (1.12.2 WASM)',true)">
+              <img src="./game/Crystal Client 1.12/favicon.png" onerror="this.style.display='none'">
+              <span>Crystal Client (1.12.2)</span><span class="version-badge wasm">WASM</span>
+            </div>
             <div class="version-group-label">Clients</div>
             <div class="version-option" onclick="selectVersion('Dylan Client','Dylan Client (26.3-u1)',true)">
               <img src="./game/Dylan Client/favicon.png" onerror="this.style.display='none'">
@@ -171,18 +296,18 @@
               <span>EFI (1.12.2-u2)</span>
             </div>
             <div class="version-option" onclick="selectVersion('efi-1.8.8','efi-1.8.8 (1.8.8-u53)',false)">
-              <img src="./game/efi-1.12.2/favicon.png" onerror="this.style.display='none'">
+              <img src="./game/efi-1.8.8/favicon.png" onerror="this.style.display='none'">
               <span>EFI (1.8.8-u53)</span>
             </div>
             <div class="version-option" onclick="selectVersion('Kozmo Client','Kozmo Client (1.12.2 u2)',true)">
               <img src="./game/Kozmo Client/favicon.png" onerror="this.style.display='none'">
               <span>Kozmo Client (1.12.2 u2)</span><span class="version-badge wasm">WASM</span>
             </div>
-            <div class="version-option" onclick="selectVersion('Astra CLient','Astra Client (1.8.8-u53)',true)">
+            <div class="version-option" onclick="selectVersion('Astra Client','Astra Client (1.8.8-u53)',true)">
               <img src="./game/Astra Client/favicon.png" onerror="this.style.display='none'">
               <span>Astra Client (1.8.8-u53)</span><span class="version-badge wasm">WASM</span>
             </div>
-            <div class="version-option" onclick="selectVersion('Astra CLient 2','Astra Client 2 (1.8.8-u53)',true)">
+            <div class="version-option" onclick="selectVersion('Astra Client 2-1.8.8','Astra Client 2 (1.8.8-u53)',true)">
               <img src="./game/Astra Client 2-1.8.8/favicon.png" onerror="this.style.display='none'">
               <span>Astra Client 2 (1.8.8-u53)</span><span class="version-badge wasm">WASM</span>
             </div>
@@ -216,16 +341,102 @@
             </div>
             <div class="version-option" onclick="selectVersion('Forge 1.6.4','Forge 1.6.4',false)">
               <img src="./game/Forge 1.6.4/favicon.png" onerror="this.style.display='none'">
-              <span></span>Forge 1.6.4</span>
+              <span>Forge 1.6.4</span>
             </div>
             <div class="version-option" onclick="selectVersion('Forge 1.0.0','Forge 1.0.0',true)">
               <img src="./game/Forge 1.0.0/favicon.png" onerror="this.style.display='none'">
-              <span></span>Forge 1.0.0</span><span class="version-badge wasm">WASM</span>
+              <span>Forge 1.0.0</span><span class="version-badge wasm">WASM</span>
             </div>
             <div class="version-option" onclick="selectVersion('Modern Client','Modern Client (1.12.2-u2) WASM',true)">
               <img src="./game/Modern Client/favicon.png" onerror="this.style.display='none'">
               <span>Modern Client (1.12.2-u2)</span><span class="version-badge wasm">WASM</span>
+            <div class="version-group-label">Modded versions</div>
+            <div class="version-option" onclick="selectVersion('EVILcraft','EVILcraft (1.21.11 u666 beta)',false)">
+              <img src="./game/EVILcraft/favicon.png" onerror="this.style.display='none'">
+              <span>EVILcraft (1.21.11)</span>
             </div>
+            <div class="version-option" onclick="selectVersion('TungSahur','TungSahur (1.21.11)',false)">
+              <img src="./game/TungSahur/favicon.png" onerror="this.style.display='none'">
+              <span>TungSahur (1.21.11)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('NX Mobile','NX Mobile (1.21.11 WASM)',true)">
+              <img src="./game/NX Mobile/favicon.png" onerror="this.style.display='none'">
+              <span>NX Mobile (1.21.11)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('26.2 Modded','26.2 Modded',false)">
+              <img src="./game/26.2 Modded/favicon.png" onerror="this.style.display='none'">
+              <span>26.2 Modded</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Aether 1.14.4','Aether (1.14.4)',true)">
+              <img src="./game/Aether 1.14.4/favicon.png" onerror="this.style.display='none'">
+              <span>Aether (1.14.4)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Winston Horror','Winston Horror',false)">
+              <img src="./game/Winston Horror/favicon.png" onerror="this.style.display='none'">
+              <span>Winston Horror</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Custom 1.12.2 Beta','Custom 1.12.2 Beta',false)">
+              <img src="./game/Custom 1.12.2 Beta/favicon.png" onerror="this.style.display='none'">
+              <span>Custom 1.12.2 Beta</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('EaglercraftZ 1.20','EaglercraftZ 1.20 WASM',true)">
+              <img src="./game/EaglercraftZ 1.20/favicon.png" onerror="this.style.display='none'">
+              <span>EaglercraftZ 1.20</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('EaglercraftZ 1.20 Beta','EaglercraftZ 1.20 u4 Beta',false)">
+              <img src="./game/EaglercraftZ 1.20 Beta/favicon.png" onerror="this.style.display='none'">
+              <span>EaglercraftZ 1.20 Beta</span>
+            </div>
+            <div class="version-group-label">Modpacks</div>
+            <div class="version-option" onclick="selectVersion('SkyFactory','SkyFactory',false)">
+              <img src="./game/SkyFactory/favicon.png" onerror="this.style.display='none'">
+              <span>SkyFactory</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Eaglercraft Ultimate','Eaglercraft Ultimate',false)">
+              <img src="./game/Eaglercraft Ultimate/favicon.png" onerror="this.style.display='none'">
+              <span>Eaglercraft Ultimate</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Eaglercraft Explore','Explore',true)">
+              <img src="./game/Eaglercraft Explore/favicon.png" onerror="this.style.display='none'">
+              <span>Explore</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Eaglercraft Lite','Lite',true)">
+              <img src="./game/Eaglercraft Lite/favicon.png" onerror="this.style.display='none'">
+              <span>Lite</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Eaglercraft Magic','Magic',true)">
+              <img src="./game/Eaglercraft Magic/favicon.png" onerror="this.style.display='none'">
+              <span>Magic</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Eaglercraft Tech','Tech',true)">
+              <img src="./game/Eaglercraft Tech/favicon.png" onerror="this.style.display='none'">
+              <span>Tech</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Eagler Modpack 1.12.2','Eagler Modpack (1.12.2)',false)">
+              <img src="./game/Eagler Modpack 1.12.2/favicon.png" onerror="this.style.display='none'">
+              <span>Eagler Modpack (1.12.2)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Immersive Engineering','Immersive Engineering (1.12.2)',false)">
+              <img src="./game/Immersive Engineering/favicon.png" onerror="this.style.display='none'">
+              <span>Immersive Engineering (1.12.2)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('JEI Biomes O Plenty','JEI + Biomes O Plenty (1.8.8)',false)">
+              <img src="./game/JEI Biomes O Plenty/favicon.png" onerror="this.style.display='none'">
+              <span>JEI + Biomes O Plenty (1.8.8)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('EaglerCreate','EaglerCreate (WASM)',true)">
+              <img src="./game/EaglerCreate/favicon.png" onerror="this.style.display='none'">
+              <span>EaglerCreate</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Eagler Modpack','Eagler Modpack',false)">
+              <img src="./game/Eagler Modpack/favicon.png" onerror="this.style.display='none'">
+              <span>Eagler Modpack</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Weird Chest Thing','Weird Chest Thing',true)">
+              <img src="./game/Weird Chest Thing/favicon.png" onerror="this.style.display='none'">
+              <span>Weird Chest Thing</span><span class="version-badge wasm">WASM</span>
+            </div>
+          </div>
           </div>
         </div>
         <div class="launch-mode-badge" onclick="redirectToSettings()" title="Change in Settings">
@@ -233,6 +444,7 @@
         </div>
 
         <button class="play-button" id="play-btn" onclick="playGame()" disabled>LAUNCH</button>
+        <button class="play-inpage-button" id="play-inpage-btn" onclick="playGame(true)" disabled>Play in page</button>
       </div>
 
       <div class="bottom-bar">

@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GX-Launcher</title>
+  <meta name="theme-color" content="#070709">
+  <title>GX-Launcher — Play Eaglercraft in Your Browser</title>
   <meta name="description" content="GX-Launcher is a free browser-based Eaglercraft launcher. Play Eaglercraft 1.5.2, 1.8.8 and 1.12 clients, beta clients and servers, with mods, skins and downloads. Minecraft in your browser, no install needed.">
   <meta name="keywords" content="GX-Launcher, GX Launcher, Eaglercraft, Eagler, Eagler launcher, Eagler client, Eagler servers, Eagler mods, Eaglercraft launcher, Eaglercraft client, Eaglercraft clients, Eaglercraft servers, Eaglercraft mods, Eaglercraft skins, Eaglercraft download, Eaglercraft unblocked, Minecraft in browser, play Minecraft online, browser Minecraft, Minecraft web client, Eaglercraft 1.8.8, Eaglercraft 1.5.2, Eaglercraft 1.12, Eaglercraft 1.21, Eaglercraft 26.2, Eaglercraft 26.3, EaglercraftX, Eaglercraft beta client, Minecraft unblocked, WebMC, Web MC, WebMC launcher, WebMC client, eaglercraft.com, eaglercraft">
   <meta name="robots" content="index, follow, max-image-preview:large">
@@ -47,7 +48,7 @@
   <div class="title-bar">
     <div class="title-logo">
       <div class="title-dot"></div>
-      GX-LAUNCHER <span class="ver">v2.6</span>
+      GX-LAUNCHER <span class="ver">v3.0.5</span>
     </div>
     <div class="title-controls">
       <div class="wdot min"></div>
@@ -125,6 +126,45 @@
         <!-- Background art -->
         <img src="./resources/fixed2.png" alt="" class="hero-image" onerror="this.style.display='none'">
         <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <div class="hero-eyebrow">GX-Launcher 3.0.5</div>
+          <h1 class="hero-title">Minecraft<br>in your <span class="accent">browser</span></h1>
+          <p class="hero-sub">Pick a version and play. It runs in the browser tab, nothing to install. Clients, servers, mods and skins are in the sidebar.</p>
+          <div class="hero-stats">
+            <span><b>174</b>builds</span><span><b>70</b>clients</span><span><b>26</b>mods</span><span><b>0</b>installs</span>
+          </div>
+          <div class="quick-grid">
+            <button type="button" class="quick-card" onclick="quickLaunch('26.3-wasm','26.3 WASM (u0)',true)">
+              <span class="qc-tag">Newest build</span>
+              <span class="qc-name">26.3 WASM</span>
+              <span class="qc-desc">26.3 (u0), WASM.</span>
+              <span class="qc-go">LAUNCH &rarr;</span>
+            </button>
+            <button type="button" class="quick-card" onclick="quickLaunch('1.8.8-wasm','1.8.8 WASM (u53)',true)">
+              <span class="qc-tag">1.8.8</span>
+              <span class="qc-name">1.8.8 WASM</span>
+              <span class="qc-desc">1.8.8 (u53), WASM.</span>
+              <span class="qc-go">LAUNCH &rarr;</span>
+            </button>
+            <button type="button" class="quick-card" onclick="quickLaunch('1.12.2-wasm','1.12.2 WASM (u3)',true)">
+              <span class="qc-tag">1.12.2</span>
+              <span class="qc-name">1.12.2 WASM</span>
+              <span class="qc-desc">1.12.2 (u3), WASM.</span>
+              <span class="qc-go">LAUNCH &rarr;</span>
+            </button>
+            <button type="button" class="quick-card" onclick="quickLaunch('beta-1.7.3','Beta 1.7.3',false)">
+              <span class="qc-tag">From 2011</span>
+              <span class="qc-name">Beta 1.7.3</span>
+              <span class="qc-desc">Beta 1.7.3.</span>
+              <span class="qc-go">LAUNCH &rarr;</span>
+            </button>
+          </div>
+          <div class="recent-wrap" id="recent-wrap" style="display:none">
+            <div class="recent-label">Recent</div>
+            <div class="recent-chips" id="recent-chips"></div>
+          </div>
+          <div class="hero-hint">Press <kbd class="key">Ctrl</kbd> + <kbd class="key">K</kbd> to search every version &middot; &uarr;&darr; + Enter to pick</div>
+        </div>
       </div>
 
       <!-- LAUNCH BAR -->
@@ -182,6 +222,10 @@
               <img src="resources/main.png">
               <span>1.17.1 (u1)</span><span class="version-badge wasm">WASM</span>
             </div>
+            <div class="version-option" onclick="selectVersion('1.17-wasm','1.17 WASM',true)">
+              <img src="resources/main.png">
+              <span>1.17 WASM</span><span class="version-badge wasm">WASM</span>
+            </div>
             <div class="version-option" onclick="selectVersion('1.16.5-wasm','1.16.5 WASM (u3)',true)">
               <img src="resources/main.png">
               <span>1.16.5 (u3)</span><span class="version-badge wasm">WASM</span>
@@ -218,6 +262,10 @@
               <img src="resources/main.png">
               <span>1.12.2 (u3)</span>
             </div>
+            <div class="version-option" onclick="selectVersion('1.11.2','1.11.2',false)">
+              <img src="resources/main.png">
+              <span>1.11.2</span>
+            </div>
             <div class="version-option" onclick="selectVersion('1.9.4-wasm','1.9.4 WASM (u0)',true)">
               <img src="resources/main.png">
               <span>1.9.4 (u0)</span><span class="version-badge wasm">WASM</span>
@@ -238,6 +286,10 @@
               <img src="resources/main.png">
               <span>1.7.10 (u0)</span>
             </div>
+            <div class="version-option" onclick="selectVersion('1.7.10-wasm','1.7.10 WASM',true)">
+              <img src="resources/main.png">
+              <span>1.7.10 WASM</span><span class="version-badge wasm">WASM</span>
+            </div>
             <div class="version-option" onclick="selectVersion('1.6.4','1.6.4',false)">
               <img src="resources/main.png">
               <span>1.6.4</span>
@@ -249,6 +301,10 @@
             <div class="version-option" onclick="selectVersion('1.5.2','1.5.2 (sp2.01)',false)">
               <img src="resources/main.png">
               <span>1.5.2 (sp2.01)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('1.5.2-legacy','1.5.2 Legacy',false)">
+              <img src="resources/main.png">
+              <span>1.5.2 Legacy</span>
             </div>
             <div class="version-option" onclick="selectVersion('1.4.7-wasm','1.4.7 WASM',true)">
               <img src="resources/main.png">
@@ -291,7 +347,7 @@
               <span>1.0</span>
             </div>
 
-            <div class="version-group-label">Beta</div>
+                        <div class="version-group-label">Beta</div>
             <div class="version-option" onclick="selectVersion('beta-1.9-wasm','Beta 1.9 WASM',true)">
               <img src="resources/main.png">
               <span>Beta 1.9 Pre 5</span><span class="version-badge wasm">WASM</span>
@@ -406,7 +462,7 @@
               <img src="resources/main.png">
               <span>Indev</span>
             </div>
-            <div class="version-option" onclick="selectVersion('4K','4K',false)">
+            <div class="version-option" onclick="selectVersion('4k','4K',false)">
               <img src="resources/main.png">
               <span>4K</span>
             </div>
@@ -504,6 +560,7 @@
         </div>
 
         <button class="play-button" id="play-btn" onclick="playGame()" disabled>LAUNCH</button>
+        <button class="play-inpage-button" id="play-inpage-btn" onclick="playGame(true)" disabled>Play in page</button>
       </div>
 
       <div class="bottom-bar">
