@@ -48,7 +48,7 @@
   <div class="title-bar">
     <div class="title-logo">
       <div class="title-dot"></div>
-      GX-LAUNCHER <span class="ver">v3.0.3</span>
+      GX-LAUNCHER <span class="ver">v3.0.4</span>
     </div>
     <div class="title-controls">
       <div class="wdot min"></div>
@@ -127,11 +127,11 @@
         <img src="./resources/fixed2.png" alt="" class="hero-image" onerror="this.style.display='none'">
         <div class="hero-overlay"></div>
         <div class="hero-content">
-          <div class="hero-eyebrow">GX-Launcher 3.0.3</div>
+          <div class="hero-eyebrow">GX-Launcher 3.0.4</div>
           <h1 class="hero-title">Minecraft<br>in your <span class="accent">browser</span></h1>
           <p class="hero-sub">Pick a version and play. It runs in the browser tab, nothing to install. Clients, servers, mods and skins are in the sidebar.</p>
           <div class="hero-stats">
-            <span><b>179</b>builds</span><span><b>61</b>clients</span><span><b>26</b>mods</span><span><b>0</b>installs</span>
+            <span><b>178</b>builds</span><span><b>61</b>clients</span><span><b>26</b>mods</span><span><b>0</b>installs</span>
           </div>
           <div class="quick-grid">
             <button type="button" class="quick-card" onclick="quickLaunch('26.3-wasm','26.3 WASM (u0)',true)">
@@ -285,10 +285,6 @@
             <div class="version-option" onclick="selectVersion('1.11.2','1.11.2',false)">
               <img src="resources/main.png">
               <span>1.11.2</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.10.2','1.10.2',false)">
-              <img src="resources/main.png">
-              <span>1.10.2</span>
             </div>
             <div class="version-option" onclick="selectVersion('1.9.4-wasm','1.9.4 WASM (u0)',true)">
               <img src="resources/main.png">
@@ -617,6 +613,7 @@
         </div>
 
         <button class="play-button" id="play-btn" onclick="playGame()" disabled>LAUNCH</button>
+        <button class="play-inpage-button" id="play-inpage-btn" onclick="playGame(true)" disabled>Play in page</button>
       </div>
 
       <div class="bottom-bar">

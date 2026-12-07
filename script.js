@@ -161,6 +161,8 @@ function selectVersion(path, label, isWasm) {
     document.getElementById('version-select')?.classList.remove('open');
     const btn = document.getElementById('play-btn');
     if (btn) btn.disabled = false;
+    const _ipb = document.getElementById('play-inpage-btn');
+    if (_ipb) _ipb.disabled = false;
     document.querySelectorAll('.version-option').forEach(o => { o.classList.remove('active-ver'); o.classList.remove('kbd-active'); });
     let _marked = false;
     try {
@@ -204,6 +206,8 @@ function gxRestoreLastVersion() {
     if (lbl) lbl.textContent = saved.label || saved.path;
     const btn = document.getElementById('play-btn');
     if (btn) btn.disabled = false;
+    const _ipb = document.getElementById('play-inpage-btn');
+    if (_ipb) _ipb.disabled = false;
     document.querySelectorAll('.version-option').forEach(o => o.classList.remove('active-ver'));
     const opt = gxFindVersionOption(saved.path);
     if (opt) opt.classList.add('active-ver');
@@ -469,7 +473,6 @@ const GX_EXTERNAL = {
     '1.17-wasm': 'Eaglercraft 1.17.html',
     '1.14-aether': 'Eaglercraft 1.14 Aether.html',
     '1.11.2': 'Eaglercraft 1.11.2.html',
-    '1.10.2': 'EaglercraftX 1.10.2.html',
     '1.8.8-official': 'EaglercraftX 1.8 Official 2026-11.html',
     '1.12.2-official-wasm': 'EaglercraftX 1.12 WASM Official 2026-11.html',
     '1.7.10-wasm': 'EaglercraftX 1.7.10 WASM.html',
@@ -556,9 +559,66 @@ async function warnIfModsWontWork() {
     showToast('Warning: your ' + n + ' installed mod' + (n === 1 ? '' : 's') + " won't work on " + name + '. Mods only work on EFI 1.12.2 and EFI 1.8.8.', true, 8000);
 }
 
+
+// ===== IN-PAGE PLAYER (popup-blocked fallback + explicit Play in page) =====
+// Some browsers/contexts (embedded previews, strict popup settings) block
+// window.open. gxLaunchUrl tries a real pop-up first and falls back to
+// playing in a full-page overlay iframe inside the launcher itself.
+function gxCurrentLabel() {
+    const el = document.getElementById('version-label');
+    const t = el ? el.textContent.trim() : '';
+    return t || _selectedVersion || 'GX-Launcher';
+}
+function gxCloseInPage() {
+    document.getElementById('gx-player-overlay')?.remove();
+}
+function gxOpenInPage(url, title) {
+    gxCloseInPage();
+    const ov = document.createElement('div');
+    ov.className = 'gx-player-overlay';
+    ov.id = 'gx-player-overlay';
+    const bar = document.createElement('div');
+    bar.className = 'gx-player-bar';
+    const t = document.createElement('span');
+    t.className = 'gx-player-title';
+    t.textContent = title || 'GX-Launcher';
+    const btns = document.createElement('div');
+    btns.className = 'gx-player-btns';
+    const mk = (label, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'gx-player-btn'; b.textContent = label;
+        b.addEventListener('click', fn);
+        return b;
+    };
+    btns.appendChild(mk('Open in new tab', () => { try { window.open(url, '_blank'); } catch(e) {} }));
+    btns.appendChild(mk('Fullscreen', () => { try { ov.requestFullscreen?.().catch(() => {}); } catch(e) {} }));
+    btns.appendChild(mk('Close', gxCloseInPage));
+    bar.appendChild(t); bar.appendChild(btns);
+    const fr = document.createElement('iframe');
+    fr.className = 'gx-player-frame';
+    fr.title = title || 'Game';
+    fr.setAttribute('allow', 'fullscreen; autoplay; clipboard-write; gamepad');
+    fr.src = url;
+    ov.appendChild(bar); ov.appendChild(fr);
+    document.body.appendChild(ov);
+    setTimeout(() => { try { fr.contentWindow?.focus(); } catch(e) {} }, 60);
+}
+function gxLaunchUrl(url, title, features) {
+    let w = null;
+    try { w = features ? window.open(url, '_blank', features) : window.open(url, '_blank'); } catch(e) {}
+    if (!w) {
+        gxOpenInPage(url, title);
+        showToast('Pop-up was blocked — playing in page instead.');
+    }
+    return w;
+}
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('gx-player-overlay')) gxCloseInPage();
+});
+
 // ===== LAUNCH LOGIC =====
-async function playGame() {
-    if (window._customActive && window._customHtml) { return playCustom(); }
+async function playGame(inPage) {
+    if (window._customActive && window._customHtml) { return playCustom(inPage); }
     if (!_selectedVersion) { showToast('Select a version first.', true); return; }
     try { const _lbl = document.getElementById('version-label'); gxRecordRecent(_selectedVersion, (_lbl && _lbl.textContent.trim()) || _selectedVersion); } catch(e) {}
     await warnIfModsWontWork();
@@ -573,13 +633,35 @@ async function playGame() {
     const popupFeatures = 'width=1280,height=720,toolbar=0,menubar=0,location=0,status=0';
     const wispOn = isWispEnabled();
 
+    // Explicit "Play in page": never opens a pop-up window.
+    if (inPage) {
+        const label = gxCurrentLabel();
+        if (method === 'regular' || method === 'popup') {
+            gxOpenInPage(absUrl, label);
+            setStatus('PLAYING IN PAGE: <span class="hl">' + label + '</span>');
+        } else {
+            setStatus('PREPARING IN-PAGE GAME...');
+            try {
+                let html = await _fetchWithProgress(absUrl);
+                if (wispOn) { try { html = await injectWispIntoHtml(html); } catch(e) { showToast('WISP failed (' + e.message + ') — launching without WISP.', true); } }
+                try { html = await injectServersIntoHtml(html); } catch(e) {}
+                gxOpenInPage(URL.createObjectURL(new Blob([html], { type: 'text/html' })), label);
+                setStatus('PLAYING IN PAGE: <span class="hl">' + label + '</span>');
+            } catch(e) {
+                gxOpenInPage(absUrl, label);
+                setStatus('PLAYING IN PAGE: <span class="hl">' + label + '</span>');
+            }
+        }
+        return;
+    }
+
     // Regular mode: always open the real URL directly.
     // WISP injection requires fetching/rewriting HTML and is not compatible with regular mode.
     if (method === 'regular') {
         if (wispOn) {
             showToast('WISP injection is not supported in Regular mode — use Blob or About:Blank instead.', true);
         }
-        window.open(absUrl, '_blank');
+        gxLaunchUrl(absUrl, gxCurrentLabel());
         setStatus('LAUNCHED');
         return;
     }
@@ -590,14 +672,12 @@ async function playGame() {
         _fetchWithProgress(absUrl).then(html => injectWispIntoHtml(html)).then(html => injectServersIntoHtml(html)).then(html => {
             const blob = new Blob([html], { type: 'text/html' });
             const blobUrl = URL.createObjectURL(blob);
-            const w = window.open(blobUrl, '_blank', popupFeatures);
-            if (!w) showToast('Popup blocked — allow popups for this site.', true);
+            gxLaunchUrl(blobUrl, gxCurrentLabel(), popupFeatures);
             setStatus('LAUNCHED WITH <span class="hl">WISP + POPUP</span>');
         }).catch(err => {
             showToast('WISP failed (' + err.message + ') — launching without WISP.', true);
             setStatus('WISP ERROR — LAUNCHING WITHOUT WISP');
-            const w = window.open(absUrl, '_blank', popupFeatures);
-            if (!w) showToast('Popup blocked — allow popups for this site.', true);
+            gxLaunchUrl(absUrl, gxCurrentLabel(), popupFeatures);
         });
         return;
     }
@@ -607,8 +687,7 @@ async function playGame() {
 
 
     if (method === 'popup') {
-        const w = window.open(absUrl, '_blank', popupFeatures);
-        if (!w) showToast('Popup blocked — allow popups for this site.', true);
+        gxLaunchUrl(absUrl, gxCurrentLabel(), popupFeatures);
 
     } else if (method === 'about-blank') {
         _fetchWithProgress(absUrl).then(html => {
@@ -617,7 +696,7 @@ async function playGame() {
             return injectServersIntoHtml(html);
         }).then(html => {
             const win = window.open('', '_blank');
-            if (!win) { showToast('Popup blocked.', true); return; }
+            if (!win) { gxOpenInPage(URL.createObjectURL(new Blob([html], { type: 'text/html' })), gxCurrentLabel()); showToast('Pop-up was blocked — playing in page instead.'); return; }
             win.document.open();
             win.document.write(html);
             win.document.close();
@@ -630,7 +709,7 @@ async function playGame() {
                 setStatus('WISP ERROR — LAUNCHING WITHOUT WISP');
                 _fetchWithProgress(absUrl).then(html => injectServersIntoHtml(html)).then(html => {
                     const win = window.open('', '_blank');
-                    if (!win) { showToast('Popup blocked.', true); return; }
+                    if (!win) { gxOpenInPage(URL.createObjectURL(new Blob([html], { type: 'text/html' })), gxCurrentLabel()); showToast('Pop-up was blocked — playing in page instead.'); return; }
                     win.document.open();
                     win.document.write(html);
                     win.document.close();
@@ -653,7 +732,7 @@ async function playGame() {
         }).then(html => {
             const blob    = new Blob([html], { type: 'text/html' });
             const blobUrl = URL.createObjectURL(blob);
-            window.open(blobUrl, '_blank');
+            gxLaunchUrl(blobUrl, gxCurrentLabel());
             setStatus(wispOn
                 ? 'LAUNCHED AS <span class="hl">BLOB + WISP</span>'
                 : 'LAUNCHED AS <span class="hl">BLOB URL</span>');
@@ -664,7 +743,7 @@ async function playGame() {
                 _fetchWithProgress(absUrl).then(html => injectServersIntoHtml(html)).then(html => {
                     const blob = new Blob([html], { type: 'text/html' });
                     const blobUrl = URL.createObjectURL(blob);
-                    window.open(blobUrl, '_blank');
+                    gxLaunchUrl(blobUrl, gxCurrentLabel());
                     setStatus('LAUNCHED AS <span class="hl">BLOB URL</span>');
                 }).catch(err2 => {
                     showToast('Fetch failed: ' + err2.message, true);
@@ -1119,11 +1198,13 @@ async function onCustomHtml(input) {
     document.querySelectorAll('.version-option').forEach(o => o.classList.remove('active-ver'));
     const btn = document.getElementById('play-btn');
     if (btn) btn.disabled = false;
+    const _ipb = document.getElementById('play-inpage-btn');
+    if (_ipb) _ipb.disabled = false;
     const safe = f.name.replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
     setStatus('CUSTOM GAME: <span class="hl">' + safe + '</span>');
 }
 
-async function playCustom() {
+async function playCustom(inPage) {
     const method = getEffectiveLaunchMethod();
     const wispOn = isWispEnabled();
     const name = window._customName || 'custom.html';
@@ -1137,18 +1218,18 @@ async function playCustom() {
     try { html = await injectServersIntoHtml(html); } catch (e) { /* launch as-is */ }
 
     // An uploaded file has no URL of its own, so every mode except about:blank runs it from a blob URL.
-    if (method === 'about-blank') {
+    if (inPage) {
+        gxOpenInPage(URL.createObjectURL(new Blob([html], { type: 'text/html' })), 'Custom: ' + name);
+    } else if (method === 'about-blank') {
         const win = window.open('', '_blank');
-        if (!win) { showToast('Popup blocked.', true); return; }
+        if (!win) { gxOpenInPage(URL.createObjectURL(new Blob([html], { type: 'text/html' })), 'Custom: ' + name); showToast('Pop-up was blocked — playing in page instead.'); return; }
         win.document.open();
         win.document.write(html);
         win.document.close();
     } else {
         const blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-        const w = method === 'popup'
-            ? window.open(blobUrl, '_blank', 'width=1280,height=720,toolbar=0,menubar=0,location=0,status=0')
-            : window.open(blobUrl, '_blank');
-        if (!w) { showToast('Popup blocked — allow popups for this site.', true); return; }
+        if (method === 'popup') gxLaunchUrl(blobUrl, 'Custom: ' + name, 'width=1280,height=720,toolbar=0,menubar=0,location=0,status=0');
+        else gxLaunchUrl(blobUrl, 'Custom: ' + name);
     }
     const safe = name.replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
     setStatus('LAUNCHED <span class="hl">CUSTOM: ' + safe + '</span>');

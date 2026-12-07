@@ -1278,3 +1278,74 @@ kbd.key {
   body::before { display: none; }
   .launcher { animation: none; }
 }
+
+/* ===== IN-PAGE PLAYER (popup-blocked fallback) ===== */
+.play-inpage-button {
+  background: transparent;
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+  color: var(--text-bright);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0 18px;
+  height: 40px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.play-inpage-button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-hi); background: var(--accent-glow); }
+.play-inpage-button:disabled { border-color: var(--border); color: var(--text-dim); cursor: not-allowed; background: none; }
+
+.gx-player-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  animation: gx-drop-in 0.18s ease both;
+}
+.gx-player-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border2);
+  flex-shrink: 0;
+}
+.gx-player-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-hi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gx-player-btns { display: flex; gap: 8px; flex-shrink: 0; }
+.gx-player-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+.gx-player-btn:hover { border-color: var(--accent); color: var(--text-bright); }
+.gx-player-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: #000; }
+@media (max-width: 640px) {
+  .gx-player-btn { padding: 6px 8px; }
+}
