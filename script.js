@@ -417,6 +417,48 @@ const GX_SOURCES = [
     // 'https://raw.githack.com/SOME-OTHER-ACCOUNT/GX-Launcher/main',
 ];
 
+// Remote-only builds: single-file clients hosted in the
+// MilkdromedaStudios/all-of-eaglercraft archive. The launcher folder
+// (game/<folder>/) holds just a favicon.png logo; the game file itself
+// is fetched from the archive at launch time, like the GX_SOURCES mirrors.
+const GX_EXTERNAL = {
+    'Aerospace Client 26.3': 'Aerospace Client 26.3.html',
+    'ForestX Client': 'ForestX Client.html',
+    'Wurst Client': 'Wurst Client.html',
+    'Nit Client': 'Nit Client.html',
+    'Nova Client': 'Nova Client.html',
+    'Mega Client': 'Mega Client.html',
+    'Kerosene Client': 'Kerosene Client.html',
+    'Camo Client': 'Camo Client.html',
+    'Lambda Client': 'Lambda Client.html',
+    'Zeta Client': 'Zeta Client.html',
+    'Solar Client': 'Solar Client.html',
+    'Justin Client': 'Justin Client.html',
+    'Pi Client': 'Pi Client.html',
+    'UwU Client': 'UwU Client.html',
+    '3TERN4L Client': '3TERN4L Client V2.1.html',
+    'Prism Client': 'Prism Client.html',
+    'Reborn Client': 'Reborn Client.html',
+    'Starlike Client': 'Starlike Client.html',
+    'Archimedes Client': 'Archimedes Client.html',
+    'CoderCraft': 'CoderCraft.html',
+    'DeathClient': 'DeathClient 1.4.1 1.8 WASM.html',
+    'EntropyX': 'EntropyX 1.8 WASM.html',
+    'AutoClient': 'AutoClient.html',
+    'Shadow Client 4.0': 'Shadow Client 4.0.html',
+    'SkyFactory': 'Eaglercraft Skyfactory.html',
+    'Eaglercraft Ultimate': 'Eaglercraft Ultimate.html',
+};
+function gxExternalUrls(folder) {
+    const f = GX_EXTERNAL[folder];
+    if (!f) return [];
+    const enc = f.split('/').map(encodeURIComponent).join('/');
+    return [
+        'https://raw.githack.com/MilkdromedaStudios/all-of-eaglercraft/main/' + enc,
+        'https://raw.githubusercontent.com/MilkdromedaStudios/all-of-eaglercraft/main/' + enc
+    ];
+}
+
 function gxBuildUrl(base, folder) {
     return base + '/game/' + folder.split('/').map(encodeURIComponent).join('/') + '/index.html';
 }
@@ -430,7 +472,15 @@ async function resolveGameUrl(folder) {
     try {
         const res = await fetch(localUrl, { method: 'HEAD' });
         if (res.ok) return localUrl;
-    } catch (e) { /* fall through to mirrors */ }
+    } catch (e) { /* fall through to remote sources */ }
+
+    const extUrls = gxExternalUrls(folder);
+    for (const url of extUrls) {
+        try {
+            const res = await fetch(url, { method: 'HEAD' });
+            if (res.ok) return url;
+        } catch (e) { /* try next source */ }
+    }
 
     for (const base of GX_SOURCES) {
         const url = gxBuildUrl(base, folder);
@@ -439,9 +489,9 @@ async function resolveGameUrl(folder) {
             if (res.ok) return url;
         } catch (e) { /* try next source */ }
     }
-    // Everything failed — return the first mirror anyway so the user gets
+    // Everything failed — return the first candidate anyway so the user gets
     // a real error instead of nothing happening.
-    return gxBuildUrl(GX_SOURCES[0], folder);
+    return extUrls[0] || gxBuildUrl(GX_SOURCES[0], folder);
 }
 
 // ===== MOD COMPATIBILITY WARNING =====

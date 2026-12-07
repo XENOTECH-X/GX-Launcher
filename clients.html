@@ -13,7 +13,7 @@
 <div class="launcher">
 
   <div class="title-bar">
-    <div class="title-logo"><div class="title-dot"></div>GX-LAUNCHER <span class="ver">v3.0</span></div>
+    <div class="title-logo"><div class="title-dot"></div>GX-LAUNCHER <span class="ver">v3.0.2</span></div>
     
   </div>
 
@@ -85,7 +85,7 @@
         <div class="hero-content">
           <div class="hero-eyebrow">GX-Launcher // Clients</div>
           <h1 class="hero-title">Pick your<br><span class="accent">client</span></h1>
-          <p class="hero-sub">37 community clients &mdash; from GX-Client and Dylan to Eaglerforge and the Broken Script. Search below, hit launch, play.</p>
+          <p class="hero-sub">61 clients. Pick one, hit launch. Ctrl+K searches the list.</p>
           <div class="hero-hint">Press <kbd class="key">Ctrl</kbd> + <kbd class="key">K</kbd> to search clients &middot; &uarr;&darr; + Enter to pick</div>
         </div>
       </div>
@@ -104,7 +104,104 @@
               <span class="up-ico">&#8679;</span><span>Upload your own HTML...</span>
             </div>
             <input type="file" id="custom-html-input" accept=".html,.htm,text/html" style="display:none" onchange="onCustomHtml(this)" onclick="event.stopPropagation()">
-            <div class="version-group-label">New — from the archive</div>
+            <div class="version-group-label">Added in 3.0.2</div>
+            <div class="version-option" onclick="selectVersion('Aerospace Client 26.3','Aerospace Client (26.3)',true)">
+              <img src="./game/Aerospace Client 26.3/favicon.png" onerror="this.style.display='none'">
+              <span>Aerospace Client (26.3)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('ForestX Client','ForestX Client (26.3)',true)">
+              <img src="./game/ForestX Client/favicon.png" onerror="this.style.display='none'">
+              <span>ForestX Client (26.3)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Wurst Client','Wurst Client (1.8.8)',false)">
+              <img src="./game/Wurst Client/favicon.png" onerror="this.style.display='none'">
+              <span>Wurst Client (1.8.8)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Nit Client','Nit Client',false)">
+              <img src="./game/Nit Client/favicon.png" onerror="this.style.display='none'">
+              <span>Nit Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Nova Client','Nova Client',false)">
+              <img src="./game/Nova Client/favicon.png" onerror="this.style.display='none'">
+              <span>Nova Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Mega Client','Mega Client',false)">
+              <img src="./game/Mega Client/favicon.png" onerror="this.style.display='none'">
+              <span>Mega Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Kerosene Client','Kerosene Client',false)">
+              <img src="./game/Kerosene Client/favicon.png" onerror="this.style.display='none'">
+              <span>Kerosene Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Camo Client','Camo Client',false)">
+              <img src="./game/Camo Client/favicon.png" onerror="this.style.display='none'">
+              <span>Camo Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Lambda Client','Lambda Client',false)">
+              <img src="./game/Lambda Client/favicon.png" onerror="this.style.display='none'">
+              <span>Lambda Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Zeta Client','Zeta Client',false)">
+              <img src="./game/Zeta Client/favicon.png" onerror="this.style.display='none'">
+              <span>Zeta Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Solar Client','Solar Client',false)">
+              <img src="./game/Solar Client/favicon.png" onerror="this.style.display='none'">
+              <span>Solar Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Justin Client','Justin Client',false)">
+              <img src="./game/Justin Client/favicon.png" onerror="this.style.display='none'">
+              <span>Justin Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Pi Client','Pi Client',false)">
+              <img src="./game/Pi Client/favicon.png" onerror="this.style.display='none'">
+              <span>Pi Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('UwU Client','UwU Client',false)">
+              <img src="./game/UwU Client/favicon.png" onerror="this.style.display='none'">
+              <span>UwU Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('3TERN4L Client','3TERN4L Client V2.1',false)">
+              <img src="./game/3TERN4L Client/favicon.png" onerror="this.style.display='none'">
+              <span>3TERN4L Client V2.1</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Prism Client','Prism Client',false)">
+              <img src="./game/Prism Client/favicon.png" onerror="this.style.display='none'">
+              <span>Prism Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Reborn Client','Reborn Client',false)">
+              <img src="./game/Reborn Client/favicon.png" onerror="this.style.display='none'">
+              <span>Reborn Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Starlike Client','Starlike Client (1.8.8)',false)">
+              <img src="./game/Starlike Client/favicon.png" onerror="this.style.display='none'">
+              <span>Starlike Client (1.8.8)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Archimedes Client','Archimedes Client',false)">
+              <img src="./game/Archimedes Client/favicon.png" onerror="this.style.display='none'">
+              <span>Archimedes Client</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('CoderCraft','CoderCraft',false)">
+              <img src="./game/CoderCraft/favicon.png" onerror="this.style.display='none'">
+              <span>CoderCraft</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('DeathClient','DeathClient (1.8.8 WASM)',true)">
+              <img src="./game/DeathClient/favicon.png" onerror="this.style.display='none'">
+              <span>DeathClient (1.8.8)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('EntropyX','EntropyX (1.8.8 WASM)',true)">
+              <img src="./game/EntropyX/favicon.png" onerror="this.style.display='none'">
+              <span>EntropyX (1.8.8)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('AutoClient','AutoClient',false)">
+              <img src="./game/AutoClient/favicon.png" onerror="this.style.display='none'">
+              <span>AutoClient</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Shadow Client 4.0','Shadow Client 4.0 (1.8.8)',false)">
+              <img src="./game/Shadow Client 4.0/favicon.png" onerror="this.style.display='none'">
+              <span>Shadow Client 4.0 (1.8.8)</span>
+            </div>
+            <div class="version-group-label">Added in 3.0.1</div>
             <div class="version-option" onclick="selectVersion('DragonX Client','DragonX Client (1.8.8)',false)">
               <img src="./game/DragonX Client/favicon.png" onerror="this.style.display='none'">
               <span>DragonX Client (1.8.8)</span>
@@ -253,7 +350,16 @@
             <div class="version-option" onclick="selectVersion('Modern Client','Modern Client (1.12.2-u2) WASM',true)">
               <img src="./game/Modern Client/favicon.png" onerror="this.style.display='none'">
               <span>Modern Client (1.12.2-u2)</span><span class="version-badge wasm">WASM</span>
+            <div class="version-group-label">Modpacks</div>
+            <div class="version-option" onclick="selectVersion('SkyFactory','SkyFactory',false)">
+              <img src="./game/SkyFactory/favicon.png" onerror="this.style.display='none'">
+              <span>SkyFactory</span>
             </div>
+            <div class="version-option" onclick="selectVersion('Eaglercraft Ultimate','Eaglercraft Ultimate',false)">
+              <img src="./game/Eaglercraft Ultimate/favicon.png" onerror="this.style.display='none'">
+              <span>Eaglercraft Ultimate</span>
+            </div>
+          </div>
           </div>
         </div>
         <div class="launch-mode-badge" onclick="redirectToSettings()" title="Change in Settings">
