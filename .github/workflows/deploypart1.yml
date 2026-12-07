@@ -1,0 +1,61 @@
+name: Deploy part 1 (site shell)
+
+# Part 1 of 3: builds and deploys the site shell (everything except
+# game/) to GitHub Pages, and stores it as the "site-shell" artifact
+# for deploymerge.yml. The shell alone is ~7MB and goes live
+# immediately; builds load from the raw.githack mirrors until the
+# merged deployment happens (see GX_SOURCES in script.js).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Build site shell
+        run: |
+          mkdir -p _site
+          tar --exclude='./.git' --exclude='./.github' \
+              --exclude='./game' --exclude='./_site' \
+              --exclude='./node_modules' \
+              -cf - . | tar -xf - -C _site
+          du -sh _site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Store shell artifact for merge
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-shell
+          path: _site
+          retention-days: 7
+
+      - name: Deploy shell to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
