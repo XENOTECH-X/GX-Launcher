@@ -85,7 +85,7 @@
         <div class="hero-content">
           <div class="hero-eyebrow">GX-Launcher // Clients</div>
           <h1 class="hero-title">Pick your<br><span class="accent">client</span></h1>
-          <p class="hero-sub">32 community clients &mdash; from GX-Client and Dylan to Eaglerforge and the Broken Script. Search below, hit launch, play.</p>
+          <p class="hero-sub">37 community clients &mdash; from GX-Client and Dylan to Eaglerforge and the Broken Script. Search below, hit launch, play.</p>
           <div class="hero-hint">Press <kbd class="key">Ctrl</kbd> + <kbd class="key">K</kbd> to search clients &middot; &uarr;&darr; + Enter to pick</div>
         </div>
       </div>
@@ -104,6 +104,27 @@
               <span class="up-ico">&#8679;</span><span>Upload your own HTML...</span>
             </div>
             <input type="file" id="custom-html-input" accept=".html,.htm,text/html" style="display:none" onchange="onCustomHtml(this)" onclick="event.stopPropagation()">
+            <div class="version-group-label">New — from the archive</div>
+            <div class="version-option" onclick="selectVersion('DragonX Client','DragonX Client (1.8.8)',false)">
+              <img src="./game/DragonX Client/favicon.png" onerror="this.style.display='none'">
+              <span>DragonX Client (1.8.8)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('ActX WASM','ActX WASM v1.8.0 (1.8.8)',true)">
+              <img src="./game/ActX WASM/favicon.png" onerror="this.style.display='none'">
+              <span>ActX WASM v1.8.0 (1.8.8)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('LiquidBounce','LiquidBounce NextGen (1.8.8 WASM)',true)">
+              <img src="./game/LiquidBounce/favicon.png" onerror="this.style.display='none'">
+              <span>LiquidBounce NextGen (1.8.8)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('RavenBS','RavenBS (1.8.8 WASM)',true)">
+              <img src="./game/RavenBS/favicon.png" onerror="this.style.display='none'">
+              <span>RavenBS (1.8.8)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Crystal Client 1.12','Crystal Client (1.12.2 WASM)',true)">
+              <img src="./game/Crystal Client 1.12/favicon.png" onerror="this.style.display='none'">
+              <span>Crystal Client (1.12.2)</span><span class="version-badge wasm">WASM</span>
+            </div>
             <div class="version-group-label">Clients</div>
             <div class="version-option" onclick="selectVersion('Dylan Client','Dylan Client (26.3-u1)',true)">
               <img src="./game/Dylan Client/favicon.png" onerror="this.style.display='none'">
