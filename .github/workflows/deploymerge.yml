@@ -1,0 +1,117 @@
+name: Deploy merge (shell + game)
+
+# Part 3 of 3: downloads the latest "site-shell" (part 1) and
+# "site-game" (part 2) artifacts, merges them into one site, and
+# deploys to GitHub Pages.
+#
+# GitHub Pages rejects published sites over 1GB, and shell+game is
+# ~2.7GB, so mode "auto" (default) checks the merged size first:
+# if it fits, the full site is deployed; if not, only the shell is
+# deployed (builds then load from the raw.githack mirrors, see
+# GX_SOURCES in script.js) and the merged tarball is kept as a
+# workflow artifact for deploying anywhere else.
+# Force the full merged deploy with mode "merged" (Pages will
+# reject it over 1GB), or deploy the shell only with mode "shell".
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto = merged if it fits on Pages, else shell only"
+        type: choice
+        default: auto
+        options: [auto, merged, shell]
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  merge-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find latest successful part 1 and part 2 runs
+        id: runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHELL_RUN=$(gh run list --workflow deploypart1.yml --status success --branch main --limit 1 --json databaseId --jq '.[0].databaseId')
+          GAME_RUN=$(gh run list --workflow deploypart2.yml --status success --branch main --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -z "$SHELL_RUN" ] || [ -z "$GAME_RUN" ]; then
+            echo "::error::Missing successful part 1 or part 2 run on main. Run both first."
+            exit 1
+          fi
+          echo "shell_run=$SHELL_RUN" >> "$GITHUB_OUTPUT"
+          echo "game_run=$GAME_RUN" >> "$GITHUB_OUTPUT"
+          echo "shell run: $SHELL_RUN | game run: $GAME_RUN"
+
+      - name: Download shell artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: site-shell
+          run-id: ${{ steps.runs.outputs.shell_run }}
+          github-token: ${{ github.token }}
+          path: _site
+
+      - name: Download game artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: site-game
+          run-id: ${{ steps.runs.outputs.game_run }}
+          github-token: ${{ github.token }}
+          path: _tmp-game
+
+      - name: Merge game files into site
+        run: |
+          mkdir -p _site/game
+          # upload-artifact strips the common ancestor, so the game
+          # contents may land in _tmp-game/ or _tmp-game/game/.
+          if [ -d _tmp-game/game ]; then SRC=_tmp-game/game; else SRC=_tmp-game; fi
+          cp -r "$SRC"/. _site/game/
+          du -sh _site
+
+      - name: Save merged tarball artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-merged
+          path: _site
+          retention-days: 7
+
+      - name: Check merged size against the Pages 1GB limit
+        id: size
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          SIZE_MB=$(du -sm _site | cut -f1)
+          echo "merged site is ${SIZE_MB}MB"
+          if [ "$MODE" = "shell" ] || { [ "$MODE" = "auto" ] && [ "$SIZE_MB" -gt 1000 ]; }; then
+            echo "::warning::Deploying shell only (game/ removed). Builds load from mirrors."
+            rm -rf _site/game
+            echo "deploy_shell=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy_shell=false" >> "$GITHUB_OUTPUT"
+          fi
+          du -sh _site
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
