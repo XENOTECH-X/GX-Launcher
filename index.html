@@ -48,7 +48,7 @@
   <div class="title-bar">
     <div class="title-logo">
       <div class="title-dot"></div>
-      GX-LAUNCHER <span class="ver">v3.0.4</span>
+      GX-LAUNCHER <span class="ver">v3.0.5</span>
     </div>
     <div class="title-controls">
       <div class="wdot min"></div>
@@ -127,11 +127,11 @@
         <img src="./resources/fixed2.png" alt="" class="hero-image" onerror="this.style.display='none'">
         <div class="hero-overlay"></div>
         <div class="hero-content">
-          <div class="hero-eyebrow">GX-Launcher 3.0.4</div>
+          <div class="hero-eyebrow">GX-Launcher 3.0.5</div>
           <h1 class="hero-title">Minecraft<br>in your <span class="accent">browser</span></h1>
           <p class="hero-sub">Pick a version and play. It runs in the browser tab, nothing to install. Clients, servers, mods and skins are in the sidebar.</p>
           <div class="hero-stats">
-            <span><b>178</b>builds</span><span><b>61</b>clients</span><span><b>26</b>mods</span><span><b>0</b>installs</span>
+            <span><b>174</b>builds</span><span><b>70</b>clients</span><span><b>26</b>mods</span><span><b>0</b>installs</span>
           </div>
           <div class="quick-grid">
             <button type="button" class="quick-card" onclick="quickLaunch('26.3-wasm','26.3 WASM (u0)',true)">
@@ -190,17 +190,9 @@
               <img src="resources/main.png">
               <span>26.3 (u0)</span><span class="version-badge wasm">WASM</span>
             </div>
-            <div class="version-option" onclick="selectVersion('26.3-archive','26.3 (archive build)',false)">
-              <img src="resources/main.png">
-              <span>26.3 (archive build)</span>
-            </div>
             <div class="version-option" onclick="selectVersion('26.2-wasm','26.2 WASM (u1)',true)">
               <img src="resources/main.png">
               <span>26.2 (u1)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('26.2-official','26.2 Official (2026-11)',true)">
-              <img src="resources/main.png">
-              <span>26.2 Official (2026-11)</span><span class="version-badge wasm">WASM</span>
             </div>
             <div class="version-option" onclick="selectVersion('26.1.2-wasm','26.1.2 WASM (u1)',true)">
               <img src="resources/main.png">
@@ -217,14 +209,6 @@
             <div class="version-option" onclick="selectVersion('1.20.6-wasm','1.20.6 WASM (u0)',true)">
               <img src="resources/main.png">
               <span>1.20.6 (u0)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('eaglercraftz-1.20u3-wasm','EaglercraftZ 1.20 WASM',true)">
-              <img src="resources/main.png">
-              <span>EaglercraftZ 1.20 WASM</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('eaglercraftz-1.20u4-beta','EaglercraftZ 1.20 u4 Beta',false)">
-              <img src="resources/main.png">
-              <span>EaglercraftZ 1.20 u4 Beta</span>
             </div>
             <div class="version-option" onclick="selectVersion('1.19.4-wasm','1.19.4 WASM (u0)',true)">
               <img src="resources/main.png">
@@ -274,10 +258,6 @@
               <img src="resources/main.png">
               <span>1.12.2 (u3)</span><span class="version-badge wasm">WASM</span>
             </div>
-            <div class="version-option" onclick="selectVersion('1.12.2-official-wasm','1.12.2 WASM Official (2026-11)',true)">
-              <img src="resources/main.png">
-              <span>1.12.2 WASM Official (2026-11)</span><span class="version-badge wasm">WASM</span>
-            </div>
             <div class="version-option" onclick="selectVersion('1.12.2','1.12.2 (u3)',false)">
               <img src="resources/main.png">
               <span>1.12.2 (u3)</span>
@@ -301,10 +281,6 @@
             <div class="version-option" onclick="selectVersion('1.8.8','1.8.8 (u53)',false)">
               <img src="resources/main.png">
               <span>1.8.8 (u53)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.8.8-official','1.8.8 Official (2026-11)',false)">
-              <img src="resources/main.png">
-              <span>1.8.8 Official (2026-11)</span>
             </div>
             <div class="version-option" onclick="selectVersion('1.7.10','1.7.10 (u0)',false)">
               <img src="resources/main.png">
@@ -371,36 +347,7 @@
               <span>1.0</span>
             </div>
 
-            <div class="version-group-label">Modded versions</div>
-            <div class="version-option" onclick="selectVersion('evilcraft-1.21.11','EVILcraft (1.21.11 u666 beta)',false)">
-              <img src="resources/main.png">
-              <span>EVILcraft (1.21.11 u666 beta)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('tungsahur-1.21.11','TungSahur (1.21.11)',false)">
-              <img src="resources/main.png">
-              <span>TungSahur (1.21.11)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('nx-mobile-1.21.11','NX Mobile (1.21.11 WASM)',true)">
-              <img src="resources/main.png">
-              <span>NX Mobile (1.21.11 WASM)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('26.2-modded','26.2 Modded',false)">
-              <img src="resources/main.png">
-              <span>26.2 Modded</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.14-aether','Aether (1.14.4)',true)">
-              <img src="resources/main.png">
-              <span>Aether (1.14.4)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('winston-horror','Winston Horror',false)">
-              <img src="resources/main.png">
-              <span>Winston Horror</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.12.2-custom-beta','Custom 1.12.2 Beta',false)">
-              <img src="resources/main.png">
-              <span>Custom 1.12.2 Beta</span>
-            </div>
-            <div class="version-group-label">Beta</div>
+                        <div class="version-group-label">Beta</div>
             <div class="version-option" onclick="selectVersion('beta-1.9-wasm','Beta 1.9 WASM',true)">
               <img src="resources/main.png">
               <span>Beta 1.9 Pre 5</span><span class="version-badge wasm">WASM</span>

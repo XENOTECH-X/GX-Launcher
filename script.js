@@ -462,32 +462,27 @@ const GX_EXTERNAL = {
     'EaglerCreate': 'EaglerCreate fast WASM.html',
     'Eagler Modpack': 'Eaglercraft Vanilla.html',
     'Weird Chest Thing': 'Eaglercraft Weird Chest Thing.html',
-    '26.3-archive': 'Eaglercraft 26.3.html',
-    '26.2-official': 'Eaglercraft 26.2 Official 2026-11.html',
-    '26.2-modded': 'Eaglercraft 26.2 Modded.html',
-    'evilcraft-1.21.11': 'EVILcraft 1.21.11.html',
-    'tungsahur-1.21.11': 'TungSahur1.21.11.html',
-    'nx-mobile-1.21.11': 'NX Eaglercraft Mobile 1.21.11 WASM.html',
-    'eaglercraftz-1.20u3-wasm': 'EaglercraftZ 1.20u3 WASM.html',
-    'eaglercraftz-1.20u4-beta': 'EaglercraftZ 1.20 u4 Beta Intl.html',
     '1.17-wasm': 'Eaglercraft 1.17.html',
-    '1.14-aether': 'Eaglercraft 1.14 Aether.html',
     '1.11.2': 'Eaglercraft 1.11.2.html',
-    '1.8.8-official': 'EaglercraftX 1.8 Official 2026-11.html',
-    '1.12.2-official-wasm': 'EaglercraftX 1.12 WASM Official 2026-11.html',
     '1.7.10-wasm': 'EaglercraftX 1.7.10 WASM.html',
     '1.5.2-legacy': 'Eaglercraft 1.5.2 Legacy.html',
-    '1.12.2-custom-beta': 'Eaglercraft Custom 1.12.2 Beta.html',
-    'winston-horror': 'Eaglercraft IR Winston Horror.html',
+    'EVILcraft': 'EVILcraft 1.21.11.html',
+    'TungSahur': 'TungSahur1.21.11.html',
+    'NX Mobile': 'NX Eaglercraft Mobile 1.21.11 WASM.html',
+    '26.2 Modded': 'Eaglercraft 26.2 Modded.html',
+    'Aether 1.14.4': 'Eaglercraft 1.14 Aether.html',
+    'Winston Horror': 'Eaglercraft IR Winston Horror.html',
+    'Custom 1.12.2 Beta': 'Eaglercraft Custom 1.12.2 Beta.html',
+    'EaglercraftZ 1.20': 'EaglercraftZ 1.20u3 WASM.html',
+    'EaglercraftZ 1.20 Beta': 'EaglercraftZ 1.20 u4 Beta Intl.html',
 };
 function gxExternalUrls(folder) {
     const f = GX_EXTERNAL[folder];
     if (!f) return [];
     const enc = f.split('/').map(encodeURIComponent).join('/');
-    return [
-        'https://raw.githack.com/MilkdromedaStudios/all-of-eaglercraft/main/' + enc,
-        'https://raw.githubusercontent.com/MilkdromedaStudios/all-of-eaglercraft/main/' + enc
-    ];
+    // raw.githack only: raw.githubusercontent.com refuses connections
+    // for some networks, and githack serves the same repo files.
+    return ['https://raw.githack.com/MilkdromedaStudios/all-of-eaglercraft/main/' + enc];
 }
 
 function gxBuildUrl(base, folder) {

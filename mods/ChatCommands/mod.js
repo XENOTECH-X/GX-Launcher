@@ -79,7 +79,7 @@ ModAPI.addEventListener('sendchatmessage', function(e) {
         ModAPI.displayToChat({msg: '§6[§4ERROR§6] §cThis command requires a string'})
     } else if (e.message == '.src') {
         e.preventDefault = true
-        window.open("https://raw.githubusercontent.com/AstralisLLC/EaglerForge-Mods/main/chat%20utils.js");
+        window.open("https://raw.githack.com/AstralisLLC/EaglerForge-Mods/main/chat%20utils.js");
         window.alert('Opening download!')
     } else if (e.message == '.play') {
         e.preventDefault = true
