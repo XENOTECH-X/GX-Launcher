@@ -1,15 +1,15 @@
-/* Reads a Fabric mod jar and works out what porting it to the EaglerForge /
-   EFI ModAPI actually involves.
+/* Reads a Fabric *or Forge* mod jar and works out what porting it to the
+   EaglerForge / EFI ModAPI actually involves.
 
-   This is deliberately honest: it does not pretend a jar can be run. It reads
-   the classes, the mixin annotations and the Minecraft surface the mod touches,
-   then says whether the port is a scaffold job (events + state), an assisted
-   job (mixins that need hand-written JS), or a manual one (raw GL, @Overwrite,
-   access wideners, server-side mixins). */
+   Deliberately honest: it does not pretend a jar can be run. It reads the
+   classes, the mixin annotations / Forge event handlers, and the Minecraft
+   surface the mod touches, then says whether the port is a scaffold job
+   (events + state), an assisted job (patches that need hand-written JS), or a
+   manual one (ASM coremods, @Overwrite, access transformers, server-only code). */
 
 const { parse } = require('./classfile');
+const forge = require('./forge');
 
-const MC_PREFIXES = ['net.minecraft', 'com.mojang', 'net.minecraftforge', 'net/minecraft'];
 const GL_PREFIXES = ['org.lwjgl', 'org/lwjgl'];
 
 const MAX_CLASSES = 600;
@@ -17,7 +17,8 @@ const MAX_CLASS_BYTES = 6 * 1024 * 1024;
 
 function isMc(name) {
   const dot = String(name || '').replace(/\//g, '.');
-  return dot.startsWith('net.minecraft') || dot.startsWith('com.mojang') || dot.startsWith('net.minecraftforge');
+  return dot.startsWith('net.minecraft') || dot.startsWith('com.mojang')
+    || dot.startsWith('net.minecraftforge') || dot.startsWith('net.neoforged');
 }
 
 function isGl(name) {
@@ -38,13 +39,26 @@ function text(files, name) {
 
 /* ---------------- metadata ---------------- */
 
+const placeholder = v => /^\$\{.*\}$/.test(String(v || '').trim());
+
+function basemeta(patch) {
+  return Object.assign({
+    loader: 'unknown',
+    id: '', name: '', version: '', description: '', authors: [],
+    entrypoints: {}, mixinConfigs: [], accessWidener: '',
+    mcVersion: '', dependencies: ''
+  }, patch);
+}
+
 function metadata(files) {
+  const manifest = forge.readManifest(files);
+
   const fabric = json(files, 'fabric.mod.json');
   if (fabric) {
     const authors = [].concat(fabric.authors || [], fabric.contributors || [])
       .map(a => (typeof a === 'string' ? a : (a && a.name) || ''))
       .filter(Boolean);
-    return {
+    return basemeta({
       loader: 'fabric',
       id: fabric.id || '',
       name: fabric.name || fabric.id || '',
@@ -54,33 +68,75 @@ function metadata(files) {
       entrypoints: fabric.entrypoints || {},
       mixinConfigs: [].concat(fabric.mixins || []).map(m => (typeof m === 'string' ? m : m && m.config))
         .filter(Boolean),
-      accessWidener: fabric.accessWidener || ''
-    };
+      accessWidener: fabric.accessWidener || '',
+      mcVersion: String(fabric.depends && fabric.depends.minecraft ? fabric.depends.minecraft : ''),
+      manifest
+    });
   }
+
+  /* mcmod.info is 1.12.2 and older: an array, or an object with modList */
+  let info = json(files, 'mcmod.info');
+  if (info && !Array.isArray(info)) info = info.modList || info;
+  const infoList = Array.isArray(info) ? (info[0] || {}) : (info || {});
 
   const toml = text(files, 'META-INF/mods.toml') || text(files, 'META-INF/neoforge.mods.toml');
-  const info = json(files, 'mcmod.info');
-  if (toml || info) {
-    const list = Array.isArray(info) ? info[0] : info;
-    const get = (key, re) => {
-      if (list && list[key]) return String(list[key]);
-      const m = toml ? new RegExp(re, 'im').exec(toml) : null;
-      return m ? m[1] : '';
+  const tomlGet = re => {
+    const m = toml ? new RegExp(re, 'im').exec(toml) : null;
+    return m ? m[1] : '';
+  };
+  const neo = Boolean(text(files, 'META-INF/neoforge.mods.toml'));
+
+  if (files.get('mcmod.info') || toml || forge.looksForge(files, manifest)) {
+    const pick = (infoKey, tomlRe) => {
+      const fromInfo = infoList[infoKey];
+      if (fromInfo !== undefined && !placeholder(fromInfo)) return String(fromInfo);
+      const fromToml = tomlRe ? tomlGet(tomlRe) : '';
+      return fromToml || '';
     };
-    return {
-      loader: 'forge',
-      id: get('modid', 'modId\\s*=\\s*"([^"]+)"'),
-      name: get('name', 'displayName\\s*=\\s*"([^"]+)"'),
-      version: get('version', '^version\\s*=\\s*"([^"]+)"'),
-      description: get('description', 'description\\s*=\\s*"([^"]*)"'),
-      authors: (get('authorList', 'authors\\s*=\\s*"([^"]*)"') || '').split(/[,;]/).map(s => s.trim()).filter(Boolean),
+    const authorList = [].concat(infoList.authorList || infoList.authors || [])
+      .map(a => (typeof a === 'string' ? a : (a && a.name) || ''))
+      .filter(Boolean)
+      .concat(tomlGet('^\\s*authors\\s*=\\s*"([^"]*)"').split(/[,;]/).map(s => s.trim()).filter(Boolean));
+
+    const mixinConfigs = [];
+    String(manifest.MixinConfigs || '').split(/[,;]/).map(s => s.trim()).filter(Boolean)
+      .forEach(c => mixinConfigs.push(c));
+
+    return basemeta({
+      loader: neo ? 'neoforge' : 'forge',
+      id: pick('modid', 'modId\\s*=\\s*"([^"]+)"'),
+      name: pick('name', 'displayName\\s*=\\s*"([^"]+)"'),
+      version: pick('version', '^\\s*version\\s*=\\s*"([^"]+)"'),
+      description: pick('description', 'description\\s*=\\s*"([^"]*)"'),
+      authors: [...new Set(authorList)],
       entrypoints: {},
-      mixinConfigs: [],
-      accessWidener: ''
-    };
+      mixinConfigs,
+      accessWidener: '',
+      mcVersion: pick('mcversion', '^\\s*mcVersionRange\\s*=\\s*"([^"]+)"'),
+      dependencies: String(infoList.dependencies || '') || tomlGet('modId\\s*=\\s*"([^"]+)"'),
+      manifest
+    });
   }
 
-  return { loader: 'unknown', id: '', name: '', version: '', description: '', authors: [], entrypoints: {}, mixinConfigs: [], accessWidener: '' };
+  return basemeta({ manifest });
+}
+
+/** Fill the gaps from the @Mod annotation, which is always in the bytecode. */
+function enrich(meta, forgeInfo) {
+  const mod = forgeInfo.modClasses[0];
+  if (mod) {
+    if (!meta.id && mod.modid) meta.id = mod.modid;
+    if (!meta.name && mod.name) meta.name = mod.name;
+    if ((!meta.version || placeholder(meta.version)) && mod.version && !placeholder(mod.version)) {
+      meta.version = mod.version;
+    }
+    if (!meta.dependencies && mod.dependencies) meta.dependencies = mod.dependencies;
+    meta.guiFactory = mod.guiFactory || '';
+  }
+  if (!meta.id && meta.manifest && meta.manifest['Implementation-Title']) {
+    meta.id = meta.manifest['Implementation-Title'];
+  }
+  return meta;
 }
 
 /* ---------------- mixins ---------------- */
@@ -94,7 +150,8 @@ const MIXIN_TYPES = {
   'org.spongepowered.asm.mixin.injection.ModifyConstant': 'modifyconst',
   'org.spongepowered.asm.mixin.Overwrite': 'overwrite',
   'org.spongepowered.asm.mixin.Shadow': 'shadow',
-  'org.spongepowered.asm.mixin.Unique': 'unique'
+  'org.spongepowered.asm.mixin.Unique': 'unique',
+  'org.spongepowered.asm.mixin.injection.At': 'at'
 };
 
 const listOf = v => (v === undefined || v === null ? [] : (Array.isArray(v) ? v : [v]));
@@ -120,7 +177,7 @@ function mixinOf(cls) {
   cls.methods.forEach(m => {
     m.annotations.forEach(a => {
       const kind = MIXIN_TYPES[a.type];
-      if (!kind || kind === 'mixin' || kind === 'shadow' || kind === 'unique') return;
+      if (!kind || kind === 'mixin' || kind === 'shadow' || kind === 'unique' || kind === 'at') return;
       /* @Overwrite has no method="" — it replaces the method it sits on */
       if (kind === 'overwrite') {
         injections.push({ kind, method: m.name, at: null, handler: m.name });
@@ -141,9 +198,12 @@ function mixinOf(cls) {
 
 /* ---------------- events / API usage ---------------- */
 
-function guessEvents(refs, mixins, metadataInfo) {
+function guessEvents(refs, mixins, metadataInfo, forgeInfo) {
   const joined = refs.methods.concat(refs.classes).join('\n');
   const events = new Set();
+
+  (forgeInfo ? forgeInfo.handlers : []).forEach(h => { if (h.efi) events.add(h.efi); });
+  if (forgeInfo && forgeInfo.inits.length) events.add('bootstrap');
 
   const touchesTick = mixins.some(m => m.injections.some(i => /^(tick|onTickLink|onUpdate|update)$/i.test(i.method))
     || m.targets.some(t => /\.Minecraft$/.test(t)));
@@ -165,10 +225,24 @@ function guessEvents(refs, mixins, metadataInfo) {
 
 function verdictOf(analysis) {
   const blockers = [];
+  const cautions = [];
   const notes = [];
 
   if (analysis.metadata.accessWidener) {
     blockers.push({ kind: 'access-widener', detail: analysis.metadata.accessWidener });
+  }
+  if (analysis.accessTransformer) {
+    blockers.push({
+      kind: 'access-transformer',
+      detail: analysis.accessTransformer.count + ' line(s) in META-INF/accesstransformer.cfg — the mod widens access to vanilla members, which JS cannot do'
+    });
+  }
+  if (analysis.asm.length) {
+    blockers.push({
+      kind: 'coremod',
+      detail: analysis.asm.map(a => a.cls).join(', ')
+        + ' — ASM bytecode transformers rewrite classes at load time; there is no hook for that, the patch has to be rewritten or dropped'
+    });
   }
   const overwrites = analysis.mixins.filter(m => m.injections.some(i => i.kind === 'overwrite'));
   if (overwrites.length) {
@@ -177,21 +251,73 @@ function verdictOf(analysis) {
       detail: overwrites.map(m => m.targets.join(',')).join(', ') + ' — an @Overwrite replaces a method outright; that has to be reimplemented in JS'
     });
   }
-  const gl = analysis.refs.classes.filter(isGl).length + analysis.refs.methods.filter(isGl).length;
-  if (gl) {
-    blockers.push({ kind: 'raw-opengl', detail: gl + ' reference(s) to org.lwjgl — direct GL drawing has no ModAPI equivalent' });
-  }
-  if (analysis.mixinCount > 8) {
-    notes.push(analysis.mixinCount + ' mixin classes — expect to port them one at a time');
-  }
   if (analysis.serverMixins.length) {
     blockers.push({ kind: 'server-mixin', detail: analysis.serverMixins.join(', ') + ' — server side only, the client never runs it' });
   }
+  if (analysis.forge && analysis.forge.serverOnly) {
+    blockers.push({ kind: 'server-only', detail: 'the mod is marked server-side only — nothing for a client to port' });
+  }
 
+  /* cautions: real work, but not dead ends */
+  if (analysis.glRefs.length) {
+    cautions.push({
+      kind: 'raw-opengl',
+      detail: analysis.glRefs.length + ' reference(s) to org.lwjgl — the drawing code has to be rewritten'
+        + ' (a HUD can be drawn as a DOM/canvas overlay instead of GL calls)'
+    });
+  }
+  const textures = analysis.assets.filter(a => /\.png$/i.test(a));
+  if (textures.length) {
+    cautions.push({
+      kind: 'textures',
+      detail: textures.length + ' texture(s) in the jar — sprites like ' + textures.slice(0, 2).join(', ')
+        + ' are not drawable through the ModAPI; redraw them as CSS/canvas'
+    });
+  }
+  if (analysis.network) {
+    cautions.push({
+      kind: 'network-protocol',
+      detail: 'the mod defines custom packets — a client cannot add a channel to a server it did not choose;'
+        + ' the feature only works if the server already has it'
+    });
+  }
+  if (analysis.metadata.guiFactory || analysis.configClasses.length) {
+    cautions.push({
+      kind: 'config-gui',
+      detail: 'Forge config GUI (@Config / guiFactory) — replace it with ModAPI settings or a DOM panel'
+    });
+  }
+  if (analysis.eventBus && !(analysis.forge && analysis.forge.handlers.length)) {
+    cautions.push({
+      kind: 'event-bus',
+      detail: 'the mod registers listeners on MinecraftForge.EVENT_BUS by hand — those registrations have to be traced to find the handlers'
+    });
+  }
+
+  if (analysis.mixinCount > 8) notes.push(analysis.mixinCount + ' mixin classes — expect to port them one at a time');
+  if (analysis.forge && analysis.forge.handlers.length) {
+    notes.push(analysis.forge.handlers.length + ' Forge event handler(s) found — each body becomes the matching ModAPI handler');
+  }
+  if (analysis.forge && analysis.forge.handlers.some(h => !h.efi)) {
+    notes.push('handlers on events with no EFI equivalent: '
+      + [...new Set(analysis.forge.handlers.filter(h => !h.efi).map(h => h.event))].join(', '));
+  }
+
+  /* all drawing and nothing to hang behaviour on: that is a rewrite, not a port */
+  if (!blockers.length && analysis.glRefs.length
+    && !analysis.events.some(e => e !== 'player' && e !== 'settings')) {
+    blockers.push({
+      kind: 'render-only',
+      detail: 'the mod is pure rendering — every behaviour it has lives in GL calls with no event to attach to'
+    });
+  }
+
+  const heavy = analysis.mixinCount > 0 || analysis.asm.length
+    || analysis.mcClasses.length > 12 || analysis.forge.handlers.length > 0;
   let verdict = 'scaffold';
   if (blockers.length) verdict = 'manual';
-  else if (analysis.mixinCount > 0 || analysis.refs.classes.filter(isMc).length > 12) verdict = 'assisted';
-  return { verdict, blockers, notes };
+  else if (heavy) verdict = 'assisted';
+  return { verdict, blockers, cautions, notes };
 }
 
 /* ---------------- the whole job ---------------- */
@@ -215,6 +341,13 @@ function analyze(files, opts) {
     }
   }
 
+  const forgeInfo = forge.forgeInfo(classes, files, metadataInfo.manifest || {});
+  enrich(metadataInfo, forgeInfo);
+  if (metadataInfo.loader === 'unknown' && (forgeInfo.modClasses.length || forgeInfo.asm.length)) {
+    metadataInfo.loader = 'forge';
+  }
+  if (forgeInfo.clientOnly && !metadataInfo.clientOnly) metadataInfo.clientOnly = true;
+
   const mixins = [];
   const serverMixins = [];
   classes.forEach(cls => {
@@ -226,7 +359,9 @@ function analyze(files, opts) {
       injections: m.injections,
       /* what this one class actually calls into Minecraft, for the port notes */
       calls: cls.refs.methods.filter(r => isMc(r)).slice(0, 12),
-      shadowFields: cls.fields.filter(f => /^f_/.test(f.name) || /^field_/.test(f.name)).map(f => f.name).slice(0, 8)
+      shadowFields: cls.fields.filter(f => /^f_/.test(f.name) || /^field_/.test(f.name)).map(f => f.name).slice(0, 8),
+      client: cls.annotations.some(a => /SideOnly|OnlyIn/.test(a.type)
+        && (a.values.value && a.values.value.name) === 'CLIENT')
     });
   });
 
@@ -261,9 +396,16 @@ function analyze(files, opts) {
     });
   });
 
-  const events = guessEvents(refObj, mixins, metadataInfo);
+  const assets = [...files.keys()].filter(n => /^assets\//i.test(n) && !/\.(json|lang|mcmeta)$/i.test(n));
+  const configClasses = classes.filter(c => c.annotations.some(a => /net\.minecraftforge\.fml\.common\.config\.Config/.test(a.type)))
+    .map(c => c.name.replace(/\//g, '.'));
+  const events = guessEvents(refObj, mixins, metadataInfo, forgeInfo);
+
   const analysis = {
     metadata: metadataInfo,
+    forge: forgeInfo,
+    asm: forgeInfo.asm,
+    accessTransformer: forge.accessTransformer(files),
     mixinConfigs: configs,
     mixinCount: mixins.length,
     mixins,
@@ -271,6 +413,11 @@ function analyze(files, opts) {
     refs: refObj,
     mcClasses: refObj.classes.filter(isMc),
     glRefs: refObj.classes.filter(isGl).concat(refObj.methods.filter(isGl)),
+    assets,
+    configClasses,
+    network: refObj.methods.some(m => /SimpleNetworkWrapper|PacketBuffer|IMessage#|MessageContext/.test(m))
+      || refObj.classes.some(c => /NetworkRegistry|SimpleNetworkWrapper$/.test(c)),
+    eventBus: refObj.methods.some(m => /EventBus#register|MinecraftForge#EVENT_BUS|FMLCommonHandler#instance/.test(m)),
     events,
     classCount: classes.length,
     skipped,
@@ -280,6 +427,7 @@ function analyze(files, opts) {
   const v = verdictOf(analysis);
   analysis.verdict = v.verdict;
   analysis.blockers = v.blockers;
+  analysis.cautions = v.cautions;
   analysis.notes = v.notes;
   return analysis;
 }

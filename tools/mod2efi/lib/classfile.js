@@ -233,6 +233,17 @@ function parse(buf) {
     at = stop;
   }
 
+  /* every string literal in the pool — coremod transformers name their patch
+     targets this way ("net.minecraft.client.Minecraft") */
+  const stringPool = new Set();
+  for (let i = 1; i < count; i++) {
+    const e = pool[i];
+    if (e && e.tag === 8) {
+      const v = str(e.stringIndex);
+      if (v && v.length < 200) stringPool.add(v);
+    }
+  }
+
   /* second pass: bytecode references (needs the pool to be complete) */
   methods.forEach(m => {
     if (!m.code) return;
@@ -254,6 +265,7 @@ function parse(buf) {
       hasCode: !!m.code
     })),
     annotations: classAnnotations,
+    strings: [...stringPool],
     refs: {
       classes: [...refs.classes].sort(),
       methods: [...refs.methods].sort(),
