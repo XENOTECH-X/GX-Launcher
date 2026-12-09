@@ -1,31 +1,38 @@
 /* ============================================================
    PACKS.JS — resource packs, put where the client actually looks
    ------------------------------------------------------------
-   Read out of the EaglercraftX 1.8.8 sources, not guessed:
+   Read out of the shipped bundles (unpacked game/1.8.8, game/1.21.11
+   and the 26.2 wasm), not guessed:
 
-     - A client keeps its resource packs in IndexedDB, in a
-       database called
+     - Packs live in IndexedDB, in
   _net_lax1dude_eaglercraft_v1_8_internal_PlatformFilesystem_<platform>_resourcePacks
-       where <platform> is a constant baked into that build
-       (1_8_8 for the 26.x / 1.8.8 / 1.7.10 / 1.4.7 line and the
-       1.8-based clients, 1_12_2 for the 1.12.2 … 1.21.11 ports).
-     - One object store, "filesystem", with keyPath ["path"] — a
-       compound key, so records are looked up with ["some/path"].
-       Each record is { path: "some/path", data: ArrayBuffer }.
-     - Files are plain "/" separated paths. Packs live under
-       "resourcepacks/<folder>/…" and are listed in
+       and 1.8.8, 1.21.11 and 26.2 all use <platform> = 1_8_8 — it is the
+       same folder for every build on that platform, not one per version.
+     - One object store, "filesystem", keyPath ["path"] (compound, so
+       records are looked up as ["some/path"]), record { path, data }.
+     - Packs sit under "resourcepacks/<folder>/…" and are listed in
        "resourcepacks/manifest.json" as
        { folder, name, timestamp, domains: [] }.
        (EaglerFolderResourcePack.importResourcePack)
 
-   What is NOT shared between versions is which packs are switched
-   on: that list lives in the client's own options blob,
-   localStorage["<namespace>.g"] = base64(gzip(options.txt)), on the
-   line  resourcePacks:["pack","another"]  — the same per-build
-   namespaces launcher-profile.js already knows.
+   Which packs are switched ON is per build: an options blob in
+   localStorage["<namespace>.g"] = base64(gzip(options.txt)) with the line
+     resourcePacks:["folder","another"]
+   and, for the same folder,
+     incompatibleResourcePacks:["folder"]
+   The second line matters: when a pack's pack_format does not match the
+   build, the client drops it from resourcePacks on boot and saves that
+   trimmed list on exit. Listing the folder as "incompatible" is its own
+   override, so the pack stays on.
 
-   So installing = write the files + append to the manifest once per
-   runtime, then tick the pack on in each version you picked.
+   Which namespace a build uses is not guessable from its version number, so
+   it comes from launcher-profile's table; a build missing from that table
+   uses whatever "<ns>.g" key it has already left in localStorage, and only
+   then the platform default _eaglercraftX.
+
+   Because the folder is shared, installing writes once per database the
+   browser actually has; the picker then only decides which builds start
+   with the pack switched on.
    ============================================================ */
 
 const EaglerPacks = (function () {
@@ -36,73 +43,93 @@ const EaglerPacks = (function () {
 
   const DB_PREFIX = '_net_lax1dude_eaglercraft_v1_8_internal_PlatformFilesystem_';
   const DB_SUFFIX = '_resourcePacks';
+  const DEFAULT_DB = DB_PREFIX + '1_8_8' + DB_SUFFIX;
   const STORE = 'filesystem';
   const RP = 'resourcepacks';
   const MANIFEST_PATH = RP + '/manifest.json';
 
-  /* ---------- the two runtimes ----------
-
-     A build's pack database is decided by the platform layer it was
-     compiled against, and every build in a family shares it. The family
-     is readable off the localStorage namespace each build ships with
-     (the same map launcher-profile.js uses), so we classify by that
-     rather than by version number — 1.14.4 is "modern", 1.4.7 is not. */
-  const BUCKETS = [
-    {
-      id: 'x18',
-      label: '1.8.8 runtime',
-      platform: '1_8_8',
-      namespaces: ['_eaglercraftX'],
-      blurb: '26.x, 1.8.8, 1.7.10, 1.4.7 and the 1.8-based clients'
-    },
-    {
-      id: 'x112',
-      label: '1.12 runtime',
-      platform: '1_12_2',
-      namespaces: ['_eaglercraft_1.12', '_eaglercraft_1.0_', '_eaglercraft_1.21'],
-      blurb: '1.12.2 through 1.21.11, EFI and the newer clients'
-    }
-  ];
-
-  function bucketById(id) {
-    for (let i = 0; i < BUCKETS.length; i++) if (BUCKETS[i].id === id) return BUCKETS[i];
-    return null;
+  /* ---------- one pack folder, not one per version ----------
+     1.8.8, 1.21.11 and 26.2 all ship the same platform class, so they all
+     open `..._PlatformFilesystem_1_8_8_resourcePacks` (checked by unpacking
+     each bundle). Only a few forks differ — the "Modern Client" build has
+     _1_12_2_ instead — so rather than guessing per build we ask the browser
+     which *_resourcePacks databases exist and write into all of them. A
+     build that has never run has no database yet, so a fresh browser gets
+     the 1_8_8 one, which is what almost everything opens. */
+  function databasesWithPacks() {
+    return new Promise(resolve => {
+      const fallback = () => resolve([DEFAULT_DB]);
+      try {
+        if (!indexedDB || typeof indexedDB.databases !== 'function') return fallback();
+        const req = indexedDB.databases();
+        if (!req || typeof req.then !== 'function') return fallback();
+        req.then(list => {
+          const names = (list || [])
+            .map(d => (d && d.name) || '')
+            .filter(n => typeof n === 'string' && n.indexOf(DB_PREFIX) === 0 && /_resourcePacks$/.test(n));
+          resolve(names.length ? names : [DEFAULT_DB]);
+        }).catch(fallback);
+      } catch (e) { fallback(); }
+    });
   }
 
-  function dbName(bucket) {
-    return DB_PREFIX + bucket.platform + DB_SUFFIX;
-  }
-
-  /** Primary localStorage namespace of a build, or null if unknown. */
+  /**
+   * The localStorage namespace a build keeps its options in.
+   *
+   * Builds we have a literal for (launcher-profile's table, read out of each
+   * bundle) get exactly that key. Everything else — 1.20.6-wasm and the rest
+   * of the newer ports — falls back to "_eaglercraftX", which is the default
+   * every build on this platform starts from when the page does not set
+   * eaglercraftXOpts.localStorageNamespace. Guessing here can only miss a
+   * toggle; it can never corrupt anything.
+   */
   function nsFor(versionId) {
+    let mapped = null;
     try {
       if (typeof EaglerProfileBridge !== 'undefined' && EaglerProfileBridge.namespaceFor) {
-        return EaglerProfileBridge.namespaceFor(versionId);
+        mapped = EaglerProfileBridge.namespaceFor(versionId);
       }
     } catch (e) {}
-    return null;
+    if (mapped) return mapped;
+    return nsFromStorage(versionId) || '_eaglercraftX';
   }
 
-  /** Which runtime a build writes its packs to. null = no pack folder. */
-  function bucketForVersion(versionId) {
-    const ns = nsFor(versionId);
-    if (!ns) return null;
-    for (let i = 0; i < BUCKETS.length; i++) {
-      if (BUCKETS[i].namespaces.indexOf(ns) !== -1) return BUCKETS[i];
-    }
-    return null;
+  /* A build with no table entry can still say where it lives: once it has been
+     launched, its own "<namespace>.g" options blob is in localStorage, and the
+     ports name that namespace after their version ("_eaglercraft_1.20"). This
+     only ever reads evidence the browser already has — it never guesses a
+     namespace for a build that has not run yet. */
+  function nsFromStorage(versionId) {
+    const m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(versionId || ''));
+    if (!m) return null;
+    /* exact names only — "_eaglercraft_1.20" or "_eaglercraft_1.20.6". A prefix
+       match would let 1.20.1 claim 1.20.6's key and switch the pack on in a
+       build the user never picked. */
+    const wants = ['_eaglercraft_' + m[1] + '.' + m[2]];
+    if (m[3]) wants.push('_eaglercraft_' + m[1] + '.' + m[2] + '.' + m[3]);
+    let hit = null;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const ns = /^(_[A-Za-z0-9_.\-]+)\.[gp]$/.exec(localStorage.key(i) || '');
+        if (ns && wants.indexOf(ns[1]) !== -1) { hit = ns[1]; break; }
+      }
+    } catch (e) {}
+    return hit;
   }
 
   function catalog() {
     try { return typeof VERSION_CATALOG !== 'undefined' ? VERSION_CATALOG : []; } catch (e) { return []; }
   }
 
-  /** Every catalogue build that lives on a given runtime, newest first. */
-  function versionsIn(bucket) {
-    return catalog().filter(v => {
-      const b = bucketForVersion(v.id);
-      return b && b.id === bucket.id;
-    });
+  /* classic/indev/alpha ports predate resource packs entirely — everything
+     else (releases, betas and clients) gets a row in the picker */
+  function canUsePacks(version) {
+    return !!version && version.group !== 'legacy';
+  }
+
+  /** Every build that can be picked, newest first. */
+  function packVersions() {
+    return catalog().filter(canUsePacks);
   }
 
   function currentVersionId() {
@@ -158,7 +185,10 @@ const EaglerPacks = (function () {
   function openFs(name) {
     return new Promise((resolve, reject) => {
       let req;
-      try { req = indexedDB.open(name, 1); } catch (e) { reject(e); return; }
+      /* no explicit version: this opens whatever version the client already
+         created, and only makes a v1 database when the build has never run.
+         Pinning 1 here would throw VersionError on a client that bumped it. */
+      try { req = indexedDB.open(name); } catch (e) { reject(e); return; }
       req.onupgradeneeded = () => {
         const db = req.result;
         try {
@@ -239,6 +269,8 @@ const EaglerPacks = (function () {
       if (!name || name.charAt(name.length - 1) === '/') continue;
       if (name.indexOf('__MACOSX/') === 0) continue;
       if (/(^|\/)\.DS_Store$/.test(name)) continue;
+      /* no climbing out of the pack's own folder */
+      if (name.indexOf('..') !== -1 || name.charAt(0) === '/') continue;
       if (flags & 0x1) throw new Error('that pack is password protected');
 
       if (lho + 30 > u8.length || dv.getUint32(lho, true) !== 0x04034b50) continue;
@@ -310,6 +342,25 @@ const EaglerPacks = (function () {
     return [];
   }
 
+  /** Every pack installed anywhere, de-duplicated by folder name. */
+  async function listPacks() {
+    const dbs = await databasesWithPacks();
+    const seen = {};
+    const out = [];
+    for (let i = 0; i < dbs.length; i++) {
+      let packs = [];
+      try { packs = await listPacksFrom(dbs[i]); } catch (e) { packs = []; }
+      for (let j = 0; j < packs.length; j++) {
+        const key = packs[j].folder.toLowerCase();
+        if (seen[key]) continue;
+        seen[key] = true;
+        packs[j].database = dbs[i];
+        out.push(packs[j]);
+      }
+    }
+    return out;
+  }
+
   /* ---------- the options blob (which packs are ON) ---------- */
 
   const RP_LINE = 'resourcePacks:';
@@ -338,9 +389,13 @@ const EaglerPacks = (function () {
     };
 
     edit(RP_LINE, on);
-    /* switching a pack off must also drop it from the "yes, I know it's
-       incompatible" list, otherwise re-adding it would need confirming twice */
-    edit(INCOMPAT_LINE, false);
+    /* the client drops a selected pack on boot when its pack_format does not
+       match the build ("Removed selected resource pack ... because it's no
+       longer compatible") and then saves the trimmed list on exit — which is
+       exactly how a pack could read as ON here and OFF after one launch.
+       This list is the client's own "load it anyway": an entry in it keeps
+       the pack selected whatever its format says. */
+    edit(INCOMPAT_LINE, on);
 
     /* a fresh file with no options at all still needs the key so the client
        does not fall back to "no packs" on its own defaults */
@@ -393,19 +448,14 @@ const EaglerPacks = (function () {
     const prefixLen = packPrefixLen(entries);
     const displayName = String(filename || 'resource pack').replace(/\.zip$/i, '');
 
-    const ids = versionIds.slice();
-    const bucketIds = [];
-    ids.forEach(id => {
-      const b = bucketForVersion(id);
-      if (b && bucketIds.indexOf(b.id) === -1) bucketIds.push(b.id);
-    });
-    if (!bucketIds.length) throw new Error('no build to install into');
+    const ids = (versionIds || []).slice();
+    if (!ids.length) throw new Error('no build to install into');
 
+    const dbs = await databasesWithPacks();
     const done = [];
 
-    for (let bi = 0; bi < bucketIds.length; bi++) {
-      const bucket = bucketById(bucketIds[bi]);
-      const db = await openFs(dbName(bucket));
+    for (let di = 0; di < dbs.length; di++) {
+      const db = await openFs(dbs[di]);
       try {
         const rows = await getAllRows(db);
         const manifest = parseManifest(rows);
@@ -433,26 +483,26 @@ const EaglerPacks = (function () {
         });
 
         await putRows(db, writes);
-        done.push({ bucket: bucket.id, folder: folder, files: writes.length - 1 });
-
-        /* switch it on for every build the user ticked on this runtime */
-        for (let i = 0; i < ids.length; i++) {
-          const b = bucketForVersion(ids[i]);
-          if (!b || b.id !== bucket.id) continue;
-          try { await setEnabled(ids[i], folder, true); } catch (e) { /* never fail the install over this */ }
-        }
+        done.push({ db: dbs[di], folder: folder, files: writes.length - 1 });
       } finally {
         db.close();
       }
     }
 
-    return { name: displayName, folder: done[0] ? done[0].folder : '', buckets: done };
+    const folder = done[0] ? done[0].folder : '';
+
+    /* switch it on in every build the user ticked */
+    for (let i = 0; i < ids.length; i++) {
+      try { await setEnabled(ids[i], folder, true); } catch (e) { /* never fail the install over this */ }
+    }
+
+    return { name: displayName, folder: folder, databases: done };
   }
 
   /* ---------- reading packs back (for the packs screen) ---------- */
 
-  async function listPacks(bucket) {
-    const db = await openFs(dbName(bucket));
+  async function listPacksFrom(database) {
+    const db = await openFs(database);
     try {
       const rows = await getAllRows(db);
       const manifest = parseManifest(rows);
@@ -506,8 +556,8 @@ const EaglerPacks = (function () {
     return '';
   }
 
-  async function removePack(bucket, folder) {
-    const db = await openFs(dbName(bucket));
+  async function removePack(database, folder) {
+    const db = await openFs(database);
     try {
       const rows = await getAllRows(db);
       const prefix = RP + '/' + folder + '/';
@@ -539,16 +589,21 @@ const EaglerPacks = (function () {
     picked = new Set();
 
     const startId = hintVersion || currentVersionId();
-    if (startId && bucketForVersion(startId)) picked.add(startId);
+    if (startId && canUsePacks(catalogById(startId))) picked.add(startId);
 
     $('pk-pack-name').textContent = name || 'resource pack';
-    buildGroups();
-    refreshSummary();
+    buildList();
     const modal = $('pk-modal');
     modal.classList.add('is-open');
     $('pk-scrim').classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
-    setTimeout(() => { const p = $('pk-proceed'); if (p && !p.disabled) p.focus(); }, 30);
+    /* 40-odd rows scroll: bring the ticked one into view, then focus Proceed */
+    setTimeout(() => {
+      const on = modal.querySelector('.pk-row.is-on') || modal.querySelector('.pk-row');
+      if (on && typeof on.scrollIntoView === 'function') on.scrollIntoView({ block: 'center' });
+      const p = $('pk-proceed');
+      if (p && !p.disabled) p.focus();
+    }, 30);
   }
 
   function closeInstall() {
@@ -560,71 +615,42 @@ const EaglerPacks = (function () {
     if (scrim) scrim.classList.remove('is-open');
   }
 
-  function buildGroups() {
-    const host = $('pk-groups');
+  function catalogById(id) {
+    const list = catalog();
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function buildList() {
+    const host = $('pk-list');
     if (!host) return;
     host.innerHTML = '';
 
-    BUCKETS.forEach(bucket => {
-      const versions = versionsIn(bucket);
-      if (!versions.length) return;
-
-      const group = document.createElement('section');
-      group.className = 'pk-group';
-      group.dataset.bucket = bucket.id;
-
-      const head = document.createElement('button');
-      head.type = 'button';
-      head.className = 'pk-group-head';
-      head.innerHTML = '<span class="pk-tick" aria-hidden="true"></span>' +
-        '<span class="pk-group-text"><span class="pk-group-name"></span>' +
-        '<span class="pk-group-note"></span></span>' +
-        '<span class="pk-group-count"></span>';
-      head.querySelector('.pk-group-name').textContent = bucket.label;
-      head.querySelector('.pk-group-note').textContent = bucket.blurb;
-      head.querySelector('.pk-group-count').textContent = versions.length + ' builds';
-      head.onclick = () => {
-        const all = versions.every(v => picked.has(v.id));
-        versions.forEach(v => { if (all) picked.delete(v.id); else picked.add(v.id); });
-        syncGroups();
+    packVersions().forEach(v => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'pk-row';
+      row.dataset.version = v.id;
+      row.title = v.label || v.id;
+      row.innerHTML = '<span class="pk-tick" aria-hidden="true"></span>' +
+        '<span class="pk-row-name"></span><span class="pk-row-tag"></span>';
+      row.querySelector('.pk-row-name').textContent = v.name || v.id;
+      row.querySelector('.pk-row-tag').textContent = v.wasm ? 'wasm' : '';
+      row.onclick = () => {
+        if (picked.has(v.id)) picked.delete(v.id); else picked.add(v.id);
+        syncList();
       };
-      group.appendChild(head);
-
-      const pills = document.createElement('div');
-      pills.className = 'pk-pills';
-      versions.forEach(v => {
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.className = 'pk-pill';
-        pill.dataset.version = v.id;
-        pill.textContent = v.name || v.id;
-        pill.title = v.label || v.id;
-        pill.onclick = () => {
-          if (picked.has(v.id)) picked.delete(v.id); else picked.add(v.id);
-          syncGroups();
-        };
-        pills.appendChild(pill);
-      });
-      group.appendChild(pills);
-      host.appendChild(group);
+      host.appendChild(row);
     });
 
-    syncGroups();
+    syncList();
   }
 
-  function syncGroups() {
-    const host = $('pk-groups');
+  function syncList() {
+    const host = $('pk-list');
     if (!host) return;
-    Array.prototype.forEach.call(host.querySelectorAll('.pk-group'), group => {
-      const id = group.dataset.bucket;
-      const bucket = bucketById(id);
-      const versions = versionsIn(bucket);
-      const chosen = versions.filter(v => picked.has(v.id)).length;
-      group.classList.toggle('is-on', chosen > 0);
-      group.classList.toggle('is-all', chosen === versions.length && versions.length > 0);
-      Array.prototype.forEach.call(group.querySelectorAll('.pk-pill'), pill => {
-        pill.classList.toggle('is-on', picked.has(pill.dataset.version));
-      });
+    Array.prototype.forEach.call(host.querySelectorAll('.pk-row'), row => {
+      row.classList.toggle('is-on', picked.has(row.dataset.version));
     });
     refreshSummary();
   }
@@ -633,13 +659,9 @@ const EaglerPacks = (function () {
     const n = picked ? picked.size : 0;
     const sum = $('pk-summary');
     if (sum) {
-      if (!n) sum.textContent = 'Pick at least one build';
-      else {
-        const buckets = new Set();
-        picked.forEach(id => { const b = bucketForVersion(id); if (b) buckets.add(b.id); });
-        sum.textContent = 'on in ' + n + (n === 1 ? ' build' : ' builds') +
-          ' · stored once in ' + buckets.size + (buckets.size === 1 ? ' runtime' : ' runtimes');
-      }
+      sum.textContent = n
+        ? 'on in ' + n + (n === 1 ? ' build' : ' builds')
+        : 'Pick at least one build';
     }
     const go = $('pk-proceed');
     if (go) go.disabled = n === 0;
@@ -681,30 +703,21 @@ const EaglerPacks = (function () {
     screen.classList.add('is-open');
     screen.setAttribute('aria-hidden', 'false');
 
-    const bucket = bucketForVersion(id);
     const label = versionLabel(id);
     $('pk-screen-sub').textContent = label;
 
     if ($('pk-screen-note')) {
-      $('pk-screen-note').textContent = bucket
-        ? 'Everything in this list lives in the ' + bucket.label + '’s own storage, so every build on it sees the same packs. ' +
-          'Click a pack to switch it on or off for ' + label + ' — the change is written the moment you click.'
-        : 'This build does not have a resource pack folder, so there is nothing to switch on here.';
+      $('pk-screen-note').textContent = 'Every build on this launcher reads the same resource pack folder, so this list is ' +
+        'the same everywhere. Clicking a pack switches it on or off for ' + label + ' — the change is written the moment you click.';
     }
 
     const grid = $('pk-grid');
     grid.innerHTML = '';
     $('pk-screen-empty').hidden = true;
 
-    if (!bucket) {
-      $('pk-screen-empty').hidden = false;
-      $('pk-screen-empty').textContent = 'This build predates resource packs — try 1.8.8 or newer.';
-      return;
-    }
-
     let packs = [];
     let on = [];
-    try { packs = await listPacks(bucket); } catch (e) { packs = []; }
+    try { packs = await listPacks(); } catch (e) { packs = []; }
     try { on = await readEnabled(id); } catch (e) { on = []; }
 
     if (!packs.length) {
@@ -713,10 +726,10 @@ const EaglerPacks = (function () {
       return;
     }
 
-    packs.forEach(pack => grid.appendChild(packTile(pack, bucket, id, on.indexOf(pack.folder) !== -1)));
+    packs.forEach(pack => grid.appendChild(packTile(pack, id, on.indexOf(pack.folder) !== -1)));
   }
 
-  function packTile(pack, bucket, versionId, isOn) {
+  function packTile(pack, versionId, isOn) {
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.className = 'pk-tile' + (isOn ? ' is-on' : '');
@@ -758,11 +771,11 @@ const EaglerPacks = (function () {
     tile.appendChild(flag);
 
     tile.title = (isOn ? 'Switch off' : 'Switch on') + ' — ' + (pack.name || pack.folder);
-    tile.onclick = () => togglePack(tile, bucket, versionId, pack);
+    tile.onclick = () => togglePack(tile, versionId, pack);
     return tile;
   }
 
-  async function togglePack(tile, bucket, versionId, pack) {
+  async function togglePack(tile, versionId, pack) {
     const next = !tile.classList.contains('is-on');
     tile.classList.toggle('is-on', next);
     tile.setAttribute('aria-pressed', next ? 'true' : 'false');
@@ -858,13 +871,13 @@ const EaglerPacks = (function () {
     readEnabled,
     listPacks,
     removePack,
-    bucketForVersion,
-    versionsIn,
-    buckets: BUCKETS,
+    packVersions,
+    nsFor,
+    databasesWithPacks,
     _patchOptions: patchOptions,
     _unzip: unzip,
     _folderFor: folderFor,
-    _dbName: dbName
+    _defaultDatabase: DEFAULT_DB
   };
 })();
 

@@ -43,11 +43,11 @@
   <link rel="stylesheet" href="home.css?v=12">
   <link rel="stylesheet" href="settings.css?v=2">
   <link rel="stylesheet" href="browse.css?v=3">
-  <link rel="stylesheet" href="packs.css?v=1">
+  <link rel="stylesheet" href="packs.css?v=2">
   <link rel="stylesheet" href="wardrobe.css?v=3">
   <script src="launcher-profile.js?v=7" defer></script>
   <script src="script.js?v=8" defer></script>
-  <script src="packs.js?v=1" defer></script>
+  <script src="packs.js?v=2" defer></script>
   <script src="versions-data.js?v=5" defer></script>
   <script src="versions.js?v=10" defer></script>
   <script src="skin-preview.js?v=3" defer></script>
@@ -752,9 +752,9 @@
       <button class="pk-x" id="pk-modal-x" type="button" aria-label="Close">&#215;</button>
     </header>
     <p class="pk-pack-name" id="pk-pack-name"></p>
-    <p class="pk-modal-hint">Packs are stored once per runtime, not once per version — installing into a runtime puts the files in
-      shared storage, and every build you tick below gets it switched on.</p>
-    <div class="pk-groups" id="pk-groups"></div>
+    <p class="pk-modal-hint">Every build here reads the same pack folder, so the files only go in once. Tick the builds that
+      should start with it switched on — the one you have selected is already ticked.</p>
+    <div class="pk-list" id="pk-list"></div>
     <footer class="pk-modal-foot">
       <span class="pk-summary" id="pk-summary"></span>
       <button class="pk-btn" id="pk-cancel" type="button">Cancel</button>
