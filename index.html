@@ -42,10 +42,12 @@
 
   <link rel="stylesheet" href="home.css?v=12">
   <link rel="stylesheet" href="settings.css?v=2">
-  <link rel="stylesheet" href="browse.css?v=2">
+  <link rel="stylesheet" href="browse.css?v=3">
+  <link rel="stylesheet" href="packs.css?v=1">
   <link rel="stylesheet" href="wardrobe.css?v=3">
-  <script src="launcher-profile.js?v=6" defer></script>
+  <script src="launcher-profile.js?v=7" defer></script>
   <script src="script.js?v=8" defer></script>
+  <script src="packs.js?v=1" defer></script>
   <script src="versions-data.js?v=5" defer></script>
   <script src="versions.js?v=10" defer></script>
   <script src="skin-preview.js?v=3" defer></script>
@@ -134,6 +136,9 @@
 
       <div class="hero-actions">
         <button class="btn-launch" id="play-btn" type="button" onclick="playGame()" disabled>Launch</button>
+        <button class="pk-config" id="pk-config-home" type="button" title="Resource packs" aria-label="Resource packs" onclick="EaglerPacks.openScreen()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
+        </button>
         <span class="hero-mode">MODE: <span id="mode-badge-text">REGULAR</span></span>
       </div>
     </div>
@@ -201,6 +206,9 @@
           </div>
           <div class="instance-actions">
             <button class="instance-launch" type="button" onclick="playGame()">Launch</button>
+            <button class="pk-config is-wide" id="pk-config-version" type="button" title="Resource packs" aria-label="Resource packs" onclick="EaglerPacks.openScreen()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
+            </button>
           </div>
         </aside>
       </div>
@@ -733,6 +741,40 @@
     <div class="customize-foot">
       <button class="btn-ghost" type="button" onclick="closeCustomize()">Close</button>
       <button class="btn-primary" type="button" onclick="saveCustomize()">Done</button>
+    </div>
+  </div>
+
+  <!-- ============ RESOURCE PACK INSTALL POPUP ============ -->
+  <div class="pk-scrim" id="pk-scrim"></div>
+  <div class="pk-modal" id="pk-modal" role="dialog" aria-modal="true" aria-labelledby="pk-modal-title" aria-hidden="true">
+    <header class="pk-modal-head">
+      <h2 class="pk-modal-title" id="pk-modal-title">Install resource pack</h2>
+      <button class="pk-x" id="pk-modal-x" type="button" aria-label="Close">&#215;</button>
+    </header>
+    <p class="pk-pack-name" id="pk-pack-name"></p>
+    <p class="pk-modal-hint">Packs are stored once per runtime, not once per version — installing into a runtime puts the files in
+      shared storage, and every build you tick below gets it switched on.</p>
+    <div class="pk-groups" id="pk-groups"></div>
+    <footer class="pk-modal-foot">
+      <span class="pk-summary" id="pk-summary"></span>
+      <button class="pk-btn" id="pk-cancel" type="button">Cancel</button>
+      <button class="pk-btn is-primary" id="pk-proceed" type="button" disabled>Proceed</button>
+    </footer>
+  </div>
+
+  <!-- ============ RESOURCE PACKS SCREEN ============ -->
+  <div class="pk-screen" id="pk-screen" aria-hidden="true">
+    <div class="pk-screen-inner">
+      <header class="pk-screen-head">
+        <div class="pk-screen-titles">
+          <h1 class="pk-screen-title" id="pk-screen-title">Resource Packs</h1>
+          <p class="pk-screen-sub" id="pk-screen-sub"></p>
+        </div>
+        <button class="pk-x" id="pk-screen-close" type="button" aria-label="Close">&#215;</button>
+      </header>
+      <p class="pk-screen-note" id="pk-screen-note"></p>
+      <div class="pk-grid" id="pk-grid"></div>
+      <p class="pk-screen-empty" id="pk-screen-empty" hidden></p>
     </div>
   </div>
 
@@ -1522,12 +1564,36 @@ function card(hit){
   const foot = document.createElement("div");
   foot.className = "bf-foot";
 
-  const dl = document.createElement("button");
-  dl.className = "bf-dl";
-  dl.type = "button";
-  dl.textContent = "Download";
-  dl.onclick = () => download(hit, dl);
-  foot.appendChild(dl);
+  /* packs.js is deferred and the first search can beat it, so the button is
+     always drawn and resolves the pack API when it is actually clicked */
+  if (TABS[tab].type === "resourcepack") {
+    const install = document.createElement("button");
+    install.className = "bf-install";
+    install.type = "button";
+    install.textContent = "Install";
+    install.title = "Install into a build";
+    install.onclick = () => {
+      if (typeof EaglerPacks === "undefined") { download(hit, install); return; }
+      EaglerPacks.installFromProject(hit, install);
+    };
+    foot.appendChild(install);
+
+    const grab = document.createElement("button");
+    grab.className = "bf-grab";
+    grab.type = "button";
+    grab.title = "Just download the .zip";
+    grab.setAttribute("aria-label", "Download the .zip");
+    grab.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>';
+    grab.onclick = () => download(hit, grab, true);
+    foot.appendChild(grab);
+  } else {
+    const dl = document.createElement("button");
+    dl.className = "bf-dl";
+    dl.type = "button";
+    dl.textContent = "Download";
+    dl.onclick = () => download(hit, dl);
+    foot.appendChild(dl);
+  }
 
   const open = document.createElement("a");
   open.className = "bf-open";
@@ -1543,10 +1609,12 @@ function card(hit){
   return el;
 }
 
-async function download(hit, btn){
-  const label = btn.textContent;
+async function download(hit, btn, icon){
+  const label = btn.innerHTML;
+  const setLabel = txt => { btn.textContent = txt; };
+  const setIcon = () => { btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>'; };
   btn.disabled = true;
-  btn.textContent = "Getting…";
+  if (icon) setLabel("…"); else btn.textContent = "Getting…";
   try {
     const versions = await safeJson(await fetch(API + "/project/" + hit.project_id + "/version"));
     if (!versions.length) throw new Error("no files");
@@ -1562,14 +1630,14 @@ async function download(hit, btn){
     a.click();
     a.remove();
 
-    btn.textContent = "Downloading…";
+    if (icon) setLabel("✓"); else btn.textContent = "Downloading…";
     toast("Downloading " + (file.filename || hit.title));
-    setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1600);
+    setTimeout(() => { if (icon) setIcon(); else btn.innerHTML = label; btn.disabled = false; }, 1600);
   } catch (e) {
-    btn.textContent = "Try again";
+    if (icon) setLabel("!"); else btn.textContent = "Try again";
     btn.disabled = false;
     toast("Could not get a file for that project (" + e.message + ").", true);
-    setTimeout(() => { btn.textContent = label; }, 2200);
+    setTimeout(() => { if (icon) setIcon(); else btn.innerHTML = label; }, 2200);
   }
 }
 
