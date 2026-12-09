@@ -1113,17 +1113,19 @@ const EaglerPacks = (function () {
 
   /* ---------- the install popup ---------- */
 
-  let pending = null;        // { name, buffer }
+  let pending = null;        // { name, buffer, forMc }
   let picked = null;         // Set of version ids
 
-  function openInstall(name, buffer, hintVersion) {
-    pending = { name: name, buffer: buffer };
+  function openInstall(name, buffer, hintVersion, forMc) {
+    pending = { name: name, buffer: buffer, forMc: forMc || '' };
     picked = new Set();
 
     const startId = hintVersion || currentVersionId();
     if (startId && canUsePacks(catalogById(startId))) picked.add(startId);
 
-    $('pk-pack-name').textContent = name || 'resource pack';
+    /* say which Minecraft version the downloaded file was made for, so a pack
+       with several files does not look like a mystery */
+    $('pk-pack-name').textContent = (name || 'resource pack') + (forMc ? '  ·  ' + forMc + ' file' : '');
     buildList();
     const modal = $('pk-modal');
     modal.classList.add('is-open');
@@ -1150,6 +1152,104 @@ const EaglerPacks = (function () {
   function catalogById(id) {
     const list = catalog();
     for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  /* ---------- which file of a Modrinth project to download ----------
+
+     /project/<id>/version comes back newest first, so taking versions[0]
+     always grabbed the newest *release of the pack* — a 1.21 file for a 1.8.8
+     build. Modrinth lists the Minecraft versions each file is for in
+     game_versions, so the file closest to the build being installed into is
+     the one worth downloading. (The pack is still brute-forced on regardless —
+     this only decides which file is downloaded.) */
+
+  /** "1.8.8", "26.2", "Larp Client 1.12.2" → "1.8.8" / "26.2" / "1.12.2". */
+  function mcVersionOf(versionId) {
+    const id = String(versionId || '');
+    const v = catalogById(id);
+    const sources = [id, v && v.name, v && v.label];
+    for (let i = 0; i < sources.length; i++) {
+      if (!sources[i]) continue;
+      const m = /(?:^|[^0-9])(\d{1,2}\.\d{1,2}(?:\.\d{1,2})?)(?![0-9])/.exec(String(sources[i]));
+      if (m) return m[1];
+    }
+    return '';
+  }
+
+  /* one number per release so 1.7.10 < 1.8.8 < 1.9 < 1.12.2 < 26.2 holds */
+  function versionValue(str) {
+    const m = /^(\d{1,2})(?:\.(\d{1,2}))?(?:\.(\d{1,2}))?$/.exec(String(str || '').trim());
+    if (!m) return null;
+    return (parseInt(m[1], 10) * 1000000)
+      + (parseInt(m[2] || '0', 10) * 1000)
+      + parseInt(m[3] || '0', 10);
+  }
+
+  /** How far one Minecraft version is from another; null if either is odd
+      (snapshots, "1.21.5-pre1", …). */
+  function versionGap(target, candidate) {
+    const a = versionValue(target);
+    const b = versionValue(candidate);
+    if (a === null || b === null) return null;
+    return Math.abs(a - b);
+  }
+
+  /**
+   * The project's files, best first: closest Minecraft version to `target`
+   * wins, an exact match before a near one, a release before a beta, and the
+   * newest of those (the API already returns newest first) last.
+   */
+  function rankVersions(versions, target) {
+    const scored = [];
+    (versions || []).forEach((v, index) => {
+      let best = null;
+      const list = (v && v.game_versions) || [];
+      for (let i = 0; i < list.length; i++) {
+        const gap = versionGap(target, list[i]);
+        if (gap === null) continue;
+        if (!best || gap < best.gap) best = { gap: gap, exact: String(list[i]) === String(target) };
+        if (best.exact) break;
+      }
+      scored.push({
+        version: v,
+        index: index,
+        gap: best ? best.gap : Number.MAX_SAFE_INTEGER,
+        exact: best ? best.exact : false,
+        stable: v && v.version_type !== 'beta' && v.version_type !== 'alpha'
+      });
+    });
+    scored.sort((a, b) =>
+      (a.gap - b.gap) ||
+      (Number(b.exact) - Number(a.exact)) ||
+      (Number(b.stable) - Number(a.stable)) ||
+      (a.index - b.index));
+    return scored.map(s => s.version);
+  }
+
+  /** The Minecraft version a project file actually matched, for the UI. */
+  function bestGameVersion(version, target) {
+    const list = (version && version.game_versions) || [];
+    let best = '';
+    let gap = null;
+    for (let i = 0; i < list.length; i++) {
+      const g = versionGap(target, list[i]);
+      if (g === null) continue;
+      if (gap === null || g < gap) { gap = g; best = String(list[i]); }
+    }
+    return best;
+  }
+
+  /** The first ranked file that is a downloadable .zip. */
+  function firstZip(ranked) {
+    for (let i = 0; i < (ranked || []).length; i++) {
+      const v = ranked[i];
+      const files = (v && v.files) || [];
+      const file = files.find(f => f.primary) || files[0];
+      if (!file || !file.url) continue;
+      if (!/\.zip$/i.test(file.filename || file.url)) continue;
+      return { version: v, file: file };
+    }
     return null;
   }
 
@@ -1210,10 +1310,12 @@ const EaglerPacks = (function () {
     go.textContent = 'Installing…';
     try {
       const res = await install(buffer, name, ids);
+      res.forMc = pending.forMc || '';
       closeInstall();
       const where = res.databases.length + (res.databases.length === 1 ? ' client folder' : ' client folders');
       const on = res.enabled.length + (res.enabled.length === 1 ? ' build' : ' builds');
-      toast('Installed ' + res.name + ' — written to ' + where + ', on in ' + on);
+      const forMc = res.forMc || '';
+      toast('Installed ' + res.name + (forMc ? ' (' + forMc + ' file)' : '') + ' — written to ' + where + ', on in ' + on);
       if (typeof console !== 'undefined' && console.info) {
         console.info('[packs] installed into', res.databases.map(d => d.db).join(', '),
           '| pack.mcmeta:', res.mcmeta.mode, res.mcmeta.from === null ? '' : '(was format ' + res.mcmeta.from + ')',
@@ -1421,12 +1523,16 @@ const EaglerPacks = (function () {
     const label = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Getting…'; }
     try {
+      const buildVersion = currentVersionId();
+      const target = mcVersionOf(buildVersion);
       const versions = await (await fetch(API + '/project/' + hit.project_id + '/version')).json();
       if (!versions || !versions.length) throw new Error('no files');
-      const v = versions[0];
-      const file = (v.files || []).find(f => f.primary) || (v.files || [])[0];
-      if (!file || !file.url) throw new Error('no files');
-      if (!/\.zip$/i.test(file.filename || file.url)) throw new Error('not a .zip');
+
+      /* the file for the build on screen — not simply the newest one */
+      const chosen = firstZip(rankVersions(versions, target));
+      if (!chosen) throw new Error('no .zip for that pack');
+      const file = chosen.file;
+      const forMc = bestGameVersion(chosen.version, target);
 
       if (btn) btn.textContent = 'Fetching…';
       const res = await fetch(file.url);
@@ -1434,9 +1540,13 @@ const EaglerPacks = (function () {
       const buffer = await res.arrayBuffer();
 
       if (btn) { btn.textContent = label; btn.disabled = false; }
+      if (forMc) {
+        toast('Got the ' + forMc + ' file of ' + (hit.title || 'that pack')
+          + (target && forMc !== target ? ' (closest to ' + target + ')' : ''));
+      }
       /* the project title reads better than "natural-textures-v2.1.zip" both
          in the popup and in the client's own pack list */
-      openInstall(hit.title || file.filename || 'resource pack', buffer, currentVersionId());
+      openInstall(hit.title || file.filename || 'resource pack', buffer, buildVersion, forMc);
     } catch (e) {
       if (btn) { btn.textContent = label; btn.disabled = false; }
       toast('Could not fetch that pack (' + (e && e.message ? e.message : e) + '). Try the download arrow instead.', true, 7000);
@@ -1515,8 +1625,11 @@ const EaglerPacks = (function () {
     selfCheck,
     wantFor,
     ownedBy,
+    mcVersionOf,
     setOwned,
     platformFor,
+    _rankVersions: rankVersions,
+    _mcVersionOf: mcVersionOf,
     _patchOptions: patchOptions,
     _unzip: unzip,
     _folderFor: folderFor,
