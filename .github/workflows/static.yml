@@ -41,3 +41,10 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          # The published site is the whole repository (~2.2 GB of game
+          # builds), so a publish regularly takes longer than the 10 minute
+          # default and gets aborted. Give it 30 minutes and tolerate more
+          # retries before giving up.
+          timeout: 1800000
+          error_count: 30
