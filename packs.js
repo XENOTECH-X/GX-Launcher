@@ -869,16 +869,32 @@ const EaglerPacks = (function () {
     }
   }
 
-  /* ---------- the packs screen ---------- */
+  /* ---------- the packs screen ----------
+
+     One build at a time. Storage is shared, so "installed" is not the same as
+     "on for this build" — every pack we have ever added sits in the same
+     folder. Only the ones this build actually starts with belong on this
+     screen; anything else is one click away behind the small button under the
+     grid, instead of cluttering the list. */
 
   let screenOpen = false;
   let screenVersion = '';
+  let screenPacks = [];
+  let screenOn = [];
+  let sessionOff = new Set();   // switched off here, kept visible so it can be undone
+  let showAll = false;
+
+  function onFor(folder) {
+    return screenOn.indexOf(folder) !== -1 && !sessionOff.has(folder);
+  }
 
   async function openScreen(versionId) {
     const id = versionId || currentVersionId();
     if (!id) { toast('Pick a version first.', true); return; }
     screenVersion = id;
     screenOpen = true;
+    sessionOff = new Set();
+    showAll = false;
 
     const screen = $('pk-screen');
     screen.classList.add('is-open');
@@ -887,30 +903,53 @@ const EaglerPacks = (function () {
     const label = versionLabel(id);
     $('pk-screen-sub').textContent = label;
 
-    if ($('pk-screen-note')) {
-      $('pk-screen-note').textContent = 'Every build on this launcher reads the same resource pack folder, so this list is ' +
-        'the same everywhere. Clicking a pack switches it on or off for ' + label + ' — the change is written the moment you click.';
-    }
-
-    const grid = $('pk-grid');
-    grid.innerHTML = '';
-    $('pk-screen-empty').hidden = true;
-
-    let packs = [];
-    let on = [];
-    try { packs = await listPacks(); } catch (e) { packs = []; }
-    try { on = await readEnabled(id); } catch (e) { on = []; }
+    try { screenPacks = await listPacks(); } catch (e) { screenPacks = []; }
+    try { screenOn = await readEnabled(id); } catch (e) { screenOn = []; }
     /* the launcher's own intent counts too: even if the client trimmed its
        options file, ensureForLaunch puts these back before the game opens */
-    wantFor(id).forEach(folder => { if (on.indexOf(folder) === -1) on.push(folder); });
+    wantFor(id).forEach(folder => { if (screenOn.indexOf(folder) === -1) screenOn.push(folder); });
 
-    if (!packs.length) {
-      $('pk-screen-empty').hidden = false;
-      $('pk-screen-empty').textContent = 'Nothing installed yet — grab a pack from Browse → Textures and hit Install.';
-      return;
+    renderScreen();
+  }
+
+  function renderScreen() {
+    const id = screenVersion;
+    const label = versionLabel(id);
+    const grid = $('pk-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    const mine = screenPacks.filter(p => onFor(p.folder) || sessionOff.has(p.folder));
+    const shown = showAll ? screenPacks : mine;
+    const others = screenPacks.length - mine.length;
+
+    if ($('pk-screen-note')) {
+      $('pk-screen-note').textContent = 'This is what ' + label + ' starts with. The pack files are shared by every build, '
+        + 'but which packs are switched on is per build — click a pack to change it here.';
     }
 
-    packs.forEach(pack => grid.appendChild(packTile(pack, id, on.indexOf(pack.folder) !== -1)));
+    const empty = $('pk-screen-empty');
+    if (!screenPacks.length) {
+      empty.hidden = false;
+      empty.textContent = 'Nothing installed yet — grab a pack from Browse → Textures and hit Install.';
+    } else if (!shown.length) {
+      empty.hidden = false;
+      empty.textContent = 'Nothing is on for ' + label + ' yet.';
+    } else {
+      empty.hidden = true;
+      empty.textContent = '';
+    }
+
+    shown.forEach(pack => grid.appendChild(packTile(pack, id, onFor(pack.folder))));
+
+    const more = $('pk-more');
+    if (!more) return;
+    if (!others) { more.hidden = true; more.textContent = ''; return; }
+    more.hidden = false;
+    more.textContent = showAll
+      ? 'Only show what ' + label + ' starts with'
+      : 'Show ' + others + (others === 1 ? ' pack' : ' packs') + ' installed for other builds';
+    more.onclick = () => { showAll = !showAll; renderScreen(); };
   }
 
   function packTile(pack, versionId, isOn) {
@@ -967,7 +1006,16 @@ const EaglerPacks = (function () {
     if (flag) flag.textContent = next ? 'ON' : 'OFF';
     try {
       await setEnabled(versionId, pack.folder, next);
-      toast((next ? 'Turned on ' : 'Turned off ') + (pack.name || pack.folder));
+      /* keep the screen honest without another round trip to storage */
+      if (next) {
+        sessionOff.delete(pack.folder);
+        if (screenOn.indexOf(pack.folder) === -1) screenOn.push(pack.folder);
+      } else {
+        sessionOff.add(pack.folder);
+        screenOn = screenOn.filter(f => f !== pack.folder);
+      }
+      toast((next ? 'Turned on for ' : 'Turned off for ') + versionLabel(versionId) + ' — ' + (pack.name || pack.folder));
+      renderScreen();
     } catch (e) {
       tile.classList.toggle('is-on', !next);
       tile.setAttribute('aria-pressed', !next ? 'true' : 'false');
@@ -978,6 +1026,8 @@ const EaglerPacks = (function () {
 
   function closeScreen() {
     screenOpen = false;
+    sessionOff = new Set();
+    showAll = false;
     const screen = $('pk-screen');
     if (!screen) return;
     screen.classList.remove('is-open');

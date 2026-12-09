@@ -200,6 +200,41 @@ const SEARCH = {
   tiles[0].click();
   await wait(700);
   check('clicking again turns it back on', tiles[0].classList.contains('is-on'));
+  check('only this build\'s packs are listed, so there is nothing else to reveal',
+    d.getElementById('pk-more').hidden === true, d.getElementById('pk-more').textContent);
+
+  /* ---- a different build: the pack is installed but not on for it ---- */
+  d.getElementById('pk-screen-close').click();
+  w.selectVersion('1.12.2', '1.12.2', false);
+  d.getElementById('pk-config-home').click();
+  await wait(900);
+
+  check('another build starts with an empty screen',
+    d.querySelectorAll('#pk-grid .pk-tile').length === 0,
+    d.querySelectorAll('#pk-grid .pk-tile').length + ' tiles');
+  check('and says so', /Nothing is on for 1\.12\.2/.test(d.getElementById('pk-screen-empty').textContent),
+    d.getElementById('pk-screen-empty').textContent);
+  const more = d.getElementById('pk-more');
+  check('the packs installed for other builds are behind a button',
+    more.hidden === false && /1 pack installed for other builds/.test(more.textContent), more.textContent);
+
+  more.click();
+  await wait(300);
+  const otherTiles = d.querySelectorAll('#pk-grid .pk-tile');
+  check('the button reveals them', otherTiles.length === 1, otherTiles.length);
+  check('and they read as OFF', !otherTiles[0].classList.contains('is-on'));
+  check('the button flips to hiding them again', /Only show what 1\.12\.2/.test(d.getElementById('pk-more').textContent),
+    d.getElementById('pk-more').textContent);
+
+  otherTiles[0].click();
+  await wait(800);
+  check('turning one on for this build keeps it in the list',
+    d.querySelectorAll('#pk-grid .pk-tile.is-on').length === 1,
+    d.querySelectorAll('#pk-grid .pk-tile.is-on').length);
+  check('and writes it into that build\'s options',
+    (w.localStorage.getItem('_eaglercraft_1.12.g') || '').length > 0 &&
+    readOpts('_eaglercraft_1.12.g').indexOf('resourcePacks:["Natural Textures"]') !== -1,
+    readOpts('_eaglercraft_1.12.g').replace(/\n/g, ' ⏎ '));
 
   console.log('\npage errors: ' + (errs.length ? errs.slice(0, 3).join(' | ') : 'none'));
   if (errs.length) ok = false;
