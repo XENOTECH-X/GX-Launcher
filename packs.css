@@ -1,0 +1,525 @@
+/* ============================================================
+   PACKS.CSS — the packs install popup and the packs screen
+   ------------------------------------------------------------
+   Two surfaces, both scoped:
+
+     .pk-modal  centred dialog, opened from Browse → Install
+     .pk-screen full screen list, opened from the button next to
+                every Launch button
+   ============================================================ */
+
+/* ---------- the little button next to Launch ---------- */
+
+.pk-config {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  background: rgba(16, 17, 22, 0.86);
+  color: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+  transition: color 0.13s ease, border-color 0.13s ease, background 0.13s ease;
+}
+
+.pk-config:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(26, 27, 34, 0.92);
+}
+
+.pk-config svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* on the versions panel the Launch button is only 40px tall */
+.home .instance-actions .pk-config {
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+}
+
+/* ---------- shared bits ---------- */
+
+.pk-x {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  background: none;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.13s ease, border-color 0.13s ease;
+}
+
+.pk-x:hover { color: #fff; border-color: rgba(255, 255, 255, 0.26); }
+
+.pk-btn {
+  min-width: 96px;
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  background: #14151b;
+  color: rgba(255, 255, 255, 0.82);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.13s ease, color 0.13s ease, filter 0.13s ease;
+}
+
+.pk-btn:hover { background: #1c1e26; color: #fff; }
+
+.pk-btn.is-primary {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: var(--accent);
+  color: #fff;
+}
+
+.pk-btn.is-primary:hover:not(:disabled) { filter: brightness(1.15); }
+.pk-btn.is-primary:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
+
+/* ---------- the install popup ---------- */
+
+/* everything here lives inside .home, which carries the UI zoom, so these
+   are absolute (like the customize popup) rather than fixed */
+.pk-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  background: rgba(0, 0, 0, 0.62);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+.pk-scrim.is-open { opacity: 1; pointer-events: auto; }
+
+.pk-modal {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 71;
+  width: min(660px, calc(100vw - 40px));
+  max-height: calc(100vh - 72px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0c0e13;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.72);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.97);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.pk-modal.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.pk-modal-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.pk-modal-title {
+  font-family: var(--sans);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+
+.pk-pack-name {
+  flex-shrink: 0;
+  margin: 14px 18px 0;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent-hi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pk-modal-hint {
+  flex-shrink: 0;
+  margin: 8px 18px 4px;
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.pk-groups {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-group {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 5px;
+  background: #0f1116;
+  transition: border-color 0.13s ease, background 0.13s ease;
+}
+
+.pk-group.is-on { border-color: rgba(204, 0, 0, 0.5); background: #14100f; }
+
+.pk-group-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pk-tick {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 3px;
+  transition: background 0.13s ease, border-color 0.13s ease;
+  position: relative;
+}
+
+.pk-group.is-on .pk-tick { background: var(--accent); border-color: var(--accent); }
+.pk-group.is-on .pk-tick::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.pk-group-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.pk-group-name {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #fff;
+}
+
+.pk-group-note {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pk-group-count {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.34);
+}
+
+.pk-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 13px 12px 38px;
+}
+
+.pk-pill {
+  max-width: 150px;
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  background: #0b0d11;
+  color: rgba(255, 255, 255, 0.52);
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.pk-pill:hover { color: #fff; border-color: rgba(255, 255, 255, 0.24); }
+
+.pk-pill.is-on {
+  color: #fff;
+  border-color: rgba(204, 0, 0, 0.75);
+  background: rgba(204, 0, 0, 0.18);
+}
+
+.pk-modal-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.pk-summary {
+  flex: 1;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.38);
+}
+
+/* ---------- the packs screen ---------- */
+
+.pk-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 72;
+  display: flex;
+  justify-content: center;
+  background: rgba(4, 5, 7, 0.96);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+  overflow-y: auto;
+}
+
+.pk-screen.is-open { opacity: 1; pointer-events: auto; }
+
+.pk-screen-inner {
+  width: min(1080px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 26px 40px;
+}
+
+.pk-screen-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pk-screen-title {
+  font-family: var(--sans);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+
+.pk-screen-sub {
+  margin-top: 4px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  color: var(--accent-hi);
+}
+
+.pk-screen-note {
+  padding: 10px 13px;
+  border: 1px solid rgba(80, 110, 190, 0.35);
+  border-radius: 4px;
+  background: rgba(38, 54, 96, 0.22);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(196, 212, 255, 0.78);
+}
+
+.pk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.pk-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 5px;
+  background: #0b0d12;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.13s ease, background 0.13s ease, transform 0.13s ease;
+}
+
+.pk-tile:hover { border-color: rgba(255, 255, 255, 0.22); transform: translateY(-1px); }
+
+.pk-tile.is-on {
+  border-color: rgba(204, 0, 0, 0.72);
+  background: #150f10;
+  box-shadow: 0 0 0 1px rgba(204, 0, 0, 0.28) inset;
+}
+
+.pk-tile-art {
+  height: 96px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: #101218 center/cover no-repeat;
+  overflow: hidden;
+}
+
+.pk-tile-art img {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  border-radius: 3px;
+}
+
+.pk-tile-glyph {
+  font-family: var(--sans);
+  font-size: 30px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.22);
+}
+
+.pk-tile-body { display: flex; flex-direction: column; gap: 3px; min-height: 44px; }
+
+.pk-tile-name {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pk-tile-desc {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.42);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pk-tile-flag {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.62);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.pk-tile.is-on .pk-tile-flag { background: var(--accent); color: #fff; }
+
+.pk-screen-empty {
+  margin-top: 6px;
+  font-family: var(--sans);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+/* ---------- browse cards: Install + the little grab arrow ---------- */
+
+.browse-page .bf-install {
+  height: 30px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: filter 0.13s ease;
+}
+
+.browse-page .bf-install:hover:not(:disabled) { filter: brightness(1.15); }
+.browse-page .bf-install:disabled { opacity: 0.55; cursor: default; filter: none; }
+
+.browse-page .bf-grab {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  background: none;
+  color: rgba(255, 255, 255, 0.55);
+  font-family: var(--sans);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.13s ease, border-color 0.13s ease;
+}
+
+.browse-page .bf-grab:hover:not(:disabled) { color: #fff; border-color: rgba(255, 255, 255, 0.28); }
+.browse-page .bf-grab:disabled { opacity: 0.5; cursor: default; }
+
+.browse-page .bf-grab svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 640px) {
+  .pk-screen-inner { padding: 18px 14px 30px; }
+  .pk-grid { grid-template-columns: 1fr; }
+  .pk-modal-foot { flex-wrap: wrap; }
+  .pk-summary { flex: 1 0 100%; order: -1; }
+}

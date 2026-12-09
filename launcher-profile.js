@@ -168,6 +168,11 @@ const EaglerProfileBridge = (function () {
     return out;
   }
 
+  /** The literal namespace a build ships with, or null if we have no entry. */
+  function namespaceFor(versionId) {
+    return VERSION_NAMESPACES[String(versionId || '')] || null;
+  }
+
   /** The ".p" keys to write for a given build. */
   function profileKeys(versionId) {
     return namespacesFor(versionId).map(ns => ns + '.p');
@@ -665,6 +670,7 @@ const EaglerProfileBridge = (function () {
     restoreBackup,
     profileKeys,
     namespacesFor,
+    namespaceFor,
     currentCape,
     capeFromImage,
     capeFromBase64,
