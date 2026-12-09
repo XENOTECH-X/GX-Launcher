@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="potato-Launcher">
+  <rect width="32" height="32" rx="7" fill="#0b0c10"/>
+  <g transform="translate(2.24 2.24) scale(0.86)">
+    <path d="M16 2.5 29 9.75v14.5L16 31.5 3 24.25V9.75z" fill="none" stroke="#ffffff" stroke-width="1.9"/>
+    <path d="M16 9.5 22.5 13v7L16 23.5 9.5 20v-7z" fill="#ffffff"/>
+  </g>
+</svg>
