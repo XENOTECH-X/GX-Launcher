@@ -150,7 +150,7 @@
   align-items: center;
   gap: 9px;
   height: 36px;
-  padding: 0 10px 0 3px;
+  padding: 0 3px;
   border-radius: 3px;
   cursor: pointer;
   transition: background 0.14s;
@@ -173,54 +173,7 @@
   object-fit: cover;
   image-rendering: pixelated;
 }
-.home .profile-name {
-  max-width: 96px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.8);
-}
-
 /* --- fake window controls --- */
-.home .win-controls {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  margin-left: 8px;
-}
-.home .wdot {
-  position: relative;
-  width: 30px;
-  height: 30px;
-  border-radius: 3px;
-  cursor: pointer;
-  opacity: 0.55;
-  transition: background 0.14s, opacity 0.14s;
-}
-.home .wdot:hover { background: rgba(255, 255, 255, 0.1); opacity: 1; }
-.home .wdot::before,
-.home .wdot::after {
-  content: '';
-  position: absolute;
-  background: currentColor;
-  color: #fff;
-}
-.home .wdot.min::before { left: 10px; right: 10px; bottom: 10px; height: 1px; }
-.home .wdot.max::before { inset: 10px; border: 1px solid #fff; background: none; }
-.home .wdot.close::before,
-.home .wdot.close::after {
-  left: 9px;
-  right: 9px;
-  top: 50%;
-  height: 1px;
-}
-.home .wdot.close::before { transform: rotate(45deg); }
-.home .wdot.close::after  { transform: rotate(-45deg); }
-
 /* ============================================================
    HERO
    ============================================================ */
@@ -908,29 +861,6 @@ body.versions-dragging .versions-panel { transition: none; }
   transition: filter 0.14s;
 }
 .home .instance-launch:hover { filter: brightness(1.15); }
-.home .instance-icon-btn {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.8);
-  cursor: pointer;
-  transition: background 0.14s;
-}
-.home .instance-icon-btn:hover { background: rgba(255, 255, 255, 0.13); }
-.home .instance-icon-btn svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-}
-
 /* --- "drag down" affordance on the home screen --- */
 .home .drag-hint {
   position: absolute;
@@ -1383,10 +1313,8 @@ body.versions-dragging .versions-panel { transition: none; }
    RESPONSIVE
    ============================================================ */
 @media (max-width: 1400px) {
-  .home .profile-name { display: none; }
 }
 @media (max-width: 1220px) {
-  .home .win-controls { display: none; }
   .home .topnav-item { padding: 8px 12px; font-size: 11.5px; }
   .home .instance-details { display: none; }   /* details pane needs room */
 }
