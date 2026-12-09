@@ -57,6 +57,9 @@ function main(argv) {
     console.log('  verdict: ' + a.verdict.toUpperCase()
       + (a.blockers.length ? '  (' + a.blockers.map(b => b.kind).join(', ') + ')' : ''));
     if (a.events.length) console.log('  events: ' + a.events.join(', '));
+    if (a.cautions && a.cautions.length) {
+      console.log('  cautions: ' + a.cautions.map(c => c.kind).join(', '));
+    }
     console.log('');
     console.log('  wrote ' + path.join(outDir, 'mod.js'));
     console.log('        ' + path.join(outDir, 'report.md'));

@@ -95,6 +95,126 @@ function overwriteMod() {
   ]);
 }
 
+/** A 1.12.2 Forge jar shaped like AppleSkin: mcmod.info, @Mod, @SubscribeEvent
+    handlers on HUD/tick/tooltip events, a couple of GL calls and a texture. */
+function forgeMod() {
+  const hud = writeClass({
+    name: 'squeek/appleskin/client/HUDOverlayHandler',
+    methods: [
+      {
+        name: 'onRenderPre',
+        desc: '(Lnet/minecraftforge/client/event/RenderGameOverlayEvent$Pre;)V',
+        annotations: [{
+          type: 'net/minecraftforge/fml/common/eventhandler/SubscribeEvent',
+          values: {}
+        }],
+        insns: [
+          { op: 'invokestatic', owner: 'org/lwjgl/opengl/GL11', name: 'glEnable', desc: '(I)V' },
+          { op: 'invokestatic', owner: 'net/minecraft/client/Minecraft', name: 'getMinecraft', desc: '()Lnet/minecraft/client/Minecraft;' },
+          { op: 'getstatic', owner: 'net/minecraft/client/renderer/GlStateManager', name: 'blend', desc: 'Lnet/minecraft/client/renderer/GlStateManager$BooleanState;' },
+          { op: 'pop' },
+          { op: 'pop' },
+          { op: 'return' }
+        ]
+      },
+      {
+        name: 'onClientTick',
+        desc: '(Lnet/minecraftforge/fml/common/gameevent/TickEvent$ClientTickEvent;)V',
+        annotations: [{
+          type: 'net/minecraftforge/fml/common/eventhandler/SubscribeEvent',
+          values: { priority: { enum: 'Lnet/minecraftforge/fml/common/eventhandler/EventPriority;', name: 'NORMAL' } }
+        }],
+        insns: [
+          { op: 'getstatic', owner: 'net/minecraft/entity/player/EntityPlayer', name: 'foodStats', desc: 'Lnet/minecraft/util/FoodStats;' },
+          { op: 'pop' },
+          { op: 'return' }
+        ]
+      },
+      {
+        name: 'onTooltip',
+        desc: '(Lnet/minecraftforge/client/event/RenderTooltipEvent$PostText;)V',
+        annotations: [{ type: 'net/minecraftforge/fml/common/eventhandler/SubscribeEvent', values: {} }],
+        insns: [{ op: 'return' }]
+      }
+    ]
+  });
+
+  const main = writeClass({
+    name: 'squeek/appleskin/AppleSkin',
+    annotations: [{
+      type: 'net/minecraftforge/fml/common/Mod',
+      values: { modid: 'appleskin', name: 'AppleSkin', version: '1.0.4', dependencies: 'after:jei' }
+    }],
+    methods: [
+      {
+        name: 'preInit',
+        desc: '(Lnet/minecraftforge/fml/common/event/FMLPreInitializationEvent;)V',
+        annotations: [{ type: 'net/minecraftforge/fml/common/Mod$EventHandler', values: {} }],
+        insns: [{ op: 'return' }]
+      },
+      {
+        name: 'init',
+        desc: '(Lnet/minecraftforge/fml/common/event/FMLInitializationEvent;)V',
+        annotations: [{ type: 'net/minecraftforge/fml/common/Mod$EventHandler', values: {} }],
+        insns: [
+          { op: 'invokevirtual', owner: 'net/minecraftforge/fml/common/network/simpleimpl/SimpleNetworkWrapper', name: 'registerMessage', desc: '(Ljava/lang/Class;)V' },
+          { op: 'return' }
+        ]
+      }
+    ]
+  });
+
+  const manifest = [
+    'Manifest-Version: 1.0',
+    'Implementation-Title: AppleSkin',
+    'Implementation-Version: 1.0.4',
+    'FMLCorePluginContainsFMLMod: true',
+    'MixinConfigs: appleskin.mixins.json',
+    ''
+  ].join('\r\n');
+
+  return new Map([
+    ['META-INF/MANIFEST.MF', Buffer.from(manifest)],
+    ['mcmod.info', Buffer.from(JSON.stringify([{
+      modid: 'appleskin',
+      name: 'AppleSkin',
+      description: 'Adds various food-related HUD improvements',
+      version: '${version}',
+      mcversion: '1.12.2',
+      authorList: ['squeek']
+    }]))],
+    ['appleskin.mixins.json', Buffer.from(JSON.stringify({
+      required: true, package: 'squeek.appleskin.mixin', mixins: [], client: []
+    }))],
+    ['assets/appleskin/textures/icons.png', Buffer.from([0x89, 0x50, 0x4e, 0x47])],
+    ['squeek/appleskin/AppleSkin.class', main],
+    ['squeek/appleskin/client/HUDOverlayHandler.class', hud]
+  ]);
+}
+
+/** A 1.12.2 coremod: FMLCorePlugin in the manifest plus an ASM transformer. */
+function coremodJar() {
+  const transformer = writeClass({
+    name: 'com/example/Transformers',
+    interfaces: ['net/minecraftforge/fml/relauncher/IClassTransformer'],
+    methods: [{
+      name: 'transform',
+      desc: '(Ljava/lang/String;Ljava/lang/String;[B)[B',
+      insns: [
+        { op: 'ldc', str: 'net.minecraft.client.gui.GuiIngame' },
+        { op: 'pop' },
+        { op: 'return' }
+      ]
+    }]
+  });
+  return new Map([
+    ['META-INF/MANIFEST.MF', Buffer.from('Manifest-Version: 1.0\r\nFMLCorePlugin: com.example.TransformerCore\r\n')],
+    ['META-INF/accesstransformer.cfg', Buffer.from('# widen\npublic net.minecraft.client.Minecraft field_71462_r\n')],
+    ['mcmod.info', Buffer.from(JSON.stringify([{ modid: 'coremod', name: 'Core Mod', version: '1.0' }]))],
+    ['com/example/Transformers.class', transformer]
+  ]);
+}
+
 /* ---------------- run ---------------- */
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mod2efi-'));
@@ -152,12 +272,122 @@ const badJar = path.join(tmp, 'gl-mod.jar');
 fs.writeFileSync(badJar, zip.writeAll(overwriteMod()));
 const b = analyze(zip.readAll(fs.readFileSync(badJar)));
 check('an @Overwrite is a blocker', b.blockers.some(x => x.kind === 'overwrite'), b.blockers.map(x => x.kind).join(','));
-check('raw OpenGL is a blocker', b.blockers.some(x => x.kind === 'raw-opengl'), b.blockers.map(x => x.kind).join(','));
+check('raw OpenGL is a caution, not a hard blocker', b.cautions.some(x => x.kind === 'raw-opengl'),
+  b.cautions.map(x => x.kind).join(','));
 check('that jar is a manual port', b.verdict === 'manual', b.verdict);
 const badJs = emit.modJs(b, 'gl-mod.jar');
 check('a patch that maps to no event is written out as a TODO block',
   /TODO: port the body/.test(badJs) && /OVERWRITE drawScreen/.test(badJs),
   (badJs.match(/.*OVERWRITE.*/) || [''])[0]);
+
+/* ---- Forge ---- */
+const forgeJar = path.join(tmp, 'appleskin-1.12.2-1.0.4.jar');
+fs.writeFileSync(forgeJar, zip.writeAll(forgeMod()));
+const f = analyze(zip.readAll(fs.readFileSync(forgeJar)));
+const hOf = name => f.forge.handlers.find(h => h.method === name) || {};
+
+check('a Forge jar is recognised as Forge', f.metadata.loader === 'forge', f.metadata.loader);
+check('mcmod.info is read', f.metadata.name === 'AppleSkin' && f.metadata.authors.join(',') === 'squeek',
+  f.metadata.name + ' / ' + f.metadata.authors.join(','));
+check('the modid comes through', f.metadata.id === 'appleskin', f.metadata.id);
+check('a ${version} placeholder is filled from the @Mod annotation', f.metadata.version === '1.0.4', f.metadata.version);
+check('the MC version survives', f.metadata.mcVersion === '1.12.2', f.metadata.mcVersion);
+check('the mixin config from the manifest is picked up',
+  f.mixinConfigs.indexOf('appleskin.mixins.json') !== -1, f.mixinConfigs.join(','));
+check('Forge event handlers are found', f.forge.handlers.length === 3, f.forge.handlers.length);
+check('RenderGameOverlayEvent maps to drawhud', hOf('onRenderPre').efi === 'drawhud', hOf('onRenderPre').efi);
+check('ClientTickEvent maps to update', hOf('onClientTick').efi === 'update', hOf('onClientTick').efi);
+check('an event with no EFI equivalent keeps its name',
+  hOf('onTooltip').efi === null && /RenderTooltipEvent/.test(hOf('onTooltip').event), hOf('onTooltip').event);
+check('the handler priority is kept', hOf('onClientTick').priority === 'NORMAL', hOf('onClientTick').priority);
+check('@Mod.EventHandler phases are read',
+  f.forge.inits.map(i => i.phase).join(',') === 'preInit,init', f.forge.inits.map(i => i.phase).join(','));
+check('the events include the handler events and bootstrap',
+  ['drawhud', 'update', 'bootstrap'].every(e => f.events.indexOf(e) !== -1), f.events.join(','));
+check('GL use and textures are cautions, not blockers',
+  f.cautions.some(c => c.kind === 'raw-opengl') && f.cautions.some(c => c.kind === 'textures'),
+  f.cautions.map(c => c.kind).join(','));
+check('a custom packet channel is a caution',
+  f.network === true && f.cautions.some(c => c.kind === 'network-protocol'), String(f.network));
+check('a Forge mod with handlers is an assisted port, not a manual one', f.verdict === 'assisted', f.verdict);
+check('nothing blocks it', f.blockers.length === 0, f.blockers.map(b => b.kind).join(','));
+
+const forgeJs = emit.modJs(f, 'appleskin-1.12.2-1.0.4.jar');
+const forgePath = path.join(tmp, 'forge-mod.js');
+fs.writeFileSync(forgePath, forgeJs);
+let forgeSyntax = true;
+try { execFileSync(process.execPath, ['--check', forgePath], { stdio: 'pipe' }); } catch (e) { forgeSyntax = false; }
+check('the Forge scaffold is valid JavaScript', forgeSyntax, forgeJs.split('\n')[0]);
+check('it wires the HUD handler to drawhud',
+  /addEventListener\("drawhud"[\s\S]*RenderGameOverlayEvent\$Pre/.test(forgeJs));
+check('it wires the tick handler to update', /addEventListener\("update"[\s\S]*ClientTickEvent/.test(forgeJs));
+check('Forge preInit/init land in the bootstrap handler',
+  /addEventListener\("bootstrap"[\s\S]*preInit[\s\S]*init/.test(forgeJs));
+check('an unmapped handler becomes a TODO block',
+  /RenderTooltipEvent\$PostText[\s\S]*TODO: port the body/.test(forgeJs));
+check('it asks for the reflect proxy when the original used GL', /ModAPI\.require\("reflect"\)/.test(forgeJs));
+
+const forgeReport = emit.reportMd(f, 'appleskin-1.12.2-1.0.4.jar');
+check('the report has a Forge handler table with the EFI event',
+  /\| `squeek\.appleskin\.client\.HUDOverlayHandler` \| `onRenderPre` \| `net\.minecraftforge[^`]*RenderGameOverlayEvent\$Pre` \| `drawhud` \|/
+    .test(forgeReport));
+check('the report lists the cautions', /## Cautions/.test(forgeReport) && /raw-opengl/.test(forgeReport));
+const forgeBrief = emit.briefMd(f, 'appleskin-1.12.2-1.0.4.jar');
+check('the brief puts the Forge handlers in the work order',
+  /@SubscribeEvent` on `net\.minecraftforge[^`]*RenderGameOverlayEvent\$Pre` → `drawhud`/.test(forgeBrief));
+
+/* ---- 1.13+ Forge (mods.toml) and a jar with nothing but @Mod ---- */
+const tomlFiles = new Map([
+  ['META-INF/mods.toml', Buffer.from([
+    'modLoader="javafml"',
+    'loaderVersion="[31,)"',
+    '[[mods]]',
+    'modId="examplemod113"',
+    'version="2.0.1"',
+    'displayName="Example 1.13 Mod"',
+    'description="A 1.13 Forge mod."',
+    'authors="someone"',
+    '[[dependencies.examplemod113]]',
+    'modId="minecraft"',
+    'versionRange="[1.13,1.14)"',
+    ''
+  ].join('\n'))],
+  ['com/example/Mod113.class', writeClass({
+    name: 'com/example/Mod113',
+    annotations: [{ type: 'net/minecraftforge/fml/common/Mod', values: { value: 'examplemod113' } }],
+    methods: [{ name: 'setup', desc: '(Lnet/minecraftforge/fml/event/lifecycle/FMLClientSetupEvent;)V', insns: [{ op: 'return' }] }]
+  })]
+]);
+const t = analyze(tomlFiles);
+check('a mods.toml jar is Forge', t.metadata.loader === 'forge', t.metadata.loader);
+check('mods.toml metadata is read', t.metadata.id === 'examplemod113' && t.metadata.version === '2.0.1',
+  t.metadata.id + ' ' + t.metadata.version);
+check('a 1.13 jar with no mixins and no handlers is a scaffold', t.verdict === 'scaffold', t.verdict);
+
+const bareMod = analyze(new Map([
+  ['com/example/OnlyMod.class', writeClass({
+    name: 'com/example/OnlyMod',
+    annotations: [{ type: 'net/minecraftforge/fml/common/Mod', values: { modid: 'bare', name: 'Bare Mod', version: '0.9' } }],
+    methods: [{ name: 'nop', insns: [{ op: 'return' }] }]
+  })]
+]));
+check('a jar with only an @Mod class is still recognised',
+  bareMod.metadata.loader === 'forge' && bareMod.metadata.id === 'bare' && bareMod.metadata.version === '0.9',
+  bareMod.metadata.loader + ' ' + bareMod.metadata.id + ' ' + bareMod.metadata.version);
+
+/* ---- Forge coremods ---- */
+const coreJar = path.join(tmp, 'core-mod.jar');
+fs.writeFileSync(coreJar, zip.writeAll(coremodJar()));
+const c = analyze(zip.readAll(fs.readFileSync(coreJar)));
+check('a coremod is recognised', c.asm.some(a => /Transformers$/.test(a.cls)), JSON.stringify(c.asm.map(a => a.cls)));
+check('the FMLCorePlugin from the manifest is kept as its own entry',
+  c.asm.some(a => a.cls === 'com.example.TransformerCore'), JSON.stringify(c.asm.map(a => a.cls)));
+check('the class the transformer patches is named from its bytecode',
+  c.asm.some(a => a.targets.indexOf('net.minecraft.client.gui.GuiIngame') !== -1), JSON.stringify(c.asm.map(a => a.targets)));
+check('an access transformer is a blocker',
+  c.blockers.some(x => x.kind === 'access-transformer'), c.blockers.map(x => x.kind).join(','));
+check('a coremod is a blocker', c.blockers.some(x => x.kind === 'coremod'), c.blockers.map(x => x.kind).join(','));
+check('a coremod jar is a manual port', c.verdict === 'manual', c.verdict);
 
 /* ---- the CLI ---- */
 const outDir = path.join(tmp, 'out');

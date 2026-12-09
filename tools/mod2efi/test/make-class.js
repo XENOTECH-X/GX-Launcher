@@ -46,6 +46,14 @@ class Pool {
     b.writeUInt16BE(nt, 3);
     return this.add('r:' + tag + owner + name + desc, b);
   }
+  /** CONSTANT_String */
+  string(s) {
+    const u = this.utf8(s);
+    const b = Buffer.alloc(3);
+    b[0] = 8;
+    b.writeUInt16BE(u, 1);
+    return this.add('str:' + s, b);
+  }
   method(owner, name, desc) { return this.ref(10, owner, name, desc); }
   field(owner, name, desc) { return this.ref(9, owner, name, desc); }
   toBuffer() {
@@ -59,6 +67,9 @@ const u4 = v => { const b = Buffer.alloc(4); b.writeUInt32BE(v); return b; };
 function elementValue(pool, v) {
   if (Array.isArray(v)) {
     return Buffer.concat([Buffer.from('['), u2(v.length), ...v.map(x => elementValue(pool, x))]);
+  }
+  if (v && typeof v === 'object' && v.enum && v.name) {
+    return Buffer.concat([Buffer.from('e'), u2(pool.utf8(v.enum)), u2(pool.utf8(v.name))]);
   }
   if (v && typeof v === 'object' && v.annotation) {
     return Buffer.concat([Buffer.from('@'), annotationBody(pool, v.annotation)]);
@@ -94,6 +105,8 @@ function writeClass(spec) {
   const pool = new Pool();
   const thisIdx = pool.cls(spec.name);
   const superIdx = pool.cls(spec.superName || 'java/lang/Object');
+  /* registered up front: the pool is serialised before the body is concatenated */
+  const ifaceIdx = (spec.interfaces || []).map(i => pool.cls(i));
 
   const classAnnotations = spec.annotations && spec.annotations.length
     ? attribute(pool, 'RuntimeVisibleAnnotations', annotations(pool, spec.annotations))
@@ -124,8 +137,8 @@ function writeClass(spec) {
     u2(0x0021),                                          // public super
     u2(thisIdx),
     u2(superIdx),
-    u2((spec.interfaces || []).length),
-    ...(spec.interfaces || []).map(i => u2(pool.cls(i))),
+    u2(ifaceIdx.length),
+    ...ifaceIdx.map(i => u2(i)),
     u2(0),                                               // fields
     u2(methods.length),
     ...methods,
@@ -147,6 +160,12 @@ function assemble(pool, insns) {
       case 'getstatic': out.push(Buffer.from([0xb2]), u2(pool.field(i.owner, i.name, i.desc))); break;
       case 'putfield': out.push(Buffer.from([0xb5]), u2(pool.field(i.owner, i.name, i.desc))); break;
       case 'new': out.push(Buffer.from([0xbb]), u2(pool.cls(i.className))); break;
+      case 'ldc': {
+        const idx = pool.string(i.str);
+        out.push(Buffer.from([idx > 255 ? 0x13 : 0x12]));
+        out.push(idx > 255 ? u2(idx) : Buffer.from([idx]));
+        break;
+      }
       case 'pop': out.push(Buffer.from([0x57])); break;
       case 'dup': out.push(Buffer.from([0x59])); break;
       case 'return': out.push(Buffer.from([0xb1])); break;
