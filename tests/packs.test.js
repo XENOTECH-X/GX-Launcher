@@ -168,6 +168,33 @@ const writeOpts = (key, text) => store.set(key, zlib.gzipSync(Buffer.from(text, 
   check('everything else uses the 1_8_8 folder',
     P.platformFor('1.8.8') === '1_8_8' && P.platformFor('26.2-wasm') === '1_8_8' && P.platformFor('1.21.11') === '1_8_8');
 
+  /* ---- which file of a project gets downloaded ---- */
+  check('a build is read as its Minecraft version',
+    P._mcVersionOf('1.8.8') === '1.8.8' && P._mcVersionOf('26.2-wasm') === '26.2' &&
+    P._mcVersionOf('1.12.2-wasm') === '1.12.2', P._mcVersionOf('26.2-wasm'));
+
+  const PROJECT = [
+    { id: 'new', version_type: 'release', game_versions: ['1.21.11', '1.21.4'], files: [{ primary: true, url: 'https://cdn/x-new.zip', filename: 'new.zip' }] },
+    { id: 'old', version_type: 'release', game_versions: ['1.8.9', '1.8.8'], files: [{ primary: true, url: 'https://cdn/x-old.zip', filename: 'old.zip' }] },
+    { id: 'mid', version_type: 'beta', game_versions: ['1.12.2'], files: [{ primary: true, url: 'https://cdn/x-mid.zip', filename: 'mid.zip' }] }
+  ];
+  const rankFor = target => P._rankVersions(PROJECT, target).map(v => v.id);
+  check('a 1.8.8 build gets the 1.8.8 file, not the newest', rankFor('1.8.8')[0] === 'old', rankFor('1.8.8').join(','));
+  check('a 1.21.11 build gets the 1.21.11 file', rankFor('1.21.11')[0] === 'new', rankFor('1.21.11').join(','));
+  check('a 1.12.2 build gets the 1.12.2 file', rankFor('1.12.2')[0] === 'mid', rankFor('1.12.2').join(','));
+  check('an exact match beats a nearer-by-number one',
+    P._rankVersions([
+      { id: 'near', version_type: 'release', game_versions: ['1.8'], files: [] },
+      { id: 'exact', version_type: 'release', game_versions: ['1.8.8'], files: [] }
+    ], '1.8.8')[0].id === 'exact');
+  check('a release beats a beta for the same version', P._rankVersions([
+    { id: 'b', version_type: 'beta', game_versions: ['1.9'], files: [] },
+    { id: 'r', version_type: 'release', game_versions: ['1.9'], files: [] }
+  ], '1.9')[0].id === 'r');
+  check('a target nobody supports still falls back to the newest file',
+    P._rankVersions(PROJECT, '26.2')[0].id === 'new', rankFor('26.2').join(','));
+  check('with no build selected the newest file wins', P._rankVersions(PROJECT, '')[0].id === 'new');
+
   /* ---- install into a fresh browser ---- */
   const res = await P.install(ab(ZIP), 'Natural Textures.zip', ['1.8.8', '26.2-wasm', '1.20.6-wasm']);
   check('install keeps the pack name', res.name === 'Natural Textures', res.name);

@@ -93,16 +93,24 @@ const SEARCH = {
       w.DecompressionStream = DecompressionStream;
       w.__opened = [];
       w.open = url => { w.__opened.push(String(url)); return { focus() {}, closed: false }; };
+      w.__fetched = [];
       w.fetch = url => {
         const u = String(url);
+        w.__fetched.push(u);
         if (u.indexOf('/search') !== -1) {
           return Promise.resolve(new Response(JSON.stringify(SEARCH), { status: 200, headers: { 'content-type': 'application/json' } }));
         }
         if (u.indexOf('/version') !== -1) {
-          return Promise.resolve(new Response(JSON.stringify([{
-            id: 'v1', version_number: '1.0',
-            files: [{ primary: true, url: 'https://cdn.modrinth.com/data/abc123/natural.zip', filename: 'natural-textures.zip' }]
-          }]), { status: 200, headers: { 'content-type': 'application/json' } }));
+          /* newest first, exactly like the real API — the 1.21.11 file is the
+             newest and must NOT be the one the launcher downloads */
+          return Promise.resolve(new Response(JSON.stringify([
+            { id: 'v3', version_number: '3.0', version_type: 'release', game_versions: ['1.21.11'],
+              files: [{ primary: true, url: 'https://cdn.modrinth.com/data/abc123/natural-1.21.11.zip', filename: 'natural-1.21.11.zip' }] },
+            { id: 'v2', version_number: '2.0', version_type: 'release', game_versions: ['26.3', '26.2'],
+              files: [{ primary: true, url: 'https://cdn.modrinth.com/data/abc123/natural-26.3.zip', filename: 'natural-26.3.zip' }] },
+            { id: 'v1', version_number: '1.0', version_type: 'release', game_versions: ['1.8.9', '1.8.8'],
+              files: [{ primary: true, url: 'https://cdn.modrinth.com/data/abc123/natural-1.8.8.zip', filename: 'natural-1.8.8.zip' }] }
+          ]), { status: 200, headers: { 'content-type': 'application/json' } }));
         }
         if (u.indexOf('cdn.modrinth.com') !== -1) return Promise.resolve(new Response(ZIP, { status: 200 }));
         return Promise.reject(new Error('offline: ' + u));
@@ -126,8 +134,19 @@ const SEARCH = {
   card.querySelector('.bf-install').click();
   await wait(1500);
 
+  check('the file for the build on screen is downloaded, not the newest one',
+    w.__fetched.some(u => u.indexOf('natural-26.3.zip') !== -1),
+    w.__fetched.filter(u => u.indexOf('cdn.modrinth.com') !== -1).join(' | '));
+  check('and the newest file is left alone',
+    !w.__fetched.some(u => u.indexOf('natural-1.21.11.zip') !== -1),
+    w.__fetched.filter(u => u.indexOf('cdn.modrinth.com') !== -1).join(' | '));
+  const gotToast = [...d.querySelectorAll('.toast')].map(t => t.textContent).join(' ');
+  check('it says which file it took', /Got the 26\.3 file of Natural Textures/.test(gotToast), gotToast.slice(0, 120));
+
   const modal = d.getElementById('pk-modal');
   check('Install opens the popup', modal.classList.contains('is-open'));
+  check('the popup names the file it got', /26\.3 file/.test(d.getElementById('pk-pack-name').textContent),
+    d.getElementById('pk-pack-name').textContent);
   const rows = [...modal.querySelectorAll('.pk-row')];
   check('one flat list of builds', rows.length > 30, rows.length);
   check('1.20.6 is in it', !!modal.querySelector('.pk-row[data-version="1.20.6-wasm"]'));
