@@ -39,8 +39,9 @@
   <link rel="stylesheet" href="styles.css?v=3">
   <script>try{document.documentElement.setAttribute('data-style', localStorage.getItem('launcherStyle') === 'minecraft' ? 'minecraft' : 'standard');}catch(e){}</script>
 
-  <link rel="stylesheet" href="home.css?v=10">
-  <script src="script.js?v=4" defer></script>
+  <link rel="stylesheet" href="home.css?v=11">
+  <script src="launcher-profile.js?v=1" defer></script>
+  <script src="script.js?v=5" defer></script>
   <script src="versions-data.js?v=5" defer></script>
   <script src="versions.js?v=9" defer></script>
   <script src="skin-preview.js?v=3" defer></script>
@@ -79,7 +80,6 @@
           <span class="profile-avatar">
             <img id="profile-avatar-img" src="resources/pfp-placeholder.png?v=3" alt="" width="30" height="30">
           </span>
-          <span class="profile-name" id="profile-name">Player</span>
         </div>
 
         <div class="account-menu" id="account-menu" role="menu" aria-label="Account">
@@ -106,11 +106,6 @@
         </div>
       </div>
 
-      <div class="win-controls" aria-hidden="true">
-        <span class="wdot min" title="Minimize"></span>
-        <span class="wdot max" title="Maximize"></span>
-        <span class="wdot close" title="Close"></span>
-      </div>
     </div>
   </header>
 
@@ -195,9 +190,6 @@
           </div>
           <div class="instance-actions">
             <button class="instance-launch" type="button" onclick="playGame()">Launch</button>
-            <button class="instance-icon-btn" type="button" title="Launch settings" onclick="redirectToSettings()">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/></svg>
-            </button>
           </div>
         </aside>
       </div>

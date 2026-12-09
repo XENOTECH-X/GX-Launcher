@@ -6,10 +6,11 @@
   <title>Settings · potato-Launcher</title>
   <link rel="icon" type="image/png" href="resources/main.png">
   <link rel="stylesheet" href="styles.css?v=3">
-  <link rel="stylesheet" href="home.css?v=10">
+  <link rel="stylesheet" href="home.css?v=11">
   <link rel="stylesheet" href="settings.css?v=1">
   <script>try{document.documentElement.setAttribute('data-style', localStorage.getItem('launcherStyle') === 'minecraft' ? 'minecraft' : 'standard');}catch(e){}</script>
-  <script src="script.js?v=4" defer></script>
+  <script src="launcher-profile.js?v=1" defer></script>
+  <script src="script.js?v=5" defer></script>
   <script src="skin-preview.js?v=3" defer></script>
   <script src="account.js?v=5" defer></script>
   <script src="settings.js?v=1" defer></script>
@@ -47,7 +48,6 @@
           <span class="profile-avatar">
             <img id="profile-avatar-img" src="resources/pfp-placeholder.png?v=3" alt="" width="30" height="30">
           </span>
-          <span class="profile-name" id="profile-name">Player</span>
         </div>
 
         <div class="account-menu" id="account-menu" role="menu" aria-label="Account">
@@ -74,11 +74,6 @@
         </div>
       </div>
 
-      <div class="win-controls" aria-hidden="true">
-        <span class="wdot min" title="Minimize"></span>
-        <span class="wdot max" title="Maximize"></span>
-        <span class="wdot close" title="Close"></span>
-      </div>
     </div>
   </header>
 

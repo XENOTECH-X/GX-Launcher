@@ -365,6 +365,20 @@ async function playGame() {
     const popupFeatures = 'width=1280,height=720,toolbar=0,menubar=0,location=0,status=0';
     const wispOn = isWispEnabled();
 
+    // Hand the launcher's username + skin to the client before it boots.
+    // The profile lives in the game's own localStorage (_eaglercraftX.p),
+    // which is same-origin with this page, so writing it here is enough.
+    // Never let this block or fail a launch.
+    if (typeof EaglerProfileBridge !== 'undefined') {
+        try {
+            const res = await Promise.race([
+                EaglerProfileBridge.syncForLaunch(),
+                new Promise(r => setTimeout(() => r('timeout'), 1500))
+            ]);
+            if (res === 'written') setStatus('PROFILE SENT');
+        } catch (e) { /* ignore */ }
+    }
+
     // Regular mode: always open the real URL directly.
     // WISP injection requires fetching/rewriting HTML and is not compatible with regular mode.
     if (method === 'regular') {
