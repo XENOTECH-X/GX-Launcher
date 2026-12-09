@@ -70,13 +70,79 @@
 
 .browse-page .browse-tools .settings-search { width: 260px; }
 
+/* ---------- version picker ---------- */
+
+.browse-page .browse-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  flex-shrink: 0;
+}
+
+.browse-page .bf-version-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.browse-page .bf-version-wrap > svg {
+  position: absolute;
+  left: 10px;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.45);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.browse-page .bf-version-wrap::after {
+  content: "";
+  position: absolute;
+  right: 11px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.6px solid rgba(255, 255, 255, 0.45);
+  border-bottom: 1.6px solid rgba(255, 255, 255, 0.45);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.browse-page .bf-version {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 34px;
+  padding: 0 30px 0 33px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.13s, background 0.13s;
+}
+
+.browse-page .bf-version:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.browse-page .bf-version:focus { border-color: rgba(255, 255, 255, 0.3); }
+.browse-page .bf-version option { background: #14151a; color: #fff; }
+
 /* ---------- tabs ---------- */
 
 .browse-page .browse-tabs {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin: 18px 0 0;
+  margin: 10px 0 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   flex-shrink: 0;
 }
@@ -509,13 +575,6 @@
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.24);
   color: #fff;
-}
-
-.browse-page .srv-more {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: center;
-  margin-top: 18px;
 }
 
 /* ---------- responsive ---------- */
