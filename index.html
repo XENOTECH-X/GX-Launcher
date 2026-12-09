@@ -36,479 +36,227 @@
   }
   </script>
   <link rel="icon" type="image/png" href="resources/main.png">
-  <link rel="stylesheet" href="styles.css">
-  <script src="script.js" defer></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script>try{document.documentElement.setAttribute('data-style', localStorage.getItem('launcherStyle') === 'minecraft' ? 'minecraft' : 'standard');}catch(e){}</script>
+
+  <link rel="stylesheet" href="home.css?v=10">
+  <script src="script.js?v=4" defer></script>
+  <script src="versions-data.js?v=5" defer></script>
+  <script src="versions.js?v=9" defer></script>
+  <script src="skin-preview.js?v=3" defer></script>
+  <script src="account.js?v=5" defer></script>
 </head>
 <body>
 
-<div class="launcher">
+<div class="home" id="home">
 
-  <!-- TITLE BAR -->
-  <div class="title-bar">
-    <div class="title-logo">
-      <div class="title-dot"></div>
-      potato-Launcher <span class="ver">v2.5</span>
+  <!-- ============ TOP BAR ============ -->
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="potato-Launcher home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 2.5 29 9.75v14.5L16 31.5 3 24.25V9.75z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M16 9.5 22.5 13v7L16 23.5 9.5 20v-7z" fill="currentColor"/>
+      </svg>
+      <span class="brand-name">potato<span class="brand-name-alt">Launcher</span></span>
+    </a>
+
+    <nav class="topnav" aria-label="Main">
+      <button class="topnav-item is-active" type="button" id="nav-home" onclick="closeVersions()">Home</button>
+      <button class="topnav-item" type="button" id="nav-versions" onclick="openVersions()">Versions</button>
+      <a class="topnav-item" href="mods.html">Browse</a>
+      <a class="topnav-item" href="skins.html">Wardrobe</a>
+    </nav>
+
+    <div class="topbar-right">
+      <button class="icon-btn" type="button" title="Update Log" onclick="redirectToNews()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      </button>
+
+      <div class="profile-wrap" id="profile-wrap">
+        <div class="profile-chip" id="profile-chip" role="button" tabindex="0"
+             aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"
+             title="Account" onclick="toggleAccountMenu(event)">
+          <span class="profile-avatar">
+            <img id="profile-avatar-img" src="resources/pfp-placeholder.png?v=3" alt="" width="30" height="30">
+          </span>
+          <span class="profile-name" id="profile-name">Player</span>
+        </div>
+
+        <div class="account-menu" id="account-menu" role="menu" aria-label="Account">
+          <div class="account-user">
+            <span class="account-avatar">
+              <img id="account-avatar-img" src="resources/pfp-placeholder.png?v=3" alt="">
+            </span>
+            <span class="account-user-text">
+              <span class="account-user-name" id="account-name">Player</span>
+              <span class="account-user-sub">potato-Launcher account</span>
+            </span>
+            <button class="account-customize" type="button" onclick="openCustomize()">
+              Customize
+              <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="14 6 20 12 14 18"/></svg>
+            </button>
+          </div>
+
+          <div class="account-links" role="none">
+            <button type="button" role="menuitem" onclick="redirectToSettings()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              Settings
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="win-controls" aria-hidden="true">
+        <span class="wdot min" title="Minimize"></span>
+        <span class="wdot max" title="Maximize"></span>
+        <span class="wdot close" title="Close"></span>
+      </div>
     </div>
-    <div class="title-controls">
-      <div class="wdot min"></div>
-      <div class="wdot max"></div>
-      <div class="wdot close"></div>
+  </header>
+
+  <!-- ============ HERO ============ -->
+  <main class="hero" id="hero">
+    <img class="hero-art" id="hero-art" src="resources/version-art/_default.jpg?v=4" alt="">
+    <div class="hero-scrim"></div>
+
+    <div class="hero-content">
+      <h1 class="hero-title" id="hero-title">26.3</h1>
+      <div class="hero-sub">
+        <span>potato-Launcher</span>
+        <span class="sep">·</span>
+        <span id="hero-edition">Release</span>
+        <span class="hero-chip" id="hero-chip">WASM</span>
+      </div>
+
+      <div class="hero-actions">
+        <button class="btn-launch" id="play-btn" type="button" onclick="playGame()" disabled>Launch</button>
+        <span class="hero-mode">MODE: <span id="mode-badge-text">REGULAR</span></span>
+      </div>
+    </div>
+
+    <div class="hero-status" id="status-line">READY</div>
+    <div class="drag-hint" aria-hidden="true">
+      <span class="drag-hint-line"></span>
+      Drag down for versions
+    </div>
+  </main>
+
+  <!-- ============ VERSION SHELF ============ -->
+  <section class="shelf" aria-label="Recent and newest versions">
+    <div class="shelf-row" id="version-shelf">
+      <!-- cards are rendered by versions.js -->
+    </div>
+  </section>
+
+  <!-- ============ VERSIONS SCREEN ============ -->
+  <section class="versions-panel" id="versions-panel" aria-hidden="true" aria-label="Versions">
+    <div class="versions-inner">
+
+      <div class="versions-head">
+        <div class="versions-heading">
+          <h2 class="versions-title">Versions</h2>
+          <p class="versions-sub">Pick a potato-Launcher version, or launch one of your own instances.</p>
+        </div>
+        <button class="btn-new-instance" type="button" onclick="pickCustomHtml()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          New instance
+        </button>
+      </div>
+
+      <div class="versions-toolbar">
+        <div class="versions-tabs" role="tablist" aria-label="Version filters">
+          <button class="vtab is-active" type="button" role="tab" aria-selected="true" data-filter="all">All</button>
+          <button class="vtab" type="button" role="tab" aria-selected="false" data-filter="clients">Clients</button>
+          <button class="vtab" type="button" role="tab" aria-selected="false" data-filter="custom">Custom</button>
+        </div>
+
+        <label class="versions-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+          <input type="search" id="versions-search" placeholder="Search instances" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+
+      <div class="versions-body">
+        <div class="versions-scroll" id="versions-scroll">
+          <div class="versions-sections" id="versions-sections"></div>
+        </div>
+
+        <aside class="instance-details" id="instance-details">
+          <div class="instance-art"><img id="detail-art" alt="" src="resources/version-art/_default.jpg?v=4"></div>
+          <div class="instance-body">
+            <h3 class="instance-name" id="detail-name">—</h3>
+            <p class="instance-meta" id="detail-meta"></p>
+            <dl class="instance-facts">
+              <div><dt>Minecraft</dt><dd id="detail-mc">—</dd></div>
+              <div><dt>Loader</dt><dd id="detail-loader">—</dd></div>
+              <div><dt>Last played</dt><dd id="detail-last">Never</dd></div>
+            </dl>
+            <p class="instance-desc" id="detail-desc"></p>
+          </div>
+          <div class="instance-actions">
+            <button class="instance-launch" type="button" onclick="playGame()">Launch</button>
+            <button class="instance-icon-btn" type="button" title="Launch settings" onclick="redirectToSettings()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2l-2.1 2.1M7.3 16.7l-2.1 2.1"/></svg>
+            </button>
+          </div>
+        </aside>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ ACCOUNT OVERLAYS ============ -->
+  <div class="account-scrim" id="account-scrim" onclick="closeAccountOverlays()"></div>
+
+  <div class="customize-modal" id="customize-modal" role="dialog" aria-modal="true" aria-labelledby="customize-title" aria-hidden="true">
+    <div class="customize-head">
+      <h2 class="customize-title" id="customize-title">Customize</h2>
+      <button class="customize-close" type="button" aria-label="Close" onclick="closeCustomize()">&#215;</button>
+    </div>
+
+    <div class="customize-body">
+      <div class="customize-form">
+        <label class="field-label" for="customize-username">Username:</label>
+        <input class="field-input" id="customize-username" type="text" maxlength="24" placeholder="Player" autocomplete="off" spellcheck="false">
+
+        <label class="field-label">Skin:</label>
+        <div class="field-row">
+          <button class="upload-skin-btn" type="button" onclick="document.getElementById('skin-input').click()">Upload skin</button>
+          <button class="remove-skin-btn" id="remove-skin-btn" type="button" onclick="removeCustomSkin()" hidden>Remove</button>
+        </div>
+        <p class="field-hint">PNG skin — 64×64, 64×32 or 128×128. It stays in this browser.</p>
+        <div class="field-toggle">
+          <div class="field-toggle-text">
+            <span class="field-toggle-label">Slim model</span>
+            <span class="field-toggle-hint">Alex-style 3px arms instead of Steve's 4px.</span>
+          </div>
+          <label class="switch-sm">
+            <input type="checkbox" id="slim-toggle" onchange="onSlimToggle(this.checked)">
+            <span class="switch-sm-track"></span>
+          </label>
+        </div>
+        <input type="file" id="skin-input" accept="image/png,image/*" hidden onchange="onSkinUpload(this)">
+      </div>
+
+      <div class="customize-preview">
+        <div class="customize-preview-name" id="customize-preview-name">Player</div>
+        <div class="skin-scene" id="skin-scene">
+          <div class="sp-root" id="sp-root"></div>
+        </div>
+        <p class="preview-hint" id="preview-hint">No skin yet — upload one to see it here.</p>
+      </div>
+    </div>
+
+    <div class="customize-foot">
+      <button class="btn-ghost" type="button" onclick="closeCustomize()">Close</button>
+      <button class="btn-primary" type="button" onclick="saveCustomize()">Done</button>
     </div>
   </div>
 
-  <div class="content">
+  <!-- kept for the custom-instance upload + code that reads the current label -->
+  <span id="version-label" hidden></span>
+  <input type="file" id="custom-html-input" accept=".html,.htm,text/html" style="display:none" onchange="onCustomHtml(this)">
 
-    <!-- SIDEBAR -->
-    <div class="sidebar">
-      <div class="profile">
-        <div class="profile-label">Player</div>
-        <span class="profile-name" id="profile-name">Player</span>
-        <div class="profile-status"><div class="status-dot"></div>ONLINE</div>
-      </div>
-      <nav>
-        <div class="nav-section-label">Navigation</div>
-        <div class="nav-item" onclick="redirectToNews()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M4 4h16v14a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="9" y1="4" x2="9" y2="9"/></svg>
-          Update Log
-        </div>
-        <div class="nav-item selected">
-          <svg class="nav-svg" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="13" rx="1"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/><line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/></svg>
-          Game
-        </div>
-        <div class="nav-item" onclick="redirectToClients()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>
-          Clients
-        </div>
-        <div class="nav-item" onclick="redirectToServers()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><rect x="2" y="10" width="20" height="5" rx="1"/><rect x="2" y="17" width="20" height="5" rx="1"/></svg>
-          Servers
-        </div>
-        <div class="nav-item" onclick="redirectToDownloads()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="15"/><polyline points="7 10 12 15 17 10"/><line x1="4" y1="19" x2="20" y2="19"/></svg>
-          Downloads
-        </div>
-        <div class="nav-item" onclick="redirectToMods()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><polyline points="3 7 12 12 21 7"/><line x1="12" y1="12" x2="12" y2="22"/></svg>
-          Mods
-        </div>
-        <div class="nav-item" onclick="redirectToSkins()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
-          Skins
-        </div>
-        <div class="nav-item" onclick="redirectToChat()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-          Chat
-        </div>
-        <div class="nav-item" onclick="window.open('https://discord.gg/qQBamNZSwz', '_blank')">
-          <svg class="nav-svg" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.128 12.299 12.299 0 0 1-1.873.892.076.076 0 0 0-.04.106c.36.698.772 1.362 1.225 1.994a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.057c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.955 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
-          </svg>
-          Discord
-        </div>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="nav-item" onclick="redirectToSettings()">
-                  <svg class="nav-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-          Launcher Settings
-        </div>
-      </div>
-    </div>
-
-    <!-- MAIN PANEL -->
-    <div class="main-panel">
-      <div class="top-bar">
-        <div class="game-title">potato-Launcher <span>// GAME</span></div>
-        <div class="breadcrumb">HOME / GAME</div>
-      </div>
-
-      <div class="main-content">
-        <!-- Background art -->
-        <img src="./resources/fixed2.png" alt="" class="hero-image" onerror="this.style.display='none'">
-        <div class="hero-overlay"></div>
-      </div>
-
-      <!-- LAUNCH BAR -->
-      <div class="launch-bar">
-
-        <!-- Version dropdown -->
-        <div class="version-wrapper">
-          <div class="version-select" id="version-select" onclick="toggleVersionDropdown()">
-            <span id="version-label">Select Version</span>
-            <span class="chevron">▼</span>
-          </div>
-          <div class="version-dropdown" id="version-dropdown">
-            <div class="version-search-wrap">
-              <input type="text" class="version-search-input" id="version-search" placeholder="Search versions..." oninput="filterVersionDropdown(this)" onclick="event.stopPropagation()">
-            </div>
-
-            <div class="upload-option" onclick="pickCustomHtml()">
-              <span class="up-ico">&#8679;</span><span>Upload your own HTML...</span>
-            </div>
-            <input type="file" id="custom-html-input" accept=".html,.htm,text/html" style="display:none" onchange="onCustomHtml(this)" onclick="event.stopPropagation()">
-            <div class="version-group-label">Release</div>
-            <div class="version-option" onclick="selectVersion('26.3-wasm','26.3 WASM (u0)',true)">
-              <img src="resources/main.png">
-              <span>26.3 (u0)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('26.2-wasm','26.2 WASM (u1)',true)">
-              <img src="resources/main.png">
-              <span>26.2 (u1)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('26.1.2-wasm','26.1.2 WASM (u1)',true)">
-              <img src="resources/main.png">
-              <span>26.1.2 (u1)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.21.11-wasm','1.21.11 WASM (u1)',true)">
-              <img src="resources/main.png">
-              <span>1.21.11 (u1)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.21.11','1.21.11 (u1)',false)">
-              <img src="resources/main.png">
-              <span>1.21.11 (u1)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.20.6-wasm','1.20.6 WASM (u0)',true)">
-              <img src="resources/main.png">
-              <span>1.20.6 (u0)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.17.1-wasm','1.17.1 WASM (u1)',true)">
-              <img src="resources/main.png">
-              <span>1.17.1 (u1)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.16.5-wasm','1.16.5 WASM (u3)',true)">
-              <img src="resources/main.png">
-              <span>1.16.5 (u3)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.16.5','1.16.5 (u3)',false)">
-              <img src="resources/main.png">
-              <span>1.16.5 (u3)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.15.2-wasm','1.15.2 WASM (u1)',true)">
-              <img src="resources/main.png">
-              <span>1.15.2 (u1)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.15.2','1.15.2 (u1)',false)">
-              <img src="resources/main.png">
-              <span>1.15.2 (u1)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.14.4-wasm','1.14.4 WASM (u1)',true)">
-              <img src="resources/main.png">
-              <span>1.14.4 (u1)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.14.4','1.14.4 (u1)',false)">
-              <img src="resources/main.png">
-              <span>1.14.4 (u1)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.13.2-wasm','1.13.2 WASM (u1)',true)">
-              <img src="resources/main.png">
-              <span>1.13.2 (u1)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.13.2','1.13.2 (u1)',false)">
-              <img src="resources/main.png">
-              <span>1.13.2 (u1)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.12.2-wasm','1.12.2 WASM (u3)',true)">
-              <img src="resources/main.png">
-              <span>1.12.2 (u3)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.12.2','1.12.2 (u3)',false)">
-              <img src="resources/main.png">
-              <span>1.12.2 (u3)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.9.4-wasm','1.9.4 WASM (u0)',true)">
-              <img src="resources/main.png">
-              <span>1.9.4 (u0)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.9.4','1.9.4 (u0)',false)">
-              <img src="resources/main.png">
-              <span>1.9.4 (u0)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.8.8-wasm','1.8.8 WASM (u53)',true)">
-              <img src="resources/main.png">
-              <span>1.8.8 (u53)</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.8.8','1.8.8 (u53)',false)">
-              <img src="resources/main.png">
-              <span>1.8.8 (u53)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.7.10','1.7.10 (u0)',false)">
-              <img src="resources/main.png">
-              <span>1.7.10 (u0)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.6.4','1.6.4',false)">
-              <img src="resources/main.png">
-              <span>1.6.4</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.5.2-wasm','1.5.2 WASM (u0)',true)">
-              <img src="resources/main.png">
-              <span>1.5.2</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.5.2','1.5.2 (sp2.01)',false)">
-              <img src="resources/main.png">
-              <span>1.5.2 (sp2.01)</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.4.7-wasm','1.4.7 WASM',true)">
-              <img src="resources/main.png">
-              <span>1.4.7</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.4.7','1.4.7',false)">
-              <img src="resources/main.png">
-              <span>1.4.7</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.3.2-wasm','1.3.2 WASM',true)">
-              <img src="resources/main.png">
-              <span>1.3.2</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.2.5-wasm','1.2.5 WASM',true)">
-              <img src="resources/main.png">
-              <span>1.2.5</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.2.5','1.2.5',false)">
-              <img src="resources/main.png">
-              <span>1.2.5</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.2.3-wasm','1.2.3 WASM',true)">
-              <img src="resources/main.png">
-              <span>1.2.3</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.2.3','1.2.3',false)">
-              <img src="resources/main.png">
-              <span>1.2.3</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.1','1.1',false)">
-              <img src="resources/main.png">
-              <span>1.1</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.0-wasm','1.0 WASM',true)">
-              <img src="resources/main.png">
-              <span>1.0</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('1.0','1.0',false)">
-              <img src="resources/main.png">
-              <span>1.0</span>
-            </div>
-
-            <div class="version-group-label">Beta</div>
-            <div class="version-option" onclick="selectVersion('beta-1.9-wasm','Beta 1.9 WASM',true)">
-              <img src="resources/main.png">
-              <span>Beta 1.9 Pre 5</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.9','Beta 1.9',false)">
-              <img src="resources/main.png">
-              <span>Beta 1.9 Pre 5</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.8.1-wasm','Beta 1.8.1 WASM',true)">
-              <img src="resources/main.png">
-              <span>Beta 1.8.1</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.8.1','Beta 1.8.1',false)">
-              <img src="resources/main.png">
-              <span>Beta 1.8.1</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.7.3','Beta 1.7.3',false)">
-              <img src="resources/main.png">
-              <span>Beta 1.7.3</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.6.4','Beta 1.6.4',false)">
-              <img src="resources/main.png">
-              <span>Beta 1.6.4</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.5','Beta 1.5',false)">
-              <img src="resources/main.png">
-              <span>Beta 1.5</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.4','Beta 1.4',false)">
-              <img src="resources/main.png">
-              <span>Beta 1.4</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.3-wasm','Beta 1.3 WASM',true)">
-              <img src="resources/main.png">
-              <span>Beta 1.3</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.3','Beta 1.3',false)">
-              <img src="resources/main.png">
-              <span>Beta 1.3</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.2','Beta 1.2',false)">
-              <img src="resources/main.png">
-              <span>Beta 1.2</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.1','Beta 1.1',false)">
-              <img src="resources/main.png">
-              <span>Beta 1.1</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.0.2','Beta 1.0.2 WASM',true)">
-              <img src="resources/main.png">
-              <span>Beta 1.0.2</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('beta-1.0','Beta 1.0',false)">
-              <img src="resources/main.png">
-              <span>Beta 1.0</span>
-            </div>
-
-            <div class="version-group-label">Alpha - Pre-Classic</div>
-            <div class="version-option" onclick="selectVersion('alpha-1.2.6-wasm','Alpha 1.2.6 WASM',false)">
-              <img src="resources/main.png">
-              <span>Alpha 1.2.6</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('alpha-1.2.6','Alpha 1.2.6',false)">
-              <img src="resources/main.png">
-              <span>Alpha 1.2.6</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('alpha-1.1.2_01','Alpha 1.1.2_01',false)">
-              <img src="resources/main.png">
-              <span>Alpha 1.1.2_01</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('alpha-1.0.16_02-wasm','Alpha 1.0.16_02 WASM',true)">
-              <img src="resources/main.png">
-              <span>Alpha 1.0.16_02</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('alpha-1.0.6_03','Alpha 1.0.6_03',false)">
-              <img src="resources/main.png">
-              <span>Alpha 1.0.6_03</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('alpha-1.0.4','Alpha 1.0.4',false)">
-              <img src="resources/main.png">
-              <span>Alpha 1.0.4</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('alpha-1.0.4','Alpha 1.0.4',false)">
-              <img src="resources/main.png">
-              <span>Alpha 1.0.4</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('alpha-1.0.1_01','Alpha 1.0.1_01',false)">
-              <img src="resources/main.png">
-              <span>Alpha 1.0.1_01</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('infdev-wasm','Infdev WASM',true)">
-              <img src="resources/main.png">
-              <span>Infdev</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('indev-20100223-wasm','Indev 20100223',true)">
-              <img src="resources/main.png">
-              <span>Indev 20100223</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('indev-20100219-wasm','Indev 20100219',true)">
-              <img src="resources/main.png">
-              <span>Indev 20100219</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('indev-20100214-wasm','Indev 20100214',true)">
-              <img src="resources/main.png">
-              <span>Indev 20100214</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('indev-20100214','Indev 20100214',false)">
-              <img src="resources/main.png">
-              <span>Indev 20100214</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('indev','Indev',false)">
-              <img src="resources/main.png">
-              <span>Indev</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('4K','4K',false)">
-              <img src="resources/main.png">
-              <span>4K</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('classic-0.3.0-wasm','Classic 0.3.0 WASM',true)">
-              <img src="resources/main.png">
-              <span>Classic 0.3.0</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('classic-0.0.25a-05-wasm','Classic 0.0.25a_05 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.25a_05</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.24a-03-wasm','Classic 0.0.24a_03 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.24a_03</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.23a-01-wasm','Classic 0.0.23a_01 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.23a_01</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.22a-05-wasm','Classic 0.0.22a_05 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.22a_05</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.21a-wasm','Classic 0.0.21a WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.21a</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.20a-02-wasm','Classic 0.0.20a_02 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.20a_02</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.19a-06-wasm','Classic 0.0.19a_06 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.19a_06</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.18a-02-wasm','Classic 0.0.18a_02 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.18a_02</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.17a-wasm','Classic 0.0.17a WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.17a</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.16a-02-wasm','Classic 0.0.16a_02 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.16a_02</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.15a-wasm','Classic 0.0.15a WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.15a</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.14a-08-wasm','Classic 0.0.14a_08 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.14a_08</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.13a-03-wasm','Classic 0.0.13a_03 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.13a_03</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('classic-0.0.12a-03-wasm','Classic 0.0.12a_03 WASM',true)">
-  <img src="resources/main.png">
-  <span>Classic 0.0.12a_03</span><span class="version-badge wasm">WASM</span>
-</div>
-            <div class="version-option" onclick="selectVersion('classic-0.0.11a-wasm','Classic 0.0.11a WASM',true)">
-              <img src="resources/main.png">
-              <span>Classic 0.0.11a</span><span class="version-badge wasm">WASM</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('pre-classic-rd-161348-wasm','Pre-Classic RD-161348 WASM',true)">
-<img src="resources/main.png">
-  <span>Pre-Classic RD-161348</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('pre-classic-rd-160052-wasm','Pre-Classic RD-160052 WASM',true)">
-  <img src="resources/main.png">
-  <span>Pre-Classic RD-160052</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('pre-classic-rd-132328-wasm','Pre-Classic RD-132328 WASM',true)">
-  <img src="resources/main.png">
-  <span>Pre-Classic RD-132328</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('pre-classic-rd-132211-wasm','Pre-Classic RD-132211 WASM',true)">
-  <img src="resources/main.png">
-  <span>Pre-Classic RD-132211</span><span class="version-badge wasm">WASM</span>
-</div>
-<div class="version-option" onclick="selectVersion('pre-classic-rd-131655-wasm','Pre-Classic RD-131655 WASM',true)">
-  <img src="resources/main.png">
-  <span>Pre-Classic RD-131655</span><span class="version-badge wasm">WASM</span>
-</div>
-
-          </div>
-        </div>
-
-        <!-- Mode badge (click to go to settings) -->
-        <div class="launch-mode-badge" onclick="redirectToSettings()" title="Change in Settings">
-          MODE: <span id="mode-badge-text">REGULAR</span>
-        </div>
-
-        <button class="play-button" id="play-btn" onclick="playGame()" disabled>LAUNCH</button>
-      </div>
-
-      <div class="bottom-bar">
-        <div class="status-line" id="status-line">READY</div>
-        <div class="credit">Built by Brahyan</div>
-      </div>
-    </div>
-
-  </div>
 </div>
 
 <!-- Loading overlay -->

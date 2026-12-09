@@ -149,7 +149,7 @@ function getEffectiveLaunchMethod() {
     return getCookie('launchMethod') || 'regular';
 }
 
-function selectVersion(path, label, isWasm) {
+function selectVersion(path, label, isWasm, sourceEl) {
     window._customActive = false;
     _selectedVersion = path;
     const lbl = document.getElementById('version-label');
@@ -159,12 +159,16 @@ function selectVersion(path, label, isWasm) {
     const btn = document.getElementById('play-btn');
     if (btn) btn.disabled = false;
     document.querySelectorAll('.version-option').forEach(o => o.classList.remove('active-ver'));
-    if (event && event.currentTarget) event.currentTarget.classList.add('active-ver');
+    // Inline onclick handlers can rely on window.event; programmatic calls pass sourceEl.
+    const originEl = sourceEl || (window.event && window.event.currentTarget) || null;
+    if (originEl && originEl.classList) originEl.classList.add('active-ver');
     const method = getEffectiveLaunchMethod();
     const modeLabels = { regular:'REGULAR', 'about-blank':'ABOUT:BLANK', 'data-uri':'DATA URI', blob:'BLOB URL', popup:'POPUP' };
     const badge = document.getElementById('mode-badge-text');
     if (badge) badge.textContent = modeLabels[method] || method.toUpperCase();
     setStatus('VERSION: <span class="hl">' + label + '</span>');
+    // Home screen hook (hero panel + shelf highlight)
+    if (typeof onHomeVersionSelected === 'function') onHomeVersionSelected(path);
 }
 
 document.addEventListener('click', e => {
@@ -348,6 +352,7 @@ async function warnIfModsWontWork() {
 async function playGame() {
     if (window._customActive && window._customHtml) { return playCustom(); }
     if (!_selectedVersion) { showToast('Select a version first.', true); return; }
+    if (typeof recordRecentVersion === 'function') recordRecentVersion(_selectedVersion);
     await warnIfModsWontWork();
 
     // HARD OVERRIDE: on Cloudflare Workers (*.workers.dev), always use blob.
@@ -746,6 +751,34 @@ function resetWispUrl() {
     showToast('Reset to default WISP server.');
 }
 
+// ===== UI STYLE (Standard / Minecraft) =====
+// Standard = rounded, Rajdhani/Share Tech Mono.
+// Minecraft = square everything + the Minecraft pixel font.
+function currentStyle() {
+    return getCookie('launcherStyle') === 'minecraft' ? 'minecraft' : 'standard';
+}
+
+function applyStyle(name) {
+    const style = (name === 'minecraft') ? 'minecraft' : 'standard';
+    document.documentElement.setAttribute('data-style', style);
+    document.querySelectorAll('[data-style-name]').forEach(el => {
+        el.classList.toggle('selected', el.dataset.styleName === style);
+        el.setAttribute('aria-pressed', el.dataset.styleName === style ? 'true' : 'false');
+    });
+    return style;
+}
+
+function loadStyle() {
+    applyStyle(currentStyle());
+}
+
+function saveStyle(name, el) {
+    const style = applyStyle(name);
+    setCookie('launcherStyle', style, 365);
+    showToast('Style: ' + (style === 'minecraft' ? 'Minecraft' : 'Standard'));
+    if (el) el.blur();
+}
+
 // ===== DOM READY =====
 document.addEventListener('DOMContentLoaded', () => {
 
@@ -756,6 +789,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const input = document.getElementById('username-input');
         if (input) input.value = username;
     }
+
+    // Apply saved UI style (Standard / Minecraft)
+    loadStyle();
 
     // Apply saved theme
     const savedTheme = getCookie('launcherTheme') || 'default';
@@ -814,12 +850,22 @@ async function onCustomHtml(input) {
     input.value = '';
     if (!f) return;
     if (!/\.html?$/i.test(f.name)) { showToast('Pick an .html file.', true); return; }
+
+    let text;
     try {
-        window._customHtml = await f.text();
+        text = await f.text();
     } catch (e) {
         showToast('Could not read file: ' + e.message, true);
         return;
     }
+
+    // Home screen: uploads become reusable instances in the "Custom" section.
+    if (typeof addCustomInstance === 'function') {
+        addCustomInstance(f.name, text);
+        return;
+    }
+
+    window._customHtml = text;
     window._customName = f.name;
     window._customActive = true;
     const lbl = document.getElementById('version-label');
@@ -829,6 +875,7 @@ async function onCustomHtml(input) {
     if (btn) btn.disabled = false;
     const safe = f.name.replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
     setStatus('CUSTOM GAME: <span class="hl">' + safe + '</span>');
+    if (typeof onHomeCustomSelected === 'function') onHomeCustomSelected(f.name);
 }
 
 async function playCustom() {
