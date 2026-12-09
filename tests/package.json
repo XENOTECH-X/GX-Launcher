@@ -1,0 +1,13 @@
+{
+  "name": "potato-launcher-tests",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "core": "node packs.test.js",
+    "ui": "node ui.test.js"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.0.0",
+    "jsdom": "^24.0.0"
+  }
+}

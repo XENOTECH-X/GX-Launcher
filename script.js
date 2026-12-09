@@ -392,6 +392,17 @@ async function playGame() {
     setStatus('CHECKING SOURCE...');
     const launchVersion = _selectedVersion;
     const absUrl = await resolveGameUrl(launchVersion);
+
+    // A build served from a mirror is a different origin, and different origins
+    // do not share packs, skins or settings with this page. Say so instead of
+    // letting an install look broken.
+    try {
+        const target = new URL(absUrl, location.href);
+        if (target.origin !== location.origin) {
+            showToast('This build is loaded from ' + target.host + ', which cannot see your resource packs — '
+                + 'use a build that ships with the launcher.', true, 9000);
+        }
+    } catch (e) { /* ignore */ }
     const popupFeatures = 'width=1280,height=720,toolbar=0,menubar=0,location=0,status=0';
     const wispOn = isWispEnabled();
 
@@ -407,6 +418,19 @@ async function playGame() {
             ]);
             if (res === 'written') setStatus('PROFILE SENT');
         } catch (e) { /* ignore */ }
+    }
+
+    // Put every pack this build should start with back into its options blob.
+    // The client trims that list whenever a pack fails to load and saves the
+    // trimmed version, so re-applying it here is what makes a pack "stay on".
+    if (typeof EaglerPacks !== 'undefined' && EaglerPacks.ensureForLaunch) {
+        try {
+            const res = await Promise.race([
+                EaglerPacks.ensureForLaunch(launchVersion),
+                new Promise(r => setTimeout(() => r(null), 1200))
+            ]);
+            if (res && res.applied && res.applied.length) setStatus('PACKS RE-APPLIED');
+        } catch (e) { /* never block a launch over this */ }
     }
 
     // Regular mode: always open the real URL directly.
