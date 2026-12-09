@@ -1,0 +1,159 @@
+/* Builds real .class files so the reader is tested against the format and not
+   against a mock. Only the parts this tool reads are emitted: constant pool,
+   a couple of methods with bytecode, and annotations. */
+
+class Pool {
+  constructor() {
+    this.items = [null];
+    this.index = new Map();
+  }
+  add(key, bytes) {
+    if (this.index.has(key)) return this.index.get(key);
+    const i = this.items.length;
+    this.items.push(bytes);
+    this.index.set(key, i);
+    return i;
+  }
+  utf8(s) {
+    const b = Buffer.from(s, 'utf8');
+    const head = Buffer.alloc(3);
+    head[0] = 1;
+    head.writeUInt16BE(b.length, 1);
+    return this.add('u:' + s, Buffer.concat([head, b]));
+  }
+  cls(name) {
+    const n = this.utf8(name);
+    const b = Buffer.alloc(3);
+    b[0] = 7;
+    b.writeUInt16BE(n, 1);
+    return this.add('c:' + name, b);
+  }
+  nameType(name, desc) {
+    const n = this.utf8(name);
+    const d = this.utf8(desc);
+    const b = Buffer.alloc(5);
+    b[0] = 12;
+    b.writeUInt16BE(n, 1);
+    b.writeUInt16BE(d, 3);
+    return this.add('nt:' + name + desc, b);
+  }
+  ref(tag, owner, name, desc) {
+    const c = this.cls(owner);
+    const nt = this.nameType(name, desc);
+    const b = Buffer.alloc(5);
+    b[0] = tag;
+    b.writeUInt16BE(c, 1);
+    b.writeUInt16BE(nt, 3);
+    return this.add('r:' + tag + owner + name + desc, b);
+  }
+  method(owner, name, desc) { return this.ref(10, owner, name, desc); }
+  field(owner, name, desc) { return this.ref(9, owner, name, desc); }
+  toBuffer() {
+    return Buffer.concat(this.items.slice(1));
+  }
+}
+
+const u2 = v => { const b = Buffer.alloc(2); b.writeUInt16BE(v); return b; };
+const u4 = v => { const b = Buffer.alloc(4); b.writeUInt32BE(v); return b; };
+
+function elementValue(pool, v) {
+  if (Array.isArray(v)) {
+    return Buffer.concat([Buffer.from('['), u2(v.length), ...v.map(x => elementValue(pool, x))]);
+  }
+  if (v && typeof v === 'object' && v.annotation) {
+    return Buffer.concat([Buffer.from('@'), annotationBody(pool, v.annotation)]);
+  }
+  return Buffer.concat([Buffer.from('s'), u2(pool.utf8(String(v)))]);
+}
+
+function annotationBody(pool, a) {
+  const values = Object.entries(a.values || {});
+  return Buffer.concat([
+    u2(pool.utf8('L' + a.type + ';')),
+    u2(values.length),
+    ...values.map(([k, v]) => Buffer.concat([u2(pool.utf8(k)), elementValue(pool, v)]))
+  ]);
+}
+
+function annotations(pool, list) {
+  return Buffer.concat([u2(list.length), ...list.map(a => annotationBody(pool, a))]);
+}
+
+function attribute(pool, name, body) {
+  return Buffer.concat([u2(pool.utf8(name)), u4(body.length), body]);
+}
+
+/**
+ * writeClass({
+ *   name, superName, interfaces,
+ *   annotations: [{ type, values }],
+ *   methods: [{ name, desc, code: Buffer, annotations: [{type, values}] }]
+ * })
+ */
+function writeClass(spec) {
+  const pool = new Pool();
+  const thisIdx = pool.cls(spec.name);
+  const superIdx = pool.cls(spec.superName || 'java/lang/Object');
+
+  const classAnnotations = spec.annotations && spec.annotations.length
+    ? attribute(pool, 'RuntimeVisibleAnnotations', annotations(pool, spec.annotations))
+    : null;
+
+  const methods = (spec.methods || []).map(m => {
+    const code = m.code || assemble(pool, m.insns || [{ op: 'return' }]);
+    const codeAttr = Buffer.concat([
+      u2(4), u2(4), u4(code.length), code, u2(0), u2(0)
+    ]);
+    const attrs = [attribute(pool, 'Code', codeAttr)];
+    if (m.annotations && m.annotations.length) {
+      attrs.push(attribute(pool, 'RuntimeVisibleAnnotations', annotations(pool, m.annotations)));
+    }
+    return Buffer.concat([
+      u2(0x0001),                                        // public
+      u2(pool.utf8(m.name)),
+      u2(pool.utf8(m.desc || '()V')),
+      u2(attrs.length),
+      ...attrs
+    ]);
+  });
+
+  const body = Buffer.concat([
+    u4(0xcafebabe), u2(0), u2(52),                       // java 8
+    u2(pool.items.length),                               // constant_pool_count
+    pool.toBuffer(),
+    u2(0x0021),                                          // public super
+    u2(thisIdx),
+    u2(superIdx),
+    u2((spec.interfaces || []).length),
+    ...(spec.interfaces || []).map(i => u2(pool.cls(i))),
+    u2(0),                                               // fields
+    u2(methods.length),
+    ...methods,
+    u2(classAnnotations ? 1 : 0),
+    ...(classAnnotations ? [classAnnotations] : [])
+  ]);
+  return body;
+}
+
+/* Turns a tiny instruction list into real bytecode, adding pool entries as it
+   goes. Only the instructions a mod-body scan cares about are supported. */
+function assemble(pool, insns) {
+  const out = [];
+  insns.forEach(i => {
+    switch (i.op) {
+      case 'invokestatic': out.push(Buffer.from([0xb8]), u2(pool.method(i.owner, i.name, i.desc))); break;
+      case 'invokevirtual': out.push(Buffer.from([0xb6]), u2(pool.method(i.owner, i.name, i.desc))); break;
+      case 'invokespecial': out.push(Buffer.from([0xb7]), u2(pool.method(i.owner, i.name, i.desc))); break;
+      case 'getstatic': out.push(Buffer.from([0xb2]), u2(pool.field(i.owner, i.name, i.desc))); break;
+      case 'putfield': out.push(Buffer.from([0xb5]), u2(pool.field(i.owner, i.name, i.desc))); break;
+      case 'new': out.push(Buffer.from([0xbb]), u2(pool.cls(i.className))); break;
+      case 'pop': out.push(Buffer.from([0x57])); break;
+      case 'dup': out.push(Buffer.from([0x59])); break;
+      case 'return': out.push(Buffer.from([0xb1])); break;
+      default: throw new Error('make-class: unknown insn ' + i.op);
+    }
+  });
+  return Buffer.concat(out);
+}
+
+module.exports = { writeClass, Pool, u2, u4, assemble };
