@@ -60,7 +60,17 @@
 .face{position:absolute;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .tex{position:absolute;inset:0;background-repeat:no-repeat;image-rendering:pixelated}
 .v-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;color:var(--text-dim);text-align:center;padding:20px;pointer-events:none}
+.sk-sec{margin-bottom:18px}
+.sk-sec-h{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.16em;color:var(--text-dim);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.sk-sec-h::after{content:"";flex:1;height:1px;background:var(--border)}
+.sk-sec-note{font-size:9px;letter-spacing:.06em;color:var(--text-dim);opacity:.65;text-transform:none}
+.sk-sec-foot{display:flex;justify-content:center;margin-top:10px}
+.sk-sec-foot .copy-btn{padding:7px 20px;font-size:10px}
+.sk-sec-foot .copy-btn:disabled{opacity:.45;cursor:default}
+#sk-search{width:190px}
+.sk-note{font-family:var(--mono);font-size:10px;color:var(--text-dim);grid-column:1/-1;padding:10px 12px;border:1px dashed var(--border);line-height:1.6}
 @media(max-width:760px){.sk-body{flex-direction:column}.sk-side{width:auto;border-left:none;border-top:1px solid var(--border)}}
+@media(max-width:620px){.sk-controls input[type=text]{width:120px}#sk-search{width:120px}}
 </style>
 </head>
 <body>
@@ -137,11 +147,30 @@
     <div class="main-panel">
       <div class="sk-top">
         <div class="sk-title">GX-LAUNCHER <span>// SKINS</span></div>
+        <div class="sk-controls">
+          <input type="text" id="sk-search" placeholder="Search a player or skin" autocomplete="off" spellcheck="false">
+          <button class="refresh-btn" type="button" id="sk-lookup">Look up</button>
+          <button class="refresh-btn" type="button" id="sk-refresh">Refresh</button>
+        </div>
       </div>
 
       <div class="sk-body">
         <div class="sk-content">
-          <div class="sk-grid" id="sk-grid">
+
+          <div class="sk-sec" id="sec-result" style="display:none">
+            <div class="sk-sec-h">Player <span class="sk-sec-note" id="res-note"></span></div>
+            <div class="sk-grid" id="sk-result"></div>
+          </div>
+
+          <div class="sk-sec" id="sec-explore">
+            <div class="sk-sec-h">Explore <span class="sk-sec-note">recent public skins &middot; MineSkin</span></div>
+            <div class="sk-grid" id="sk-feed"></div>
+            <div class="sk-sec-foot"><button class="copy-btn" type="button" id="sk-more">Load more</button></div>
+          </div>
+
+          <div class="sk-sec" id="sec-library">
+            <div class="sk-sec-h">Library <span class="sk-sec-note">skins in this launcher</span></div>
+            <div class="sk-grid" id="sk-grid">
             <div class="skin-card" data-file="skins/Jon.png" data-name="Corrupted Steve" data-by="Jon"></div>
             <div class="skin-card" data-file="skins/DarkSeaj.png" data-name="Red&Blue Skull" data-by="Unknown"></div>
             <div class="skin-card" data-file="skins/Rainbow Steve.png" data-name="Rainbow Steve" data-by="Unknown"></div>
@@ -173,6 +202,7 @@
             <div class="skin-card" data-file="skins/FloppyFish999.png" data-name="Buff Villager" data-by="Unknown"></div>
             <div class="skin-card" data-file="skins/Its_M1me.png" data-name="Fancy Duck" data-by="Unknown"></div>
           </div>
+          </div>
         </div>
 
         <!-- VIEWER SIDEBAR (right) -->
@@ -189,7 +219,8 @@
             <button class="copy-btn" id="v-walk">Walk</button>
             <button class="copy-btn" id="v-slim">Slim arms: auto</button>
             <button class="copy-btn" id="v-reset">Reset</button>
-            <button class="copy-btn primary full" id="v-dl">Download</button>
+            <button class="copy-btn primary full" id="v-use">Use skin</button>
+            <button class="copy-btn full" id="v-dl">Download</button>
           </div>
         </aside>
       </div>
@@ -268,11 +299,20 @@ async function saveFrom(url,name,img){
   window.open(url,"_blank");
 }
 
-const SK=[...document.querySelectorAll("#sk-grid .skin-card")].map(el=>{
-  const f=el.dataset.file.trim();
-  return{el,file:f,url:skinUrl(f),name:el.dataset.name||f.replace(/\.png$/i,""),by:el.dataset.by||"",
-    slim:el.dataset.slim==null?null:el.dataset.slim==="true",img:null};
-});
+const SK=[];                                   // every card on the page (library + explore + lookup)
+const setStat=h=>{if(typeof setStatus==="function")setStatus(h)};
+const fileName=sk=>String(sk.name||"skin").replace(/[^\w.\- ]+/g,"_")+".png";
+
+/* an <img> load that keeps the pixels readable, so skins can be saved to the profile */
+function loadImgCors(src){
+  return new Promise((res,rej)=>{
+    const im=new Image();
+    im.crossOrigin="anonymous";
+    im.onload=()=>res(im);
+    im.onerror=()=>rej(new Error("cors "+src));
+    im.src=src;
+  });
+}
 
 /* ---------- CSS 3D viewer (no WebGL, no canvas reads: works on file:// too) ---------- */
 let cur=null,curSlim=null,anim={};
@@ -376,30 +416,222 @@ $("v-walk").onclick=()=>{walk=!walk;if(walk)walkWas=true;$("v-walk").classList.t
 $("v-slim").onclick=()=>{if(!cur)return;curSlim=curSlim==null?true:(curSlim?false:null);build();};
 $("v-reset").onclick=resetView;
 $("v-dl").onclick=()=>{if(cur)saveFrom(cur.url,cur.name.replace(/[^\w.\- ]+/g,"_")+".png",cur.img);};
+$("v-use").onclick=()=>{if(cur)useSkin(cur);else toast("Pick a skin first.",true);};
 raf=requestAnimationFrame(frame);
 
 /* ---------- skin cards ---------- */
-for(const sk of SK){
-  sk.el.innerHTML='<div class="thumb"><div class="v-root"></div></div><div class="sk-name"></div>'+(sk.by?'<div class="sk-by"></div>':"")+'<button class="dl-btn" data-a="dl">Download</button>';
-  sk.el.querySelector(".sk-name").textContent=sk.name;sk.el.querySelector(".sk-name").title=sk.name;
-  if(sk.by)sk.el.querySelector(".sk-by").textContent=sk.by;
+
+function wireCard(sk, el){
+  sk.el = el;
+  el.innerHTML='<div class="thumb"><div class="v-root"></div></div><div class="sk-name"></div>'
+    +(sk.by?'<div class="sk-by"></div>':"")+'<button class="dl-btn" data-a="dl">Download</button>';
+  el.querySelector(".sk-name").textContent=sk.name;
+  el.querySelector(".sk-name").title=sk.name;
+  if(sk.by)el.querySelector(".sk-by").textContent=sk.by;
+  SK.push(sk);
+
   loadImg(sk.url).then(im=>{
     sk.img=im;
-    const tr=sk.el.querySelector(".thumb .v-root");
+    const tr=el.querySelector(".thumb .v-root");
+    if(!tr)return;
     buildModel(tr,im,sk.slim==null?detectSlim(im):sk.slim,4);
-    tr.style.transform="rotateX("+(-0.12)+"rad) rotateY(0.6rad)"; // static pose
-    if(!cur)select(sk); // show the first loaded skin in the sidebar
+    tr.style.transform="rotateX("+(-0.12)+"rad) rotateY(0.6rad)";
+    if(!cur)select(sk);
   }).catch(()=>{
     const n=document.createElement("div");n.className="err-note";n.textContent="not found";
-    sk.el.querySelector(".thumb").replaceWith(n);
+    const th=el.querySelector(".thumb");if(th)th.replaceWith(n);
   });
-  sk.el.onclick=ev=>{
-    if(ev.target.dataset&&ev.target.dataset.a==="dl"){saveFrom(sk.url,sk.name.replace(/[^\w.\- ]+/g,"_")+".png",sk.img);return;}
-    if(sk.img)select(sk);else toast(sk.name+": skin file not found",true);
-  };
-}
-if(typeof setStatus==="function")document.addEventListener("DOMContentLoaded",()=>setStatus("SKINS: <span class=\"hl\">"+SK.length+"</span>"));
 
+  el.onclick=ev=>{
+    if(ev.target.dataset&&ev.target.dataset.a==="dl"){saveFrom(sk.url,fileName(sk),sk.img);return;}
+    if(sk.img)select(sk);else toast(sk.name+": skin could not be loaded",true);
+  };
+  return sk;
+}
+function addCard(sk,container){
+  const el=document.createElement("div");
+  el.className="skin-card";
+  if(sk.remote)el.classList.add("remote");
+  container.appendChild(el);
+  return wireCard(sk,el);
+}
+function clearCards(container){
+  for(const el of [...container.querySelectorAll(".skin-card")]){
+    const i=SK.findIndex(s=>s.el===el);
+    if(i>-1)SK.splice(i,1);
+    el.remove();
+  }
+  container.querySelectorAll(".sk-note,.err-note").forEach(n=>n.remove());
+  if(cur&&!document.contains(cur.el))cur=null;
+}
+
+/* ---------- library (the skin-card blocks in the markup) ---------- */
+for(const el of [...document.querySelectorAll("#sk-grid .skin-card")]){
+  const f=(el.dataset.file||"").trim();
+  wireCard({file:f,url:skinUrl(f),name:el.dataset.name||f.replace(/\.png$/i,""),by:el.dataset.by||"",
+    slim:el.dataset.slim==null?null:el.dataset.slim==="true",img:null},el);
+}
+
+/* ---------- explore: recent public skins ---------- */
+const FEED=$("sk-feed"), MORE=$("sk-more");
+let feedCursor=null, feedBusy=false, feedLoaded=false;
+
+function feedNote(txt){
+  FEED.querySelectorAll(".sk-note").forEach(n=>n.remove());
+  if(!txt)return;
+  const n=document.createElement("div");n.className="sk-note";n.textContent=txt;
+  FEED.appendChild(n);
+}
+
+async function loadFeed(more){
+  if(feedBusy||!FEED)return;
+  if(typeof fetch!=="function"){feedNote("This browser has no fetch(), so the live feed is unavailable. The library below still works.");MORE.style.display="none";return;}
+  feedBusy=true;MORE.disabled=true;MORE.textContent="Loading…";
+  try{
+    let url="https://api.mineskin.org/v2/skins?size=24";
+    if(more&&feedCursor)url+="&after="+encodeURIComponent(feedCursor);
+    const r=await fetch(url,{cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const j=await r.json();
+    const items=(j&&j.skins)||[];
+    if(!items.length&&!more)throw new Error("empty");
+    for(const it of items){
+      if(!it.texture)continue;
+      addCard({
+        url:"https://textures.minecraft.net/texture/"+it.texture,
+        name:it.name?String(it.name):"Skin "+(it.shortId||"").slice(0,8),
+        by:"MineSkin", remote:true, slim:null, img:null
+      },FEED);
+    }
+    feedCursor=(j.pagination&&j.pagination.next)?j.pagination.next.after:null;
+    feedLoaded=true;
+    MORE.style.display=feedCursor?"":"none";
+    MORE.textContent="Load more";
+    setStat("WARDROBE: <span class=\"hl\">"+SK.length+"</span> SKINS");
+  }catch(e){
+    MORE.style.display="";
+    MORE.textContent=feedLoaded?"Load more":"Retry";
+    if(!feedLoaded)feedNote("Could not reach the skin feed (offline, blocked, or CORS). Your library still works.");
+    else toast("Could not load more skins.",true);
+  }
+  feedBusy=false;MORE.disabled=false;
+}
+
+/* ---------- lookup a player ---------- */
+const RESULT=$("sk-result"), SEC_RESULT=$("sec-result");
+const lookupCache=new Map();
+
+async function apiJson(url){
+  const r=await fetch(url,{cache:"no-store"});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return r.json();
+}
+
+async function findPlayer(name){
+  const key=name.toLowerCase();
+  if(lookupCache.has(key))return lookupCache.get(key);
+
+  let hit=null;
+  // 1) mojang wrapper (CORS enabled, hands back the PNG as base64 so it always applies)
+  try{
+    const j=await apiJson("https://api.ashcon.app/mojang/v2/user/"+encodeURIComponent(name));
+    const skin=j&&j.textures&&j.textures.skin;
+    if(skin){
+      hit={name:j.username||name,by:"Mojang profile",remote:true,slim:!!(j.textures&&j.textures.slim),img:null,
+        url: skin.data ? "data:image/png;base64,"+skin.data : skin.url};
+    }
+  }catch(e){}
+  // 2) plain PNG proxies
+  if(!hit){
+    for(const u of ["https://api.mineatar.io/skin/"+encodeURIComponent(name),
+                    "https://mc-heads.net/skin/"+encodeURIComponent(name)]){
+      try{await loadImg(u);hit={name:name,by:"lookup",remote:true,slim:null,img:null,url:u};break;}catch(e){}
+    }
+  }
+  if(hit)lookupCache.set(key,hit);
+  return hit;
+}
+
+async function doLookup(){
+  const raw=($("sk-search").value||"").trim();
+  if(!raw){toast("Type a Minecraft username first.",true);return;}
+  if(!/^[A-Za-z0-9_]{2,16}$/.test(raw)){toast("That does not look like a Minecraft username.",true);return;}
+  setStat("LOOKING UP "+raw.toUpperCase()+"…");
+  $("sk-lookup").disabled=true;
+  clearCards(RESULT);
+  try{
+    const hit=await findPlayer(raw);
+    if(!hit){
+      SEC_RESULT.style.display="";
+      $("res-note").textContent="no skin found for that name";
+      setStat("NOT FOUND: "+raw.toUpperCase());
+      toast("No skin found for "+raw+".",true);
+      return;
+    }
+    SEC_RESULT.style.display="";
+    $("res-note").textContent=hit.by;
+    const card=addCard(hit,RESULT);
+    card.el.classList.add("sel");
+    setStat("FOUND: <span class=\"hl\">"+hit.name+"</span>");
+    // preview as soon as the image is in
+    const wait=setInterval(()=>{if(card.img){clearInterval(wait);select(card);}},80);
+  }catch(e){
+    SEC_RESULT.style.display="";
+    $("res-note").textContent="lookup failed";
+    toast("The lookup service could not be reached.",true);
+    setStat("LOOKUP FAILED");
+  }finally{
+    $("sk-lookup").disabled=false;
+  }
+}
+
+/* ---------- apply a skin to the launcher profile ---------- */
+async function useSkin(sk){
+  if(!sk)return;
+  setStat("APPLYING SKIN…");
+  $("v-use").disabled=true;
+  try{
+    let im;
+    try{im=await loadImgCors(sk.url);}catch(e){im=sk.img;}   // data: URLs and same-origin files always work
+    if(!im)throw new Error("no image");
+    const c=document.createElement("canvas");
+    c.width=im.width;c.height=im.height;
+    c.getContext("2d").drawImage(im,0,0);
+    const data=c.toDataURL("image/png");                     // throws when the host blocks pixel reads
+    localStorage.setItem("customSkin",data);
+    localStorage.setItem("customSlim",resolveSlim()?"1":"0");
+    toast("Skin applied — it is your skin in game now.");
+    setStat("SKIN APPLIED: <span class=\"hl\">"+sk.name+"</span>");
+  }catch(e){
+    toast("This host blocks reading the image. Use Download, then upload it in Customize.",true,6500);
+    setStat("SKIN BLOCKED BY HOST");
+  }
+  $("v-use").disabled=false;
+}
+
+/* ---------- search box ---------- */
+function filterCards(){
+  const q=($("sk-search").value||"").trim().toLowerCase();
+  for(const sk of SK){
+    if(!sk.el)continue;
+    const hit=!q||sk.name.toLowerCase().includes(q)||(sk.by||"").toLowerCase().includes(q);
+    sk.el.style.display=hit?"":"none";
+  }
+  for(const id of ["sec-explore","sec-library"]){
+    const sec=$(id);if(!sec)continue;
+    const any=[...sec.querySelectorAll(".skin-card")].some(c=>c.style.display!=="none");
+    sec.style.display=any?"":"none";
+  }
+}
+$("sk-search").addEventListener("input",filterCards);
+$("sk-search").addEventListener("keydown",e=>{if(e.key==="Enter")doLookup();});
+$("sk-lookup").onclick=doLookup;
+$("sk-refresh").onclick=()=>{filterCards();loadFeed(true);};
+MORE.onclick=()=>loadFeed(true);
+
+/* ---------- boot ---------- */
+loadFeed(false);
+setStat("WARDROBE: <span class=\"hl\">"+SK.length+"</span> SKINS");
 })();
 </script>
 </body>
