@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css?v=3">
   <link rel="stylesheet" href="home.css?v=11">
   <link rel="stylesheet" href="settings.css?v=1">
-  <link rel="stylesheet" href="browse.css?v=1">
+  <link rel="stylesheet" href="browse.css?v=2">
   <script>try{document.documentElement.setAttribute('data-style', localStorage.getItem('launcherStyle') === 'minecraft' ? 'minecraft' : 'standard');}catch(e){}</script>
   <script src="launcher-profile.js?v=3" defer></script>
   <script src="script.js?v=5" defer></script>
@@ -95,6 +95,15 @@
             <input type="search" id="browse-search" placeholder="Search for content" autocomplete="off" spellcheck="false" aria-label="Search content">
           </label>
         </div>
+      </div>
+
+      <div class="browse-filters" id="browse-filters">
+        <span class="bf-version-wrap">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 3.5 7v10L12 21.5 20.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7"/><path d="M12 11.5v10"/></svg>
+          <select class="bf-version" id="browse-version" aria-label="Game version">
+            <option value="">Any version</option>
+          </select>
+        </span>
       </div>
 
       <div class="browse-tabs" role="tablist" aria-label="Content type">
@@ -216,10 +225,13 @@ const sortEl     = $("results-sort");
 const searchEl   = $("browse-search");
 const barEl      = $("results-bar");
 const h1         = $("browse-h1");
+const filtersEl  = $("browse-filters");
+const versionEl  = $("browse-version");
 
 let tab = "resourcepack";
 let query = "";
 let category = "";
+let gameVersion = "";
 let sort = "relevance";
 let page = 0;
 let totalHits = 0;
@@ -319,6 +331,39 @@ function renderCategories(groups){
   }
 }
 
+/* ---------- game versions ---------- */
+
+const FALLBACK_VERSIONS = ["1.21.4", "1.21.1", "1.20.6", "1.20.1", "1.19.4", "1.18.2",
+                           "1.16.5", "1.12.2", "1.8.9", "1.7.10"];
+
+function fillVersions(list){
+  const keep = versionEl.value;
+  versionEl.innerHTML = "";
+  const any = document.createElement("option");
+  any.value = "";
+  any.textContent = "Any version";
+  versionEl.appendChild(any);
+  for (const v of list){
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = v;
+    versionEl.appendChild(o);
+  }
+  versionEl.value = list.includes(keep) ? keep : "";
+}
+
+async function loadVersions(){
+  fillVersions(FALLBACK_VERSIONS);
+  try {
+    const all = await safeJson(await fetch(API + "/tag/game_version"));
+    const releases = all
+      .filter(v => v.version_type === "release")
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .map(v => v.version);
+    if (releases.length) fillVersions(releases);
+  } catch (e) { /* keep the fallback list */ }
+}
+
 /* ---------- results ---------- */
 
 async function runSearch(){
@@ -331,6 +376,7 @@ async function runSearch(){
 
   const facets = [["project_type:" + TABS[tab].type]];
   if (category) facets.push(["categories:" + category]);
+  if (gameVersion) facets.push(["versions:" + gameVersion]);
 
   const params = new URLSearchParams({
     query: query,
@@ -553,17 +599,6 @@ function renderServers(){
     grid.appendChild(cardEl);
   }
 
-  const more = document.createElement("div");
-  more.className = "srv-more";
-  const link = document.createElement("a");
-  link.className = "set-btn is-primary";
-  link.href = "servers.html";
-  link.textContent = "Open the full servers page";
-  link.style.textDecoration = "none";
-  link.style.display = "inline-flex";
-  link.style.alignItems = "center";
-  more.appendChild(link);
-  grid.appendChild(more);
 }
 
 function fallbackCopy(text, done){
@@ -599,6 +634,7 @@ function setTab(next, push){
 
   const isServers = tab === "servers";
   barEl.style.display = isServers ? "none" : "";
+  filtersEl.style.display = isServers ? "none" : "";
   searchEl.disabled = isServers;
   searchEl.placeholder = isServers ? "Servers are listed below" : "Search for content";
   grid.className = isServers ? "srv-grid" : "results-grid";
@@ -640,7 +676,15 @@ sortEl.addEventListener("change", () => {
   if (TABS[tab].type) runSearch();
 });
 
+versionEl.addEventListener("change", () => {
+  gameVersion = versionEl.value;
+  page = 0;
+  if (TABS[tab].type) runSearch();
+});
+
 /* ---------- boot ---------- */
+
+loadVersions();
 
 const initial = (location.hash || "").replace("#", "");
 setTab(TABS[initial] ? initial : "resourcepack", false);
