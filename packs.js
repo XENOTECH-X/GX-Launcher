@@ -66,7 +66,13 @@ const EaglerPacks = (function () {
         req.then(list => {
           const names = (list || [])
             .map(d => (d && d.name) || '')
-            .filter(n => typeof n === 'string' && n.indexOf(DB_PREFIX) === 0 && /_resourcePacks$/.test(n));
+            /* any client's pack folder, not just this package's: forks keep
+               their own prefix (_net_…_eaglercraft_…_resourcePacks) and a pack
+               written only into the lax1dude one would be invisible to them */
+            .filter(n => typeof n === 'string' && /_resourcepacks$/i.test(n))
+            /* the 1_8_8 folder first — it is the one every build on this
+               platform opens */
+            .sort((a, b) => (b === DEFAULT_DB) - (a === DEFAULT_DB));
           resolve(names.length ? names : [DEFAULT_DB]);
         }).catch(fallback);
       } catch (e) { fallback(); }
@@ -144,6 +150,9 @@ const EaglerPacks = (function () {
   const enc = new TextEncoder();
   const dec = new TextDecoder();
   const encodeUtf8 = str => enc.encode(str);
+  /* a copy that owns its own buffer — IndexedDB stores whatever it is given,
+     and a view into the zip array would drag the whole zip along with it */
+  const bytesToArrayBuffer = bytes => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   const decodeUtf8 = buf => dec.decode(buf instanceof Uint8Array ? buf : new Uint8Array(buf));
 
   function bytesToBase64(bytes) {
@@ -409,6 +418,64 @@ const EaglerPacks = (function () {
     return lines.join('\n');
   }
 
+  /* ---------- what the user asked for ----------
+
+     Kept here, not in the client's options blob: the client rewrites that blob
+     whenever it feels like it (it drops packs it cannot load and saves the
+     trimmed list), so the launcher remembers the intent and re-applies it
+     before every launch instead of trusting what it finds. */
+
+  const WANT_KEY = 'potatoPacksWanted';
+
+  function readWant() {
+    try {
+      const raw = localStorage.getItem(WANT_KEY);
+      const json = raw ? JSON.parse(raw) : null;
+      return json && typeof json === 'object' && !Array.isArray(json) ? json : {};
+    } catch (e) { return {}; }
+  }
+
+  function writeWant(map) {
+    try { localStorage.setItem(WANT_KEY, JSON.stringify(map)); } catch (e) {}
+  }
+
+  function wantFor(versionId) {
+    const list = readWant()[versionId];
+    return Array.isArray(list) ? list.filter(x => typeof x === 'string') : [];
+  }
+
+  function setWant(versionId, folder, on) {
+    const map = readWant();
+    const list = wantFor(versionId).filter(x => x !== folder);
+    if (on) list.push(folder);
+    if (list.length) map[versionId] = list; else delete map[versionId];
+    writeWant(map);
+    return list;
+  }
+
+  /**
+   * Put every pack this build should start with back into its options blob.
+   * Called from the launcher right before the game opens, so a client that
+   * saved a trimmed list last time does not get to keep it.
+   */
+  async function ensureForLaunch(versionId) {
+    const want = wantFor(versionId);
+    const out = { version: versionId, applied: [], missing: [] };
+    if (!want.length) return out;
+
+    let have = null;
+    try { have = (await listPacks()).map(p => p.folder); } catch (e) { have = null; }
+    if (have && !have.length) return out;   // nothing stored yet: leave the blob alone
+
+    for (let i = 0; i < want.length; i++) {
+      const folder = want[i];
+      if (have && have.indexOf(folder) === -1) { out.missing.push(folder); continue; }
+      try { await setEnabled(versionId, folder, true, true); out.applied.push(folder); }
+      catch (e) { out.missing.push(folder); }
+    }
+    return out;
+  }
+
   async function readEnabled(versionId) {
     const ns = nsFor(versionId);
     if (!ns) return [];
@@ -426,9 +493,10 @@ const EaglerPacks = (function () {
     return [];
   }
 
-  async function setEnabled(versionId, folder, on) {
+  async function setEnabled(versionId, folder, on, keepWant) {
     const ns = nsFor(versionId);
     if (!ns) throw new Error('unknown build');
+    if (!keepWant) setWant(versionId, folder, !!on);
     const key = ns + '.g';
     const raw = localStorage.getItem(key);
     let text = '';
@@ -441,6 +509,60 @@ const EaglerPacks = (function () {
     return next;
   }
 
+  /* ---------- pack.mcmeta ----------
+
+     A pack whose pack.mcmeta is missing or unparseable makes the client throw
+     while it builds its pack list, and 1.8.8 answers that by dropping *every*
+     selected pack ("Caught error loading resourcepacks, removing all selected
+     resourcepacks"). So the copy we write always has a valid one, and its
+     pack_format is forced to 1 — the format 1.8.8 keeps without consulting the
+     incompatible list at all. The other direction ("pack is for a newer
+     version") is covered by listing the folder in incompatibleResourcePacks,
+     which is the client's own load-anyway override. */
+
+  function mcmetaFor(entries, prefixLen, displayName) {
+    let index = -1;
+    for (let i = 0; i < entries.length; i++) {
+      if (entries[i].name.slice(prefixLen) === 'pack.mcmeta') { index = i; break; }
+    }
+
+    let json = null;
+    if (index >= 0) {
+      try { json = JSON.parse(decodeUtf8(entries[index].bytes)); } catch (e) { json = null; }
+    }
+    const parsedOk = !!json && typeof json === 'object' && !Array.isArray(json);
+    if (!parsedOk) json = {};
+
+    if (!json.pack || typeof json.pack !== 'object' || Array.isArray(json.pack)) json.pack = {};
+    const hadFormat = json.pack.pack_format;
+    json.pack.pack_format = 1;
+    if (!json.pack.description) json.pack.description = { text: displayName, color: 'white' };
+
+    return {
+      index: index,
+      bytes: encodeUtf8(JSON.stringify(json, null, 2)),
+      mode: index < 0 ? 'added' : (parsedOk ? 'forced' : 'repaired'),
+      from: typeof hadFormat === 'number' ? hadFormat : null
+    };
+  }
+
+  /* Some forks keep their settings as an options.txt *file* in the same store
+     as the packs instead of in localStorage. If one is sitting there, patch
+     that copy as well — it costs nothing and covers those clients. */
+  async function patchOptionsFile(db, rows, folder, on) {
+    let row = null;
+    for (let i = 0; i < rows.length; i++) if (rows[i].path === 'options.txt' && rows[i].data) row = rows[i];
+    if (!row) return false;
+    let text;
+    try { text = decodeUtf8(row.data); } catch (e) { return false; }
+    /* not an options file at all (binary, gzipped, …) — leave it alone */
+    if (!/^(?:[A-Za-z0-9_.]+:[^\n]*\n?){2,}$/.test(text)) return false;
+    const next = patchOptions(text, folder, on);
+    if (next === text) return false;
+    await putRows(db, [{ path: 'options.txt', data: encodeUtf8(next).buffer }]);
+    return true;
+  }
+
   /* ---------- install ---------- */
 
   async function install(arrayBuffer, filename, versionIds) {
@@ -451,31 +573,48 @@ const EaglerPacks = (function () {
     const ids = (versionIds || []).slice();
     if (!ids.length) throw new Error('no build to install into');
 
+    const mc = mcmetaFor(entries, prefixLen, displayName);
+    const files = [];
+    for (let i = 0; i < entries.length; i++) {
+      const rel = entries[i].name.slice(prefixLen);
+      if (!rel || rel === 'pack.mcmeta') continue;   // ours is written instead
+      files.push({ path: rel, data: bytesToArrayBuffer(entries[i].bytes) });
+    }
+    const domains = domainsOf(entries, prefixLen);
+
     const dbs = await databasesWithPacks();
     const done = [];
+    const skipped = [];
+    let lastError = null;
 
     for (let di = 0; di < dbs.length; di++) {
-      const db = await openFs(dbs[di]);
+      let db;
+      try { db = await openFs(dbs[di]); } catch (e) { skipped.push(dbs[di]); lastError = e; continue; }
       try {
         const rows = await getAllRows(db);
-        const manifest = parseManifest(rows);
+
+        /* only keep manifest entries whose folder still has files in it: a
+           dangling entry is another way to make the client throw while it
+           builds the list */
+        const present = {};
+        for (let i = 0; i < rows.length; i++) {
+          const m = /^resourcepacks\/([^/]+)\//.exec(rows[i].path);
+          if (m) present[m[1]] = true;
+        }
+        const manifest = parseManifest(rows).filter(e => present[e.folder]);
         const folder = folderFor(displayName, manifest.map(e => e.folder));
 
         const writes = [];
-        for (let i = 0; i < entries.length; i++) {
-          const entry = entries[i];
-          if (entry.name.length <= prefixLen) continue;
-          writes.push({
-            path: RP + '/' + folder + '/' + entry.name.slice(prefixLen),
-            data: entry.bytes.buffer.slice(entry.bytes.byteOffset, entry.bytes.byteOffset + entry.bytes.byteLength)
-          });
+        for (let i = 0; i < files.length; i++) {
+          writes.push({ path: RP + '/' + folder + '/' + files[i].path, data: files[i].data });
         }
+        writes.push({ path: RP + '/' + folder + '/pack.mcmeta', data: bytesToArrayBuffer(mc.bytes) });
 
         manifest.push({
           folder: folder,
           name: displayName,
           timestamp: Date.now(),
-          domains: domainsOf(entries, prefixLen)
+          domains: domains
         });
         writes.push({
           path: MANIFEST_PATH,
@@ -483,20 +622,45 @@ const EaglerPacks = (function () {
         });
 
         await putRows(db, writes);
-        done.push({ db: dbs[di], folder: folder, files: writes.length - 1 });
+
+        let optionsFile = false;
+        try { optionsFile = await patchOptionsFile(db, rows, folder, true); } catch (e) {}
+
+        done.push({ db: dbs[di], folder: folder, files: writes.length - 1, optionsFile: optionsFile });
+      } catch (e) {
+        lastError = e;
+        skipped.push(dbs[di]);
       } finally {
         db.close();
       }
     }
 
-    const folder = done[0] ? done[0].folder : '';
-
-    /* switch it on in every build the user ticked */
-    for (let i = 0; i < ids.length; i++) {
-      try { await setEnabled(ids[i], folder, true); } catch (e) { /* never fail the install over this */ }
+    if (!done.length) {
+      throw new Error('could not open the game\'s pack storage'
+        + (lastError && lastError.message ? ' (' + lastError.message + ')' : ''));
     }
 
-    return { name: displayName, folder: folder, databases: done };
+    const folder = done[0].folder;
+
+    /* switch it on in every build the user ticked, and remember the intent so
+       the launcher can put it back before the next launch */
+    const enabled = [];
+    for (let i = 0; i < ids.length; i++) {
+      try {
+        setWant(ids[i], folder, true);
+        await setEnabled(ids[i], folder, true, true);
+        enabled.push(ids[i]);
+      } catch (e) { /* never fail the install over a settings write */ }
+    }
+
+    return {
+      name: displayName,
+      folder: folder,
+      databases: done,
+      skipped: skipped,
+      mcmeta: mc,
+      enabled: enabled
+    };
   }
 
   /* ---------- reading packs back (for the packs screen) ---------- */
@@ -573,6 +737,16 @@ const EaglerPacks = (function () {
         path: MANIFEST_PATH,
         data: encodeUtf8(JSON.stringify({ resourcePacks: manifest })).buffer
       }]);
+
+      /* and nobody should expect it to come back on the next launch */
+      const want = readWant();
+      let touched = false;
+      Object.keys(want).forEach(id => {
+        const list = Array.isArray(want[id]) ? want[id].filter(x => x !== folder) : [];
+        if (list.length) want[id] = list; else delete want[id];
+        touched = true;
+      });
+      if (touched) writeWant(want);
       return del;
     } finally {
       db.close();
@@ -679,7 +853,14 @@ const EaglerPacks = (function () {
     try {
       const res = await install(buffer, name, ids);
       closeInstall();
-      toast('Installed ' + res.name + ' — on in ' + ids.length + ' build' + (ids.length === 1 ? '' : 's'));
+      const where = res.databases.length + (res.databases.length === 1 ? ' client folder' : ' client folders');
+      const on = res.enabled.length + (res.enabled.length === 1 ? ' build' : ' builds');
+      toast('Installed ' + res.name + ' — written to ' + where + ', on in ' + on);
+      if (typeof console !== 'undefined' && console.info) {
+        console.info('[packs] installed into', res.databases.map(d => d.db).join(', '),
+          '| pack.mcmeta:', res.mcmeta.mode, res.mcmeta.from === null ? '' : '(was format ' + res.mcmeta.from + ')',
+          '| on in:', res.enabled.join(', ') || 'nothing');
+      }
       if (screenOpen) openScreen(screenVersion);
     } catch (e) {
       go.disabled = false;
@@ -719,6 +900,9 @@ const EaglerPacks = (function () {
     let on = [];
     try { packs = await listPacks(); } catch (e) { packs = []; }
     try { on = await readEnabled(id); } catch (e) { on = []; }
+    /* the launcher's own intent counts too: even if the client trimmed its
+       options file, ensureForLaunch puts these back before the game opens */
+    wantFor(id).forEach(folder => { if (on.indexOf(folder) === -1) on.push(folder); });
 
     if (!packs.length) {
       $('pk-screen-empty').hidden = false;
@@ -835,6 +1019,30 @@ const EaglerPacks = (function () {
     }
   }
 
+  /* ---------- what the launcher can see ----------
+
+     Handy when a pack "installs" and then does nothing: EaglerPacks.selfCheck()
+     in the console prints which client folders exist, what is in each manifest,
+     what the build's options blob says, and what the launcher asked for. */
+
+  async function selfCheck(versionId) {
+    const id = versionId || currentVersionId();
+    const out = { version: id, namespace: nsFor(id), wanted: wantFor(id), databases: [], packs: [], enabled: [] };
+    try { out.databases = await databasesWithPacks(); } catch (e) {}
+    for (let i = 0; i < out.databases.length; i++) {
+      const name = out.databases[i];
+      let packs = [];
+      try { packs = await listPacksFrom(name); } catch (e) { packs = []; }
+      out.packs.push({
+        db: name,
+        packs: packs.map(p => p.folder + ' [format ' + p.format + ', domains ' + (p.domains || []).join('+') + ']')
+      });
+    }
+    try { out.enabled = await readEnabled(id); } catch (e) {}
+    if (typeof console !== 'undefined' && console.log) console.log('[packs] selfCheck', out);
+    return out;
+  }
+
   /* ---------- wiring ---------- */
 
   function boot() {
@@ -874,6 +1082,9 @@ const EaglerPacks = (function () {
     packVersions,
     nsFor,
     databasesWithPacks,
+    ensureForLaunch,
+    selfCheck,
+    wantFor,
     _patchOptions: patchOptions,
     _unzip: unzip,
     _folderFor: folderFor,
