@@ -35,6 +35,7 @@ const EaglerProfileBridge = (function () {
   const NAMESPACE_FALLBACK = '_eaglercraftX';
   const BACKUP_KEY = 'eaglerProfileBackup';
   const SIG_KEY = 'eaglerProfileInjected';
+  const PREPARED_KEY = 'eaglerProfilePrepared';
 
   /* ---------- tiny helpers ---------- */
 
@@ -227,10 +228,14 @@ const EaglerProfileBridge = (function () {
 
   function loadImage(src) {
     return new Promise(resolve => {
+      let done = false;
+      const finish = img => { if (!done) { done = true; resolve(img); } };
       const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = src;
+      img.onload = () => finish(img);
+      img.onerror = () => finish(null);
+      // an image that never settles must not keep a launch waiting
+      setTimeout(() => finish(null), 3000);
+      try { img.src = src; } catch (e) { finish(null); }
     });
   }
 
@@ -342,6 +347,32 @@ const EaglerProfileBridge = (function () {
     }
   }
 
+  /* ---------- prepared profile cache ---------- */
+
+  /**
+   * Cheap fingerprint of everything a profile is built from: name, model
+   * and the skin source. If it still matches, the cached base64 is valid.
+   */
+  function profileSignature() {
+    return [currentName(), isSlim() ? 'slim' : 'steve', customSkinUrl() || ''].join('|');
+  }
+
+  function readPrepared() {
+    try {
+      const raw = lsGet(PREPARED_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed.b64 !== 'string') return null;
+      return parsed.sig === profileSignature() ? parsed.b64 : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writePrepared(b64) {
+    try { lsSet(PREPARED_KEY, JSON.stringify({ sig: profileSignature(), b64: b64 })); } catch (e) {}
+  }
+
   /* ---------- public API ---------- */
 
   async function buildProfileBase64() {
@@ -363,6 +394,28 @@ const EaglerProfileBridge = (function () {
   }
 
   /**
+   * Builds the profile ahead of time and keeps it in localStorage, so the
+   * launch path never has to decode the skin while the user is waiting.
+   */
+  async function prepare() {
+    try {
+      if (!hasCustomProfile()) return null;
+      const cached = readPrepared();
+      if (cached) return cached;
+      const b64 = await buildProfileBase64();
+      if (b64) writePrepared(b64);
+      return b64;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** The prepared base64 for the current launcher profile, or null. */
+  function preparedProfile() {
+    return readPrepared();
+  }
+
+  /**
    * Writes the launcher profile into the same localStorage the game
    * reads on boot. Called right before a launch.
    * @returns {Promise<'written'|'unchanged'|'empty'|'error'>}
@@ -371,14 +424,15 @@ const EaglerProfileBridge = (function () {
     try {
       if (!hasCustomProfile()) return 'empty';
 
-      const b64 = await buildProfileBase64();
+      const b64 = (await prepare()) || null;
       if (!b64) return 'error';
 
-      // already pushed this exact profile -> leave whatever the game has
-      if (lsGet(SIG_KEY) === b64 && lsGet(profileKey())) return 'unchanged';
+      // Same profile we last pushed and the game hasn't touched the key since:
+      // leave whatever is stored alone (in-game edits stay).
+      const stored = lsGet(profileKey());
+      if (stored === b64 && lsGet(SIG_KEY) === b64) return 'unchanged';
 
-      const existing = lsGet(profileKey());
-      if (existing && !lsGet(BACKUP_KEY)) lsSet(BACKUP_KEY, existing);
+      if (stored && !lsGet(BACKUP_KEY)) lsSet(BACKUP_KEY, stored);
 
       if (!lsSet(profileKey(), b64)) return 'error';
       lsSet(SIG_KEY, b64);
@@ -399,6 +453,8 @@ const EaglerProfileBridge = (function () {
 
   return {
     syncForLaunch,
+    prepare,
+    preparedProfile,
     buildProfileBase64,
     hasCustomProfile,
     restoreBackup,
