@@ -12,6 +12,18 @@
      --home-card-gap  space between cards
    ============================================================ */
 
+/* ---- shell views (home / browse / wardrobe / settings) ----------
+   Every tab is a .view panel inside #home; shell.js shows one at a
+   time, so switching tabs never reloads the page. */
+.home > .view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.home > .view[hidden] { display: none; }
+
 .home {
   --home-bar-h:    74px;
   --home-gutter:   28px;

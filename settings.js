@@ -44,14 +44,15 @@ function openSettingsTab(name) {
     const search = document.getElementById('settings-search');
     if (search && search.value) { search.value = ''; filterSettings(''); }
 
-    const main = document.querySelector('.settings-main');
+    const main = document.querySelector('#view-settings .settings-main');
     if (main) main.scrollTop = 0;
 
-    if (history.replaceState) history.replaceState(null, '', '#' + tab);
+    if (history.replaceState) history.replaceState(null, '', '#/settings/' + tab);
 }
 
 function activeSettingsPanel() {
-    return document.querySelector('.spanel.is-active') || document.querySelector('.spanel');
+    return document.querySelector('#view-settings .spanel.is-active')
+        || document.querySelector('#view-settings .spanel');
 }
 
 /* ---------- search ---------- */
@@ -162,7 +163,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    const fromHash = (location.hash || '').replace('#', '');
+    // shell.js picks the tab from #/settings/<tab>; this is the fallback for
+    // the bare #appearance style links and for when the shell is not loaded
+    const fromHash = (location.hash || '').replace(/^#\/?settings\/?/, '').replace('#', '');
     openSettingsTab(SETTINGS_TABS[fromHash] ? fromHash : 'launcher');
 
     initLaunchModeSelect();

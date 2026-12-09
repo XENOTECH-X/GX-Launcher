@@ -684,14 +684,22 @@ function _fetchWithProgress(url) {
 }
 
 // ===== NAVIGATION HELPERS =====
+// Home / Versions / Browse / Wardrobe / Settings are tabs of this one page
+// (see shell.js) — switch between them instead of loading another document.
+function goRoute(route) {
+    if (typeof closeAccountOverlays === 'function') closeAccountOverlays();
+    if (typeof shellGo === 'function') { shellGo(route); return; }
+    const pages = { home: 'index.html', browse: 'mods.html', wardrobe: 'skins.html', settings: 'settings.html' };
+    if (pages[route]) window.location.href = pages[route];
+}
 function redirectToNews()         { window.location.href = 'news.html'; }
 function redirectToClients()      { window.location.href = 'clients.html'; }
 function redirectToServers()      { window.location.href = 'servers.html'; }
-function redirectToMods()         { window.location.href = 'mods.html'; }
-function redirectToSkins()        { window.location.href = 'skins.html'; }
-function redirectToMain()         { window.location.href = 'index.html'; }
+function redirectToMods()         { goRoute('browse'); }
+function redirectToSkins()        { goRoute('wardrobe'); }
+function redirectToMain()         { goRoute('home'); }
 function redirectToDownloads()    { window.location.href = 'downloads.html'; }
-function redirectToSettings()     { window.location.href = 'settings.html'; }
+function redirectToSettings()     { goRoute('settings'); }
 function redirectToChat()         { window.location.href = 'chat.html'; }
 
 function openBlankPage(link) { window.open(link); }

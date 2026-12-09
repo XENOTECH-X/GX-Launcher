@@ -626,6 +626,10 @@ function setVersionsOpen(open) {
   if (navVersions) navVersions.classList.toggle('is-active', !!open);
   if (navVersions) navVersions.setAttribute('aria-current', open ? 'page' : 'false');
 
+  // the sheet doubles as the "Versions" tab: keep the address bar honest
+  // (shell.js ignores this while it is the one driving the change)
+  if (typeof shellSyncRoute === 'function') shellSyncRoute(open ? 'versions' : 'home');
+
   if (open) renderVersions();
 }
 
