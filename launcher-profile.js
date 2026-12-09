@@ -234,28 +234,96 @@ const EaglerProfileBridge = (function () {
     });
   }
 
+  /**
+   * Canvas pixel data is RGBA. The client keeps skins as packed ints
+   * A<<24|R<<16|G<<8|B and writes them as bytes [A, R, G, B] (alpha
+   * first) - see EaglerSkinTexture / GuiScreenEditProfile in the
+   * Eaglercraft sources. Getting this order wrong swaps the channels,
+   * which shows up as wrong colors and holes in the skin.
+   */
+  function imageToPixels(img) {
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, 64, 64);
+
+    if (img.height === 32) {
+      ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0, 64, 32);
+    } else {
+      ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0, 64, 64);
+    }
+
+    const d = ctx.getImageData(0, 0, 64, 64).data;
+    const px = new Int32Array(4096);
+    for (let i = 0; i < 4096; i++) {
+      const j = i << 2;
+      px[i] = ((d[j + 3] & 0xff) << 24) | ((d[j] & 0xff) << 16) |
+              ((d[j + 1] & 0xff) << 8) | (d[j + 2] & 0xff);
+    }
+    return px;
+  }
+
+  /* portable copy of SkinConverter.copyRawPixels (64x64 target) */
+  function copyPriv(src, dst, srcX, srcY, dstX, dstY, w, h, flip) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = src[(srcY + y) * 64 + srcX + x];
+        if (i === undefined) continue;
+        const dx = flip ? dstX + w - x - 1 : dstX + x;
+        dst[(dstY + y) * 64 + dx] = i;
+      }
+    }
+  }
+
+  function copyRaw(src, dst, dx1, dy1, dx2, dy2, sx1, sy1, sx2, sy2) {
+    const w = sx2 - sx1, h = sy2 - sy1;
+    if (dx1 > dx2) copyPriv(src, dst, sx1, sy1, dx2, dy1, w, h, true);
+    else copyPriv(src, dst, sx1, sy1, dx1, dy1, w, h, false);
+  }
+
+  /** 64x32 legacy skin -> 64x64 modern layout (SkinConverter.convert64x32to64x64) */
+  function convertLegacy(src) {
+    const dst = new Int32Array(4096);
+    copyPriv(src, dst, 0, 0, 0, 0, 64, 32, false);
+    copyRaw(src, dst, 24, 48, 20, 52, 4, 16, 8, 20);
+    copyRaw(src, dst, 28, 48, 24, 52, 8, 16, 12, 20);
+    copyRaw(src, dst, 20, 52, 16, 64, 8, 20, 12, 32);
+    copyRaw(src, dst, 24, 52, 20, 64, 4, 20, 8, 32);
+    copyRaw(src, dst, 28, 52, 24, 64, 0, 20, 4, 32);
+    copyRaw(src, dst, 32, 52, 28, 64, 12, 20, 16, 32);
+    copyRaw(src, dst, 40, 48, 36, 52, 44, 16, 48, 20);
+    copyRaw(src, dst, 44, 48, 40, 52, 48, 16, 52, 20);
+    copyRaw(src, dst, 36, 52, 32, 64, 48, 20, 52, 32);
+    copyRaw(src, dst, 40, 52, 36, 64, 44, 20, 48, 32);
+    copyRaw(src, dst, 44, 52, 40, 64, 40, 20, 44, 32);
+    copyRaw(src, dst, 48, 52, 44, 64, 52, 20, 56, 32);
+    return dst;
+  }
+
+  /** packed ARGB ints -> the 16384-byte skin array the client stores */
+  function pixelsToBytes(px) {
+    const out = new Uint8Array(64 * 64 * 4);
+    for (let i = 0, j = 0; i < 4096; i++, j += 4) {
+      const k = px[i];
+      out[j]     = (k >>> 24) & 0xff;  // A
+      out[j + 1] = (k >>> 16) & 0xff;  // R
+      out[j + 2] = (k >>> 8) & 0xff;   // G
+      out[j + 3] = k & 0xff;           // B
+    }
+    // the client forces this body region opaque after an upload
+    for (let y = 20; y < 32; y++) {
+      for (let x = 16; x < 40; x++) out[(y << 8) | (x << 2)] = 0xff;
+    }
+    return out;
+  }
+
   function skinToRaw(img) {
     try {
-      const cv = document.createElement('canvas');
-      cv.width = 64; cv.height = 64;
-      const ctx = cv.getContext('2d');
-      if (!ctx) return null;
-      ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, 64, 64);
-
-      if (img.height === 32) {
-        // legacy 64x32 layout -> 64x64 (copy the right leg/arm across)
-        ctx.drawImage(img, 0, 0, 64, 32, 0, 0, 64, 32);
-        ctx.drawImage(cv, 0, 16, 16, 16, 16, 48, 16, 16);
-        ctx.drawImage(cv, 40, 16, 16, 16, 32, 48, 16, 16);
-      } else {
-        ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0, 64, 64);
-      }
-
-      const data = ctx.getImageData(0, 0, 64, 64).data;
-      const out = new Uint8Array(64 * 64 * 4);
-      out.set(data);
-      return out;
+      const px = imageToPixels(img);
+      if (!px) return null;
+      return pixelsToBytes(img.height === 32 ? convertLegacy(px) : px);
     } catch (e) {
       return null;
     }
@@ -325,7 +393,9 @@ const EaglerProfileBridge = (function () {
     // internals kept for tests
     _buildNbt: buildNbt,
     _gzipStored: gzipStored,
-    _toBase64: toBase64
+    _toBase64: toBase64,
+    _convertLegacy: convertLegacy,
+    _pixelsToBytes: pixelsToBytes
   };
 })();
 
