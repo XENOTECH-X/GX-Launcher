@@ -164,7 +164,8 @@ const SEARCH = {
     const raw = w.localStorage.getItem(key);
     return raw ? zlib.gunzipSync(Buffer.from(raw, 'base64')).toString('utf8') : '';
   };
-  check('26.2 has it switched on', readOpts('_eaglercraftX.g').indexOf('resourcePacks:["Natural Textures"]') !== -1,
+  check('26.2 has it switched on, under both of its names',
+    readOpts('_eaglercraftX.g').indexOf('resourcePacks:["Natural Textures","file/Natural Textures.zip"]') !== -1,
     readOpts('_eaglercraftX.g').replace(/\n/g, ' ⏎ '));
 
   /* ---- the reported bug: the client trims the list, then you launch ---- */
@@ -179,7 +180,7 @@ const SEARCH = {
   launch.click();
   await wait(3000);
 
-  check('launching put the pack back', readOpts('_eaglercraftX.g').indexOf('resourcePacks:["Natural Textures"]') !== -1,
+  check('launching put the pack back', readOpts('_eaglercraftX.g').indexOf('resourcePacks:["Natural Textures","file/Natural Textures.zip"]') !== -1,
     readOpts('_eaglercraftX.g').replace(/\n/g, ' ⏎ '));
   check('and left the other settings alone', readOpts('_eaglercraftX.g').indexOf('fov:0.5') === 0);
   check('the game was still opened', w.__opened.length > 0, w.__opened.join(' , ').slice(0, 80));
@@ -212,7 +213,7 @@ const SEARCH = {
   check('another build starts with an empty screen',
     d.querySelectorAll('#pk-grid .pk-tile').length === 0,
     d.querySelectorAll('#pk-grid .pk-tile').length + ' tiles');
-  check('and says so', /Nothing is on for 1\.12\.2/.test(d.getElementById('pk-screen-empty').textContent),
+  check('and says so', /No packs for 1\.12\.2/.test(d.getElementById('pk-screen-empty').textContent),
     d.getElementById('pk-screen-empty').textContent);
   const more = d.getElementById('pk-more');
   check('the packs installed for other builds are behind a button',
@@ -233,8 +234,59 @@ const SEARCH = {
     d.querySelectorAll('#pk-grid .pk-tile.is-on').length);
   check('and writes it into that build\'s options',
     (w.localStorage.getItem('_eaglercraft_1.12.g') || '').length > 0 &&
-    readOpts('_eaglercraft_1.12.g').indexOf('resourcePacks:["Natural Textures"]') !== -1,
+    readOpts('_eaglercraft_1.12.g').indexOf('resourcePacks:["Natural Textures","file/Natural Textures.zip"]') !== -1,
     readOpts('_eaglercraft_1.12.g').replace(/\n/g, ' ⏎ '));
+
+  /* ---- a pack installed for one build stays out of the others ---- */
+  d.getElementById('pk-screen-close').click();
+  const only12 = await w.EaglerPacks.install(Uint8Array.from(ZIP).buffer, 'Twelve Only.zip', ['1.12.2']);
+  check('the second pack is claimed by 1.12.2 alone',
+    JSON.stringify(only12.owners) === '["1.12.2"]', JSON.stringify(only12.owners));
+
+  w.selectVersion('1.8.8', '1.8.8', false);
+  d.getElementById('pk-config-home').click();
+  await wait(900);
+  const eightTiles = [...d.querySelectorAll('#pk-grid .pk-tile')].map(t => t.querySelector('.pk-tile-name').textContent);
+  check('1.8.8 lists its own pack only', eightTiles.length === 1 && eightTiles[0] === 'Natural Textures', eightTiles.join(' | '));
+  check('and offers the 1.12.2 one behind the button',
+    d.getElementById('pk-more').hidden === false && /1 pack installed for other builds/.test(d.getElementById('pk-more').textContent),
+    d.getElementById('pk-more').textContent);
+  d.getElementById('pk-screen-close').click();
+
+  /* launching 1.8.8 parks the 1.12.2 pack so the game cannot list it either */
+  const launchBtn = d.getElementById('play-btn');
+  launchBtn.disabled = false;
+  w.open = url => { w.__opened.push(String(url)); return { focus() {}, closed: false }; };
+  launchBtn.click();
+  await wait(3000);
+
+  const packPaths = await new Promise((res, rej) => {
+    const out = [];
+    const t = db.transaction('filesystem', 'readonly');
+    const r = t.objectStore('filesystem').getAllKeys();
+    r.onsuccess = () => { (r.result || []).forEach(k => out.push(Array.isArray(k) ? k[0] : k)); res(out); };
+    r.onerror = () => rej(r.error);
+  });
+  check('1.8.8 keeps its own pack readable',
+    packPaths.indexOf('resourcepacks/Natural Textures/pack.mcmeta') !== -1);
+  check('the 1.12.2 pack is parked while 1.8.8 runs',
+    packPaths.indexOf('resourcepacks/Twelve Only/pack.mcmeta.potato') !== -1 &&
+    packPaths.indexOf('resourcepacks/Twelve Only/pack.mcmeta') === -1,
+    packPaths.filter(p => p.indexOf('Twelve Only') !== -1).join(' | '));
+
+  /* and 1.12.2 gets it back the moment it launches */
+  w.selectVersion('1.12.2', '1.12.2', false);
+  const back2 = await w.EaglerPacks.ensureForLaunch('1.12.2');
+  check('1.12.2 gets its pack back', back2.shown.indexOf('Twelve Only') !== -1 || back2.visible.indexOf('Twelve Only') !== -1,
+    JSON.stringify({ shown: back2.shown, visible: back2.visible }));
+  const backPaths = await new Promise((res, rej) => {
+    const out = [];
+    const t = db.transaction('filesystem', 'readonly');
+    const r = t.objectStore('filesystem').getAllKeys();
+    r.onsuccess = () => { (r.result || []).forEach(k => out.push(Array.isArray(k) ? k[0] : k)); res(out); };
+    r.onerror = () => rej(r.error);
+  });
+  check('with its pack.mcmeta back in place', backPaths.indexOf('resourcepacks/Twelve Only/pack.mcmeta') !== -1);
 
   console.log('\npage errors: ' + (errs.length ? errs.slice(0, 3).join(' | ') : 'none'));
   if (errs.length) ok = false;
