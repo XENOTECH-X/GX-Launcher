@@ -878,3 +878,66 @@ nav::-webkit-scrollbar-thumb { background: var(--scroll); }
 }
 .upload-option:hover { background: var(--accent-glow); color: var(--text-bright); }
 .upload-option .up-ico { width: 18px; text-align: center; font-size: 14px; flex-shrink: 0; }
+
+/* ============================================================
+   UI STYLE — "Minecraft"
+   ------------------------------------------------------------
+   Activated by applyStyle('minecraft') in script.js, which sets
+   <html data-style="minecraft">. Square corners everywhere +
+   the Minecraft pixel font (resources/fonts/Minecraft.ttf).
+   ============================================================ */
+@font-face {
+  font-family: 'Minecraft';
+  src: url('resources/fonts/Minecraft.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+  /* The TTF reports ascent 768 / descent 256 / line-gap 92 per 1024 units,
+     while its capitals only occupy 0-768 above the baseline. That leaves an
+     empty band under every line, which makes text look like it rides high
+     inside centred pills, buttons, rows and the top bar. These overrides
+     drop the line gap and re-balance ascent/descent so capitals sit on the
+     optical middle of the line box. Descenders simply hang a little below
+     the box instead of padding the box out. */
+  ascent-override: 87.5%;
+  descent-override: 12.5%;
+  line-gap-override: 0%;
+}
+
+html[data-style="minecraft"] {
+  --sans: 'Minecraft', 'Share Tech Mono', monospace;
+  --mono: 'Minecraft', 'Share Tech Mono', monospace;
+}
+
+/* nothing is rounded any more */
+html[data-style="minecraft"] *,
+html[data-style="minecraft"] *::before,
+html[data-style="minecraft"] *::after {
+  border-radius: 0 !important;
+}
+
+/* pixel font everywhere */
+html[data-style="minecraft"] body,
+html[data-style="minecraft"] button,
+html[data-style="minecraft"] input,
+html[data-style="minecraft"] select,
+html[data-style="minecraft"] textarea {
+  font-family: 'Minecraft', 'Share Tech Mono', monospace;
+  letter-spacing: 0.015em;
+}
+
+html[data-style="minecraft"] h1,
+html[data-style="minecraft"] h2,
+html[data-style="minecraft"] h3,
+html[data-style="minecraft"] .brand-name,
+html[data-style="minecraft"] .home .hero-title {
+  font-family: 'Minecraft', 'Share Tech Mono', monospace;
+  font-weight: normal;
+  letter-spacing: 0.02em;
+}
+
+/* crisp, blocky artwork */
+html[data-style="minecraft"] img { image-rendering: pixelated; }
+
+/* flat surfaces: kill glossy gradients + big soft shadows */
+html[data-style="minecraft"] .home .topbar { background: #0a0b0e; }

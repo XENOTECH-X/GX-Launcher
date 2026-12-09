@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>GX-Launcher</title>
   <link rel="icon" type="image/png" href="resources/main.png">
-  <link rel="stylesheet" href="styles.css">
-  <script src="script.js" defer></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script>try{document.documentElement.setAttribute('data-style', localStorage.getItem('launcherStyle') === 'minecraft' ? 'minecraft' : 'standard');}catch(e){}</script>
+
+  <script src="script.js?v=4" defer></script>
   <style>
     /* Servers-specific overrides */
     .servers-top-bar {

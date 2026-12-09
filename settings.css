@@ -1,0 +1,686 @@
+/* ============================================================
+   SETTINGS.CSS — the launcher settings screen
+   ------------------------------------------------------------
+   Layout: top bar / left rail / scrolling settings column.
+   Everything is scoped to `.settings-page` so the rest of the
+   launcher keeps using styles.css + home.css untouched.
+
+   Structure:
+     .settings-shell
+       .settings-nav   (back link, grouped tabs, version block)
+       .settings-main  (title + search, then .spanel panels)
+         .sgroup > .sgroup-label + .srows > .srow
+   ============================================================ */
+
+.settings-page {
+  background: #0b0c10;
+}
+
+/* --- top bar: solid strip instead of the home-screen overlay --- */
+.settings-page .topbar {
+  position: relative;
+  height: 64px;
+  flex-shrink: 0;
+  background: #0b0c10;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 0 22px;
+  gap: 18px;
+}
+
+.settings-page .brand-mark { width: 26px; height: 26px; }
+.settings-page .brand-name { font-size: 17px; }
+
+/* ============================================================
+   SHELL
+   ============================================================ */
+.settings-page .settings-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* ============================================================
+   LEFT RAIL
+   ============================================================ */
+.settings-page .settings-nav {
+  width: 258px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px 14px;
+  background: #09090c;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  overflow-y: auto;
+}
+
+.settings-page .snav-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  text-decoration: none;
+  transition: color 0.13s, background 0.13s;
+}
+
+.settings-page .snav-back svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings-page .snav-back:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.settings-page .snav-label {
+  padding: 14px 10px 6px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.settings-page .snav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-align: left;
+  color: rgba(255, 255, 255, 0.64);
+  cursor: pointer;
+  transition: color 0.13s, background 0.13s;
+}
+
+.settings-page .snav-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
+}
+
+.settings-page .snav-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+
+.settings-page .snav-item.is-active {
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+}
+
+.settings-page .snav-item.is-active svg {
+  opacity: 1;
+  color: var(--accent, #cc0000);
+}
+
+.settings-page .snav-foot {
+  margin-top: auto;
+  padding: 16px 10px 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.9;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.26);
+}
+
+.settings-page .snav-foot b {
+  display: block;
+  font-weight: normal;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* ============================================================
+   MAIN COLUMN
+   ============================================================ */
+.settings-page .settings-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 26px 40px 70px;
+}
+
+.settings-page .settings-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.settings-page .settings-h1 {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  color: #fff;
+}
+
+.settings-page .settings-sub {
+  margin: 6px 0 0;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.settings-page .settings-search {
+  position: relative;
+  width: 250px;
+  flex-shrink: 0;
+}
+
+.settings-page .settings-search svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  color: rgba(255, 255, 255, 0.34);
+  pointer-events: none;
+}
+
+.settings-page .settings-search input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 34px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.settings-page .settings-search input:focus {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.settings-page .settings-search input::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+/* panels */
+.settings-page .spanel { display: none; }
+.settings-page .spanel.is-active { display: block; }
+
+/* ============================================================
+   GROUPS + ROWS
+   ============================================================ */
+.settings-page .sgroup { margin-bottom: 26px; }
+.settings-page .sgroup.is-hidden { display: none; }
+
+.settings-page .sgroup-label {
+  margin: 0 0 9px 2px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.settings-page .srows {
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.settings-page .srow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+}
+
+.settings-page .srow + .srow { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.settings-page .srow.is-hidden { display: none; }
+
+.settings-page .srow-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.settings-page .srow-icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings-page .srow-text { flex: 1; min-width: 0; }
+
+.settings-page .srow-title {
+  font-family: var(--sans);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.settings-page .srow-desc {
+  margin-top: 2px;
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.settings-page .srow-control {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-page .settings-empty {
+  display: none;
+  padding: 34px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.settings-page .settings-empty.is-visible { display: block; }
+
+/* ============================================================
+   CONTROLS
+   ============================================================ */
+
+/* segmented buttons */
+.settings-page .set-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.settings-page .set-seg-btn {
+  padding: 6px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: color 0.13s, background 0.13s;
+}
+
+.settings-page .set-seg-btn:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.settings-page .set-seg-btn.selected { background: var(--accent, #cc0000); color: #fff; }
+
+/* select */
+.settings-page .set-select {
+  height: 36px;
+  min-width: 168px;
+  padding: 0 32px 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.05);
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 13px;
+  appearance: none;
+  -webkit-appearance: none;
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.settings-page .set-select:hover { border-color: rgba(255, 255, 255, 0.22); }
+.settings-page .set-select option { background: #14151a; color: #fff; }
+
+/* buttons */
+.settings-page .set-btn {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.13s, border-color 0.13s;
+}
+
+.settings-page .set-btn:hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(255, 255, 255, 0.24); }
+.settings-page .set-btn.is-primary { background: var(--accent, #cc0000); border-color: var(--accent, #cc0000); }
+.settings-page .set-btn.is-primary:hover { filter: brightness(1.12); }
+.settings-page .set-btn.is-danger { border-color: rgba(255, 90, 90, 0.4); color: #ff8a8a; }
+.settings-page .set-btn.is-danger:hover { background: rgba(255, 60, 60, 0.14); }
+
+/* text input */
+.settings-page .set-input {
+  width: 260px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 12px;
+  outline: none;
+}
+
+.settings-page .set-input:focus { border-color: rgba(255, 255, 255, 0.26); }
+
+/* switch */
+.settings-page .sw-toggle {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 23px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.settings-page .sw-toggle input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.settings-page .sw-track {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 0.16s, border-color 0.16s;
+  pointer-events: none;
+}
+
+.settings-page .sw-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.16s;
+}
+
+.settings-page .sw-toggle input:checked + .sw-track {
+  background: var(--accent, #cc0000);
+  border-color: var(--accent, #cc0000);
+}
+
+.settings-page .sw-toggle input:checked + .sw-track::after { transform: translateX(19px); }
+
+/* status pill next to the switch */
+.settings-page .wisp-status-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.settings-page .wisp-status-badge.on {
+  background: rgba(0, 200, 90, 0.14);
+  color: #4ade80;
+  border-color: rgba(0, 200, 90, 0.35);
+}
+
+/* ============================================================
+   THEME SWATCHES
+   ============================================================ */
+.settings-page .swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 8px;
+  padding: 16px 18px;
+}
+
+.settings-page .theme-swatch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.028);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+  transition: border-color 0.13s, background 0.13s, color 0.13s;
+}
+
+.settings-page .theme-swatch:hover { border-color: rgba(255, 255, 255, 0.2); color: #fff; }
+
+.settings-page .theme-swatch.selected {
+  border-color: var(--accent, #cc0000);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.settings-page .swatch-dot {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+/* ============================================================
+   STYLE CARDS (Standard / Minecraft)
+   ============================================================ */
+.settings-page .style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(228px, 1fr));
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.settings-page .style-card {
+  position: relative;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.028);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.settings-page .style-card:hover { border-color: rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.055); }
+
+.settings-page .style-card.selected {
+  border-color: var(--accent, #cc0000);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.settings-page .style-preview {
+  display: block;
+  height: 88px;
+  padding: 14px;
+  border-radius: 8px;
+  background: #0a0b0e;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.settings-page .pv-bar {
+  display: block;
+  height: 6px;
+  margin-bottom: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.settings-page .pv-bar.w70 { width: 70%; }
+.settings-page .pv-bar.w45 { width: 45%; }
+
+.settings-page .pv-btn {
+  display: block;
+  width: 62px;
+  height: 16px;
+  margin-top: 12px;
+  border-radius: 6px;
+  background: var(--accent, #cc0000);
+}
+
+/* the Minecraft mini-preview is always square + pixel font */
+.settings-page .preview-minecraft .pv-bar,
+.settings-page .preview-minecraft .pv-btn { border-radius: 0; }
+
+.settings-page .pv-aa {
+  float: right;
+  margin-top: -4px;
+  font-family: 'Minecraft', 'Share Tech Mono', monospace;
+  font-size: 34px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.settings-page .style-name {
+  margin-top: 10px;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.settings-page .style-desc {
+  margin-top: 2px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.settings-page .style-check {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 18px;
+  height: 18px;
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent, #cc0000);
+  color: #fff;
+}
+
+.settings-page .style-card.selected .style-check { display: grid; }
+
+.settings-page .style-check svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ============================================================
+   ABOUT
+   ============================================================ */
+.settings-page .about-links { display: flex; gap: 8px; }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 1180px) {
+  .settings-page .settings-main { padding: 24px 26px 60px; }
+  .settings-page .settings-nav { width: 224px; }
+}
+
+@media (max-width: 900px) {
+  .settings-page .settings-shell { flex-direction: column; }
+  .settings-page .settings-nav {
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .settings-page .snav-back { margin: 0 8px 0 0; white-space: nowrap; }
+  .settings-page .snav-label,
+  .settings-page .snav-foot { display: none; }
+  .settings-page .snav-item { width: auto; white-space: nowrap; }
+  .settings-page .settings-main { padding: 20px 16px 60px; }
+  .settings-page .settings-head { flex-direction: column; gap: 12px; }
+  .settings-page .settings-search { width: 100%; }
+  .settings-page .srow { flex-wrap: wrap; }
+  .settings-page .srow-control { margin-left: 48px; }
+  .settings-page .set-input { width: 100%; min-width: 0; }
+}
+
+@media (max-width: 560px) {
+  .settings-page .topnav { display: none; }
+  .settings-page .settings-h1 { font-size: 22px; }
+  .settings-page .style-grid { grid-template-columns: 1fr; }
+}
