@@ -43,8 +43,24 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           # The published site is the whole repository (~2.2 GB of game
-          # builds), so a publish regularly takes longer than the 10 minute
-          # default and gets aborted. Give it 30 minutes and tolerate more
-          # retries before giving up.
-          timeout: 1800000
+          # builds). deploy-pages hard-caps its publish wait at 10 minutes and
+          # clamps anything larger, so the only lever here is how many times a
+          # flaky API call is retried before the step gives up.
           error_count: 30
+
+  # A publish that outran the 10 minute cap is usually just a slow Pages
+  # backend: one more attempt normally lands in ~4 minutes. Retry once (never
+  # in a loop) so a single slow run does not leave the site on an old deploy.
+  retry:
+    needs: deploy
+    if: failure() && github.run_attempt < 2
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Re-run the failed deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
