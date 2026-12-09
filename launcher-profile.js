@@ -235,11 +235,20 @@ const EaglerProfileBridge = (function () {
   }
 
   /**
-   * Canvas pixel data is RGBA. The client keeps skins as packed ints
-   * A<<24|R<<16|G<<8|B and writes them as bytes [A, R, G, B] (alpha
-   * first) - see EaglerSkinTexture / GuiScreenEditProfile in the
-   * Eaglercraft sources. Getting this order wrong swaps the channels,
-   * which shows up as wrong colors and holes in the skin.
+   * Channel order, straight from the Eaglercraft sources:
+   *
+   *  - PlatformAssets.loadImageFile() decodes a PNG into canvas RGBA bytes and
+   *    wraps that buffer as an int[] (TeaVMUtils.wrapIntArrayBuffer), so a
+   *    pixel int is A<<24 | B<<16 | G<<8 | R.
+   *  - PlatformOpenGL._wglTexSubImage2D(IntBuffer) uploads the little-endian
+   *    byte view of those ints, i.e. [R, G, B, A] -> GL_RGBA. Correct.
+   *  - EaglerSkinTexture(byte[]) rebuilds the int as
+   *    b0<<24 | b1<<16 | b2<<8 | b3, so the stored 16384-byte array is the
+   *    big-endian form of that int: [A, B, G, R].
+   *
+   * GuiScreenEditProfile writes exactly that (it labels the bytes R/G/B but
+   * shifts them out as A/B/G/R). Anything else swaps channels - RGBA gave
+   * holes everywhere, [A,R,G,B] gave correct holes but red/blue swapped.
    */
   function imageToPixels(img) {
     const cv = document.createElement('canvas');
@@ -255,12 +264,16 @@ const EaglerProfileBridge = (function () {
       ctx.drawImage(img, 0, 0, img.width, img.height, 0, 0, 64, 64);
     }
 
-    const d = ctx.getImageData(0, 0, 64, 64).data;
+    return rgbaToPixels(ctx.getImageData(0, 0, 64, 64).data);
+  }
+
+  /** canvas RGBA bytes -> the client's packed pixel ints */
+  function rgbaToPixels(d) {
     const px = new Int32Array(4096);
     for (let i = 0; i < 4096; i++) {
       const j = i << 2;
-      px[i] = ((d[j + 3] & 0xff) << 24) | ((d[j] & 0xff) << 16) |
-              ((d[j + 1] & 0xff) << 8) | (d[j + 2] & 0xff);
+      px[i] = ((d[j + 3] & 0xff) << 24) | ((d[j + 2] & 0xff) << 16) |
+              ((d[j + 1] & 0xff) << 8) | (d[j] & 0xff);
     }
     return px;
   }
@@ -302,15 +315,15 @@ const EaglerProfileBridge = (function () {
     return dst;
   }
 
-  /** packed ARGB ints -> the 16384-byte skin array the client stores */
+  /** packed A<<24|B<<16|G<<8|R ints -> the 16384-byte skin array the client stores */
   function pixelsToBytes(px) {
     const out = new Uint8Array(64 * 64 * 4);
     for (let i = 0, j = 0; i < 4096; i++, j += 4) {
       const k = px[i];
       out[j]     = (k >>> 24) & 0xff;  // A
-      out[j + 1] = (k >>> 16) & 0xff;  // R
+      out[j + 1] = (k >>> 16) & 0xff;  // B
       out[j + 2] = (k >>> 8) & 0xff;   // G
-      out[j + 3] = k & 0xff;           // B
+      out[j + 3] = k & 0xff;           // R
     }
     // the client forces this body region opaque after an upload
     for (let y = 20; y < 32; y++) {
@@ -395,7 +408,8 @@ const EaglerProfileBridge = (function () {
     _gzipStored: gzipStored,
     _toBase64: toBase64,
     _convertLegacy: convertLegacy,
-    _pixelsToBytes: pixelsToBytes
+    _pixelsToBytes: pixelsToBytes,
+    _rgbaToPixels: rgbaToPixels
   };
 })();
 
