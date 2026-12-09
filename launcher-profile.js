@@ -17,7 +17,7 @@
          customCape  int     -1
          username    string
          skins       list of { name string, data byte[16384], model byte }
-         capes       list of { name string, data byte[1173] }
+         capes       list of { name string, data byte[1173] }  (23x17 RGB)
        "data" is the 64x64 RGBA skin, 16384 raw bytes; model 0=Steve,
        1=Alex (slim).
      - The game reads that key on boot, and the game pages are
@@ -241,7 +241,7 @@ const EaglerProfileBridge = (function () {
    * @param {Uint8Array|null} rawSkin 16384 bytes RGBA, or null for the preset skin
    * @param {number} modelId 0 = Steve, 1 = Alex (slim)
    */
-  function buildNbt(username, rawSkin, modelId) {
+  function buildNbt(username, rawSkin, modelId, cape) {
     const w = new Writer();
 
     // root compound, empty name
@@ -249,8 +249,11 @@ const EaglerProfileBridge = (function () {
 
     w.tag(TAG_INT, 'presetSkin');  w.i32(rawSkin ? -1 : 0);
     w.tag(TAG_INT, 'customSkin');  w.i32(rawSkin ? 0 : -1);
-    w.tag(TAG_INT, 'presetCape');  w.i32(0);
-    w.tag(TAG_INT, 'customCape');  w.i32(-1);
+    // presetCape -1 means "use the custom cape at customCape's index",
+    // otherwise it is a DefaultCapes id and the capes list stays empty
+    const customCape = !!(cape && cape.data);
+    w.tag(TAG_INT, 'presetCape');  w.i32(customCape ? -1 : (cape && cape.preset ? cape.preset : 0));
+    w.tag(TAG_INT, 'customCape');  w.i32(customCape ? 0 : -1);
     w.tag(TAG_STRING, 'username'); w.string(username);
 
     w.tag(TAG_LIST, 'skins');
@@ -264,8 +267,13 @@ const EaglerProfileBridge = (function () {
     }
 
     w.tag(TAG_LIST, 'capes');
-    w.u8(TAG_COMPOUND);
-    w.i32(0);
+    w.u8(TAG_COMPOUND);                       // element type
+    w.i32(customCape ? 1 : 0);                // element count
+    if (customCape) {
+      w.tag(TAG_STRING, 'name'); w.string(cape.name);
+      w.tag(TAG_BYTE_ARRAY, 'data'); w.i32(cape.data.length); w.bytes(cape.data);
+      w.u8(TAG_END);                          // end of cape compound
+    }
 
     w.u8(TAG_END);                            // end of root compound
     return w.finish();
@@ -465,6 +473,72 @@ const EaglerProfileBridge = (function () {
     }
   }
 
+  /* ---------- capes ---------- */
+
+  /**
+   * A cape is not a PNG in the profile: the client keeps it as 23x17 RGB,
+   * 1173 bytes, cut out of the top left of the cape image. This is a direct
+   * port of SkinConverter.convertCape32x32RGBAto23x17RGB from EaglercraftX
+   * (x 0..21 of rows 0..16, then column 22 from rows 11..21), so the client
+   * accepts what we write. Transparent pixels become black, as there.
+   */
+  function capeBytesFromRgba(d, width) {
+    const out = new Uint8Array(23 * 17 * 3);
+    for (let y = 0; y < 17; y++) {
+      for (let x = 0; x < 22; x++) {
+        const s = (y * width + x) << 2, o = (y * 23 + x) * 3;
+        if (d[s + 3]) { out[o] = d[s]; out[o + 1] = d[s + 1]; out[o + 2] = d[s + 2]; }
+      }
+    }
+    for (let y = 0; y < 11; y++) {
+      const s = ((y + 11) * width + 22) << 2, o = ((y + 6) * 23 + 22) * 3;
+      if (d[s + 3]) { out[o] = d[s]; out[o + 1] = d[s + 1]; out[o + 2] = d[s + 2]; }
+    }
+    return out;
+  }
+
+  /** cape image (already loaded, CORS-clean) -> base64 of the 1173 bytes */
+  function capeFromImage(img) {
+    try {
+      if (!img || !img.width || !img.height) return null;
+      const cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      const ctx = cv.getContext('2d');
+      if (!ctx) return null;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0);
+      const px = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      return toBase64(capeBytesFromRgba(px, cv.width));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function capeFromBase64(b64) {
+    try {
+      const bin = atob(String(b64 || ''));
+      if (bin.length !== 1173) return null;
+      const out = new Uint8Array(1173);
+      for (let i = 0; i < 1173; i++) out[i] = bin.charCodeAt(i) & 0xff;
+      return out;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * The cape the launcher will hand to the client, or null. A custom cape
+   * wins; otherwise a preset id (DefaultCapes: 1 = Minecon 2011 ... 25 =
+   * Cherry Blossom) needs no texture data at all, the client has the art.
+   */
+  function currentCape() {
+    const data = capeFromBase64(lsGet('capeData'));
+    if (data) return { name: String(lsGet('capeName') || 'Launcher Cape').slice(0, 48), data: data };
+    const preset = parseInt(lsGet('capePreset') || '0', 10);
+    if (preset > 0 && preset <= 25) return { preset: preset, name: 'Preset ' + preset };
+    return null;
+  }
+
   /* ---------- prepared profile cache ---------- */
 
   /**
@@ -472,7 +546,8 @@ const EaglerProfileBridge = (function () {
    * and the skin source. If it still matches, the cached base64 is valid.
    */
   function profileSignature() {
-    return [currentName(), isSlim() ? 'slim' : 'steve', customSkinUrl() || ''].join('|');
+    return [currentName(), isSlim() ? 'slim' : 'steve', customSkinUrl() || '',
+            lsGet('capeName') || '', lsGet('capeData') || '', lsGet('capePreset') || ''].join('|');
   }
 
   function readPrepared() {
@@ -503,12 +578,12 @@ const EaglerProfileBridge = (function () {
       if (img) raw = skinToRaw(img);
     }
 
-    return toBase64(gzipStored(buildNbt(name, raw, isSlim() ? 1 : 0)));
+    return toBase64(gzipStored(buildNbt(name, raw, isSlim() ? 1 : 0, currentCape())));
   }
 
   function hasCustomProfile() {
     const name = currentName();
-    return !!(customSkinUrl() || (name && name !== 'Player'));
+    return !!(customSkinUrl() || currentCape() || (name && name !== 'Player'));
   }
 
   /**
@@ -590,7 +665,11 @@ const EaglerProfileBridge = (function () {
     restoreBackup,
     profileKeys,
     namespacesFor,
+    currentCape,
+    capeFromImage,
+    capeFromBase64,
     // internals kept for tests
+    _capeBytesFromRgba: capeBytesFromRgba,
     _buildNbt: buildNbt,
     _gzipStored: gzipStored,
     _toBase64: toBase64,
