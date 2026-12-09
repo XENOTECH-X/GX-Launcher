@@ -813,7 +813,9 @@ const EaglerPacks = (function () {
       const buffer = await res.arrayBuffer();
 
       if (btn) { btn.textContent = label; btn.disabled = false; }
-      openInstall(file.filename || hit.title, buffer, currentVersionId());
+      /* the project title reads better than "natural-textures-v2.1.zip" both
+         in the popup and in the client's own pack list */
+      openInstall(hit.title || file.filename || 'resource pack', buffer, currentVersionId());
     } catch (e) {
       if (btn) { btn.textContent = label; btn.disabled = false; }
       toast('Could not fetch that pack (' + (e && e.message ? e.message : e) + '). Try the download arrow instead.', true, 7000);
