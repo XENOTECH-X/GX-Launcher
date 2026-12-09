@@ -43,7 +43,7 @@
   <link rel="stylesheet" href="home.css?v=12">
   <link rel="stylesheet" href="settings.css?v=2">
   <link rel="stylesheet" href="browse.css?v=2">
-  <link rel="stylesheet" href="wardrobe.css?v=2">
+  <link rel="stylesheet" href="wardrobe.css?v=3">
   <script src="launcher-profile.js?v=6" defer></script>
   <script src="script.js?v=8" defer></script>
   <script src="versions-data.js?v=5" defer></script>
@@ -321,18 +321,13 @@
           <div class="w-sec" id="sec-capes">
             <div class="w-sec-head">
               <div class="sgroup-label">Capes</div>
-              <label class="settings-search cape-search">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
-                <input type="search" id="cape-search" placeholder="Search capes…" autocomplete="off" spellcheck="false" aria-label="Search capes">
-              </label>
               <span class="w-note" id="cape-now">no cape</span>
             </div>
-            <div class="cape-builtins" id="cape-builtins" aria-label="Capes built into the client"></div>
+            <div class="cape-builtins" id="cape-builtins" aria-label="Capes"></div>
             <div class="w-foot cape-foot">
               <button class="set-btn" type="button" id="cape-upload">Upload a cape PNG…</button>
               <input type="file" id="cape-input" accept="image/png,image/*" hidden>
             </div>
-            <div class="w-grid cape-grid" id="cape-grid"></div>
           </div>
 
           <div class="w-sec" id="sec-library">
@@ -1147,25 +1142,21 @@ function filterCards(){
 $("sk-search").addEventListener("input",filterCards);
 $("sk-search").addEventListener("keydown",e=>{if(e.key==="Enter")doLookup();});
 $("sk-lookup").onclick=doLookup;
-$("sk-refresh").onclick=()=>{
-  filterCards();loadFeed(true);
-  if(!CAPES.length&&!capeLoading)startCapes();          // retry the cape list if it never arrived
-  else if(CAPES.length){markCape();filterCapes();}
-};
+$("sk-refresh").onclick=()=>{filterCards();loadFeed(true);};
 MORE.onclick=()=>loadFeed(true);
 
-/* ---------- capes (MC-Craft) ----------
-   Every cape texture MC-Craft knows about, one click away. Applying a cape
-   copies its pixels into the 23x17 RGB block the client expects (see
-   EaglerProfileBridge.capeFromImage) and stores it, so the next launch
-   carries it on your back. */
-const CAPE_API = "https://api.mc-craft.com/capes?lang=en";
-const CAPE_GRID = $("cape-grid"), CAPE_SEARCH = $("cape-search"), CAPE_NOW = $("cape-now");
-const CAPE_BUILTINS = $("cape-builtins");
-let CAPES = [], capeLoading = false, capeBusy = false, capesStarted = false;
+/* ---------- capes ----------
+   A cape is two ints in the profile plus a 23x17 RGB texture (1173 bytes) -
+   see EaglerProfileBridge.capeFromImage. Two ways to wear one, neither of
+   which touches the network: the 25 capes every client already ships
+   (presetCape needs no texture at all) and a PNG picked from disk.
 
-/* the cape art every Eaglercraft client already ships (DefaultCapes ids 1..25),
-   so these cost nothing and work with no network at all */
+   MC-Craft's catalogue was tried here and dropped: their API is CORS-open
+   but their textures are served with CORP: same-origin, so no other site
+   can display them or read their pixels. */
+const CAPE_BUILTINS = $("cape-builtins"), CAPE_NOW = $("cape-now");
+
+/* DefaultCapes ids 1..25, straight out of the client */
 const CAPE_PRESETS = ["Minecon 2011", "Minecon 2012", "Minecon 2013", "Minecon 2015", "Minecon 2016",
   "Microsoft Account", "Realms Mapmaker", "Mojang Old", "Mojang New", "Jira Moderator", "Mojang Very Old",
   "Scrolls", "Cobalt", "Lang Translator", "Millionth Player", "Prismarine", "Snowman", "Spade", "Birthday",
@@ -1177,7 +1168,7 @@ const capeStore = {
   clear(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
 
-/** what the player is wearing right now: none, a preset id, or a custom cape */
+/** what the player is wearing right now: none, a preset id, or an uploaded cape */
 function wornCape() {
   if (capeStore.get("capeData")) return { kind: "custom", name: capeStore.get("capeName") || "Uploaded cape" };
   const preset = parseInt(capeStore.get("capePreset") || "0", 10);
@@ -1190,77 +1181,48 @@ function capeSaved() {
   markCape();
 }
 
-function capeLabel(cape) {
-  const el = document.createElement("button");
-  el.type = "button";
-  el.className = "cape-card";
-  el.dataset.cape = cape ? cape.name : "";
-  if (cape) {
-    el.title = (cape.name || "Cape") + (cape.availability_en ? " · " + cape.availability_en : "") +
-               (cape.description ? "\n" + cape.description : "");
-    const img = document.createElement("img");
-    img.loading = "lazy";
-    img.alt = cape.name || "Cape";
-    img.referrerPolicy = "no-referrer";
-    // MC-Craft locks its images to its own site (CORS + Cross-Origin-Resource-Policy),
-    // so a card has to survive the art not loading
-    img.onerror = () => {
-      img.remove();
-      el.classList.add("is-empty");
-      el.setAttribute("data-initials", (cape.name || "Cape").split(/\s+/).map(w => w[0] || "").join("").slice(0, 3).toUpperCase());
-    };
-    img.src = cape.thumbnailUrl || cape.capeUrl;
-    el.appendChild(img);
-    const name = document.createElement("span");
-    name.className = "cape-name";
-    name.textContent = cape.name || "Cape";
-    el.appendChild(name);
-    el.addEventListener("click", () => wearCape(cape));
-  } else {
-    el.title = "Wear no cape";
-    el.innerHTML = "<span class=\"cape-none\" aria-hidden=\"true\"></span><span class=\"cape-name\">None</span>";
-    el.addEventListener("click", () => wearCape(null));
-  }
-  CAPE_GRID.appendChild(el);
-  return el;
-}
-
 function markCape() {
   const worn = wornCape();
-  CAPE_GRID.querySelectorAll(".cape-card").forEach(c => {
-    c.classList.toggle("is-worn", worn.kind === "custom" && (c.dataset.cape || "") === worn.name);
+  CAPE_BUILTINS.querySelectorAll(".cape-chip").forEach(chip => {
+    const preset = Number(chip.dataset.preset || "0");
+    const on = preset === 0 ? worn.kind === "none" : (worn.kind === "preset" && preset === worn.id);
+    chip.classList.toggle("is-worn", on);
   });
-  CAPE_BUILTINS.querySelectorAll(".cape-chip").forEach(c => {
-    c.classList.toggle("is-worn", worn.kind === "preset" && Number(c.dataset.preset) === worn.id);
-  });
-  const none = CAPE_GRID.querySelector('.cape-card[data-cape=""]');
-  if (none) none.classList.toggle("is-worn", worn.kind === "none");
   if (CAPE_NOW) CAPE_NOW.textContent = worn.kind === "none" ? "no cape" : "wearing: " + worn.name;
 }
 
 function renderBuiltins() {
   CAPE_BUILTINS.innerHTML = "";
-  CAPE_PRESETS.forEach((name, i) => {
+  const add = (label, preset, title) => {
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "cape-chip";
-    chip.dataset.preset = String(i + 1);
-    chip.textContent = name;
-    chip.title = name + " — built into every client, no upload needed";
-    chip.addEventListener("click", () => wearPreset(i + 1));
+    chip.dataset.preset = String(preset);
+    chip.textContent = label;
+    chip.title = title || label;
+    chip.addEventListener("click", () => wearPreset(preset));
     CAPE_BUILTINS.appendChild(chip);
-  });
+  };
+
+  add("None", 0, "Wear no cape");
+  CAPE_PRESETS.forEach((name, i) => add(name, i + 1,
+    name + " — the art ships inside every client, nothing to download"));
 }
 
 function wearPreset(id) {
-  capeStore.clear("capeName"); capeStore.clear("capeData");
-  capeStore.set("capePreset", String(id));
+  capeStore.clear("capeName"); capeStore.clear("capeData"); capeStore.clear("capePreset");
+  if (id > 0) capeStore.set("capePreset", String(id));
   capeSaved();
-  setStat("CAPE: <span class=\"hl\">" + CAPE_PRESETS[id - 1].toUpperCase() + "</span>");
-  toast("Cape: " + CAPE_PRESETS[id - 1] + ". It will be on your back in game.");
+  if (id > 0) {
+    setStat("CAPE: <span class=\"hl\">" + CAPE_PRESETS[id - 1].toUpperCase() + "</span>");
+    toast("Cape: " + CAPE_PRESETS[id - 1] + ". It will be on your back in game.");
+  } else {
+    setStat("CAPE: <span class=\"hl\">NONE</span>");
+    toast("Cape removed.");
+  }
 }
 
-/* a cape PNG from the player's disk always works - no host can block it */
+/* an uploaded PNG can never be blocked by a host */
 function loadCapeFile(file) {
   if (!file) return;
   const reader = new FileReader();
@@ -1286,79 +1248,6 @@ function applyCapeImage(im, name) {
   toast("Cape: " + (name || "Uploaded cape") + ". It will be on your back in game.");
 }
 
-function filterCapes() {
-  const q = ($("cape-search").value || "").trim().toLowerCase();
-  CAPE_GRID.querySelectorAll(".cape-card").forEach(card => {
-    if (!card.dataset.cape) { card.style.display = ""; return; }          // "None" always stays
-    const hit = !q || card.dataset.cape.toLowerCase().indexOf(q) !== -1 ||
-                (card.title || "").toLowerCase().indexOf(q) !== -1;
-    card.style.display = hit ? "" : "none";
-  });
-}
-
-function renderCapes() {
-  CAPE_GRID.innerHTML = "";
-  capeLabel(null);
-  CAPES.forEach(c => capeLabel(c));
-  markCape();
-  filterCapes();
-}
-
-/* the pixels have to be read back, so the texture must load CORS-clean */
-async function wearCape(cape) {
-  if (capeBusy) return;
-  capeBusy = true;
-  try {
-    if (!cape) {
-      capeStore.clear("capeName"); capeStore.clear("capeData"); capeStore.clear("capePreset");
-      capeSaved();
-      setStat("CAPE: <span class=\"hl\">NONE</span>");
-      toast("Cape removed.");
-      return;
-    }
-    if (!cape.capeUrl) { toast("That cape has no texture to copy — it only exists in Dungeons.", true); return; }
-    setStat("FETCHING CAPE…");
-    const im = await loadImgCors(cape.capeUrl);
-    applyCapeImage(im, cape.name || "Cape");
-  } catch (e) {
-    toast("MC-Craft does not let other sites read that texture. Use a built-in cape above, or upload the PNG.", true, 7000);
-    setStat("CAPE: <span class=\"hl\">BLOCKED</span>");
-  } finally {
-    capeBusy = false;
-  }
-}
-
-async function loadCapes() {
-  if (CAPES.length || capeLoading) return;
-  capeLoading = true;
-  setStat("LOADING CAPES…");
-  try {
-    const r = await fetch(CAPE_API, { headers: { Accept: "application/json" } });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const data = await r.json();
-    CAPES = (data && data.capes ? data.capes : []).filter(c => c && (c.capeUrl || c.thumbnailUrl));
-    renderCapes();
-    setStat("CAPES: <span class=\"hl\">" + CAPES.length + "</span> · MC-CRAFT");
-  } catch (e) {
-    CAPE_GRID.innerHTML = "";
-    const note = document.createElement("div");
-    note.className = "cape-err";
-    note.textContent = "Could not load the cape list from MC-Craft (" + (e.message || "offline") +
-                       "). Check your connection and reload the Wardrobe.";
-    CAPE_GRID.appendChild(note);
-    setStat("CAPES: <span class=\"hl\">OFFLINE</span>");
-  } finally {
-    capeLoading = false;
-  }
-}
-
-/* only fetch the list once the section is actually on screen */
-function startCapes() {
-  if (capesStarted) return;
-  capesStarted = true;
-  loadCapes();
-}
-$("cape-search").addEventListener("input", filterCapes);
 $("cape-upload").onclick = () => $("cape-input").click();
 $("cape-input").addEventListener("change", e => {
   const f = e.target.files && e.target.files[0];
@@ -1367,14 +1256,6 @@ $("cape-input").addEventListener("change", e => {
 });
 renderBuiltins();
 markCape();
-if ("IntersectionObserver" in window) {
-  const io = new IntersectionObserver(entries => {
-    if (entries.some(e => e.isIntersecting)) { io.disconnect(); startCapes(); }
-  }, { root: null, rootMargin: "200px" });
-  io.observe($("sec-capes"));
-} else {
-  startCapes();
-}
 
 /* ---------- boot ---------- */
 loadFeed(false);
