@@ -122,6 +122,7 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'packs.js'), 'utf8'),
 const P = vm.runInContext('EaglerPacks', sandbox);
 
 const DEFAULT_DB = P._defaultDatabase;
+const PLATFORM_1122_DB = '_net_lax1dude_eaglercraft_v1_8_internal_PlatformFilesystem_1_12_2_resourcePacks';
 const FORK_DB = '_net_eymnemswmc_eaglercraft_v1_8_internal_PlatformFilesystem_1_8_8_resourcePacks';
 
 const openDb = name => new Promise((res, rej) => {
@@ -162,11 +163,18 @@ const writeOpts = (key, text) => store.set(key, zlib.gzipSync(Buffer.from(text, 
   check('26.2 keeps the default namespace', P.nsFor('26.2-wasm') === '_eaglercraftX', P.nsFor('26.2-wasm'));
   check('1.8.8 keeps the default namespace', P.nsFor('1.8.8') === '_eaglercraftX', P.nsFor('1.8.8'));
   check('1.20.6 is not rejected any more', P.packVersions().some(v => v.id === '1.20.6-wasm'));
+  check('the 1.12.2 line is its own platform folder',
+    P.platformFor('1.12.2') === '1_12_2' && P.platformFor('1.12.2-wasm') === '1_12_2', P.platformFor('1.12.2'));
+  check('everything else uses the 1_8_8 folder',
+    P.platformFor('1.8.8') === '1_8_8' && P.platformFor('26.2-wasm') === '1_8_8' && P.platformFor('1.21.11') === '1_8_8');
 
   /* ---- install into a fresh browser ---- */
   const res = await P.install(ab(ZIP), 'Natural Textures.zip', ['1.8.8', '26.2-wasm', '1.20.6-wasm']);
   check('install keeps the pack name', res.name === 'Natural Textures', res.name);
-  check('a fresh browser gets the shared folder', res.databases.length === 1 && res.databases[0].db === DEFAULT_DB, res.databases.map(d => d.db).join(','));
+  check('a fresh browser gets both platform folders', res.databases.length === 2 &&
+    res.databases[0].db === DEFAULT_DB && res.databases[1].db === PLATFORM_1122_DB,
+    res.databases.map(d => d.db).join(','));
+  check('the 1.12.2 folder really was created', (await sandbox.indexedDB.databases()).some(d => d.name === PLATFORM_1122_DB));
 
   const db = await openDb(DEFAULT_DB);
   const rows = await rowsOf(db);
@@ -177,7 +185,7 @@ const writeOpts = (key, text) => store.set(key, zlib.gzipSync(Buffer.from(text, 
 
   const mcRow = rows.find(r => r.path === 'resourcepacks/Natural Textures/pack.mcmeta');
   const mc = JSON.parse(Buffer.from(mcRow.data).toString('utf8'));
-  check('pack_format is forced to 1, so 1.8.8 never asks', mc.pack.pack_format === 1, mc.pack.pack_format);
+  check('the pack keeps the format it declares', mc.pack.pack_format === 22, mc.pack.pack_format);
   check('the original description survives', mc.pack.description === 'Clean blocks, no grid lines.', String(mc.pack.description));
   check('the zip\'s own pack.mcmeta is not written twice',
     paths.filter(p => p.endsWith('pack.mcmeta')).length === 1, paths.filter(p => p.endsWith('pack.mcmeta')).join(','));
@@ -190,8 +198,8 @@ const writeOpts = (key, text) => store.set(key, zlib.gzipSync(Buffer.from(text, 
 
   /* ---- options ---- */
   const x = optsText('_eaglercraftX.g');
-  check('1.8.8/26.2 are switched on', x.indexOf('resourcePacks:["Natural Textures"]') !== -1, x.replace(/\n/g, ' ⏎ '));
-  check('and marked loadable-anyway', x.indexOf('incompatibleResourcePacks:["Natural Textures"]') !== -1, x.replace(/\n/g, ' ⏎ '));
+  check('1.8.8/26.2 are switched on', x.indexOf('resourcePacks:["Natural Textures","file/Natural Textures.zip"]') !== -1, x.replace(/\n/g, ' ⏎ '));
+  check('and marked loadable-anyway', x.indexOf('incompatibleResourcePacks:["Natural Textures","file/Natural Textures.zip"]') !== -1, x.replace(/\n/g, ' ⏎ '));
   check('1.20.6 fell back to the default namespace too', /Natural Textures/.test(x));
   check('readEnabled agrees', JSON.stringify(await P.readEnabled('26.2-wasm')) === '["Natural Textures"]');
   check('the launcher remembers the intent',
@@ -203,7 +211,7 @@ const writeOpts = (key, text) => store.set(key, zlib.gzipSync(Buffer.from(text, 
   const back = await P.ensureForLaunch('1.8.8');
   check('the launcher puts it back before launch', JSON.stringify(back.applied) === '["Natural Textures"]', JSON.stringify(back));
   const after = optsText('_eaglercraftX.g');
-  check('the pack is on again', after.indexOf('resourcePacks:["Natural Textures"]') !== -1, after.replace(/\n/g, ' ⏎ '));
+  check('the pack is on again', after.indexOf('resourcePacks:["Natural Textures","file/Natural Textures.zip"]') !== -1, after.replace(/\n/g, ' ⏎ '));
   check('and the other settings survived', after.indexOf('fov:0.5') === 0 && after.indexOf('lastServer:') !== -1);
 
   /* ---- a pack the client knows nothing about ---- */
@@ -231,9 +239,9 @@ const writeOpts = (key, text) => store.set(key, zlib.gzipSync(Buffer.from(text, 
     r.onerror = () => rej3(r.error);
   });
   const dbs = await P.databasesWithPacks();
-  check('a fork\'s pack folder is picked up too', dbs.length === 2 && dbs[0] === DEFAULT_DB, dbs.join(' , '));
+  check('a fork\'s pack folder is picked up too', dbs.length === 3 && dbs[0] === DEFAULT_DB, dbs.join(' , '));
   const res3 = await P.install(ab(ZIP), 'Fork Pack.zip', ['1.8.8']);
-  check('and the pack is written into both', res3.databases.length === 2, res3.databases.map(d => d.db).join(' , '));
+  check('and the pack is written into every folder', res3.databases.length === 3, res3.databases.map(d => d.db).join(' , '));
 
   /* ---- a store that cannot be opened is skipped, not fatal ---- */
   const broken = '_net_someone_eaglercraft_1_8_internal_PlatformFilesystem_1_8_8_resourcepacks';
@@ -244,7 +252,7 @@ const writeOpts = (key, text) => store.set(key, zlib.gzipSync(Buffer.from(text, 
     r.onerror = () => res4();
   });
   const res4 = await P.install(ab(ZIP), 'Skipped.zip', ['1.8.8']);
-  check('a foreign database is skipped, the rest still install', res4.skipped.indexOf(broken) !== -1 && res4.databases.length === 2,
+  check('a foreign database is skipped, the rest still install', res4.skipped.indexOf(broken) !== -1 && res4.databases.length === 3,
     'skipped: ' + res4.skipped.length + ', wrote: ' + res4.databases.length);
 
   /* ---- a pack with no pack.mcmeta at all ---- */
@@ -272,7 +280,7 @@ const writeOpts = (key, text) => store.set(key, zlib.gzipSync(Buffer.from(text, 
   const res6 = await P.install(ab(ZIP), 'File Options.zip', ['1.8.8']);
   const forkText = Buffer.from((await rowsOf(forkDb)).find(r => r.path === 'options.txt').data).toString('utf8');
   check('a client that keeps options in a file gets it patched too',
-    forkText.indexOf('resourcePacks:["File Options"]') !== -1 && forkText.indexOf('fov:0.5') === 0, forkText.replace(/\n/g, ' ⏎ '));
+    forkText.indexOf('resourcePacks:["File Options","file/File Options.zip"]') !== -1 && forkText.indexOf('fov:0.5') === 0, forkText.replace(/\n/g, ' ⏎ '));
   check('and the install says so', res6.databases.some(d => d.optionsFile));
 
   /* ---- dangling manifest entries are dropped ---- */
@@ -309,6 +317,51 @@ const writeOpts = (key, text) => store.set(key, zlib.gzipSync(Buffer.from(text, 
   const left = (await rowsOf(db2)).map(r => r.path);
   check('remove deletes the folder', !left.some(p => p.indexOf('resourcepacks/No Meta/') === 0));
   check('remove forgets the intent as well', P.wantFor('1.8.8').indexOf('No Meta') === -1);
+
+  /* ---- a pack installed for one build stays with that build ---- */
+  const res7 = await P.install(ab(ZIP), 'Only For One Twelve.zip', ['1.12.2']);
+  check('the install says which builds own it', JSON.stringify(res7.owners) === '["1.12.2"]', JSON.stringify(res7.owners));
+  check('ownership is remembered', P.ownedBy('1.12.2').indexOf('Only For One Twelve') !== -1, JSON.stringify(P.ownedBy('1.12.2')));
+  check('a build that did not get it does not own it', P.ownedBy('1.8.8').indexOf('Only For One Twelve') === -1);
+
+  const storeDb = await openDb(DEFAULT_DB);
+  const zipRow = (await rowsOf(storeDb)).find(r => r.path === 'resourcepacks/Only For One Twelve.zip');
+  check('the zip itself is stored, for the builds that read zips', !!zipRow && zipRow.data.byteLength === ZIP.length,
+    zipRow && zipRow.data.byteLength);
+
+  writeOpts('_eaglercraft_1.12.g', 'resourcePacks:["file/Only For One Twelve.zip"]\nincompatibleResourcePacks:[]');
+  check('a "file/<x>.zip" id reads back as the folder name',
+    JSON.stringify(await P.readEnabled('1.12.2')) === '["Only For One Twelve"]',
+    JSON.stringify(await P.readEnabled('1.12.2')));
+
+  /* 1.8.8 launches: a 1.12.2 pack is not in its list at all */
+  const hid = await P.ensureForLaunch('1.8.8');
+  check('launching another build parks the pack', hid.hidden.indexOf('Only For One Twelve') !== -1, JSON.stringify(hid.hidden));
+  const parked = await rowsOf(storeDb);
+  check('the parked pack keeps its files but its pack.mcmeta is put away',
+    parked.some(r => r.path === 'resourcepacks/Only For One Twelve/pack.mcmeta.potato') &&
+    !parked.some(r => r.path === 'resourcepacks/Only For One Twelve/pack.mcmeta'));
+  const mf188 = (await manifestOf(storeDb)).map(e => e.folder);
+  check('1.8.8 does not list it', mf188.indexOf('Only For One Twelve') === -1, mf188.join(','));
+  check('1.8.8 still lists its own packs', mf188.indexOf('Natural Textures') !== -1 || mf188.indexOf('Natural Textures-') !== -1, mf188.join(','));
+
+  /* 1.12.2 launches: its pack comes back */
+  const back2 = await P.ensureForLaunch('1.12.2');
+  check('launching the owner puts it back', back2.shown.indexOf('Only For One Twelve') !== -1, JSON.stringify(back2.shown));
+  const restored = await rowsOf(storeDb);
+  check('its pack.mcmeta is back', restored.some(r => r.path === 'resourcepacks/Only For One Twelve/pack.mcmeta'));
+  check('and so is its manifest entry', (await manifestOf(storeDb)).some(e => e.folder === 'Only For One Twelve'));
+  const on12 = optsText('_eaglercraft_1.12.g');
+  check('the pack is on in the options again under both of its names',
+    on12.indexOf('"Only For One Twelve"') !== -1 && on12.indexOf('"file/Only For One Twelve.zip"') !== -1 &&
+    on12.indexOf('incompatibleResourcePacks:["Only For One Twelve","file/Only For One Twelve.zip"]') !== -1,
+    on12.replace(/\n/g, ' ⏎ '));
+
+  /* ---- removing ---- */
+  await P.removePack(DEFAULT_DB, 'Only For One Twelve');
+  const afterRemove = await rowsOf(storeDb);
+  check('removing a pack takes its zip copy too', !afterRemove.some(r => r.path === 'resourcepacks/Only For One Twelve.zip'));
+  check('and forgets who owned it', P.ownedBy('1.12.2').indexOf('Only For One Twelve') === -1, JSON.stringify(P.ownedBy('1.12.2')));
 
   /* ---- junk ---- */
   let err = null;

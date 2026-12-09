@@ -8,12 +8,23 @@
   _net_lax1dude_eaglercraft_v1_8_internal_PlatformFilesystem_<platform>_resourcePacks
        and 1.8.8, 1.21.11 and 26.2 all use <platform> = 1_8_8 — it is the
        same folder for every build on that platform, not one per version.
+       The 1.12.2 line is the exception: its bundle says
+       "..._PlatformFilesystem_1_12_2_", so it opens a *different* database
+       that a browser which has never run that build does not have yet. Every
+       install therefore writes into both platform databases (creating the
+       missing one), which is why a 1.12.2 pack used to install "fine" and
+       then never appear.
      - One object store, "filesystem", keyPath ["path"] (compound, so
        records are looked up as ["some/path"]), record { path, data }.
      - Packs sit under "resourcepacks/<folder>/…" and are listed in
        "resourcepacks/manifest.json" as
        { folder, name, timestamp, domains: [] }.
        (EaglerFolderResourcePack.importResourcePack)
+     - A copy of the zip itself is kept at "resourcepacks/<folder>.zip": the
+       newer wasm build (26.x) has no manifest.json at all — it discovers
+       packs by scanning the folder for pack.mcmeta, and its options refer to
+       packs as "file/<name>.zip". Both layouts are written so one install
+       covers both generations.
 
    Which packs are switched ON is per build: an options blob in
    localStorage["<namespace>.g"] = base64(gzip(options.txt)) with the line
@@ -30,9 +41,11 @@
    uses whatever "<ns>.g" key it has already left in localStorage, and only
    then the platform default _eaglercraftX.
 
-   Because the folder is shared, installing writes once per database the
-   browser actually has; the picker then only decides which builds start
-   with the pack switched on.
+   Because the folder is shared, every build on the platform sees every pack
+   stored there — which is how "I installed 1 pack for 1.8.8 and three others
+   for other versions, and 1.8.8 had all of them" happens. Which build a pack
+   belongs to is therefore recorded here (potatoPacksOwned) and enforced in
+   the client at launch: see syncVisibility().
    ============================================================ */
 
 const EaglerPacks = (function () {
@@ -43,22 +56,54 @@ const EaglerPacks = (function () {
 
   const DB_PREFIX = '_net_lax1dude_eaglercraft_v1_8_internal_PlatformFilesystem_';
   const DB_SUFFIX = '_resourcePacks';
-  const DEFAULT_DB = DB_PREFIX + '1_8_8' + DB_SUFFIX;
+  /* the platform folders that ship in this launcher; a database that does not
+     exist yet is created on install, because the build that reads it would
+     otherwise open an empty one */
+  const PLATFORMS = ['1_8_8', '1_12_2'];
+  const DEFAULT_PLATFORM = '1_8_8';
+  const DEFAULT_DB = DB_PREFIX + DEFAULT_PLATFORM + DB_SUFFIX;
   const STORE = 'filesystem';
   const RP = 'resourcepacks';
   const MANIFEST_PATH = RP + '/manifest.json';
+  const HIDDEN_MC = 'pack.mcmeta.potato';
 
-  /* ---------- one pack folder, not one per version ----------
-     1.8.8, 1.21.11 and 26.2 all ship the same platform class, so they all
-     open `..._PlatformFilesystem_1_8_8_resourcePacks` (checked by unpacking
-     each bundle). Only a few forks differ — the "Modern Client" build has
-     _1_12_2_ instead — so rather than guessing per build we ask the browser
-     which *_resourcePacks databases exist and write into all of them. A
-     build that has never run has no database yet, so a fresh browser gets
-     the 1_8_8 one, which is what almost everything opens. */
+  /* ---------- which pack folder a build opens ----------
+
+     Both are read out of the shipped bundles: 1.8.8, 1.21.11 and the 26.x
+     wasm all name "..._PlatformFilesystem_1_8_8_"; the 1.12.2 line names
+     "..._1_12_2_". We do not need this to be exact — installs go into both —
+     but the 1.12.2 one is newer than the fixed 1_8_8 default and is where that
+     generation looks first. */
+  function platformFor(versionId) {
+    const id = String(versionId || '');
+    if (/1[._]12/.test(id)) return '1_12_2';
+    let label = '';
+    try {
+      const v = catalogById(id);
+      if (v) label = String(v.name || '') + ' ' + String(v.label || '');
+    } catch (e) {}
+    if (/1[._]12/.test(label)) return '1_12_2';
+    return DEFAULT_PLATFORM;
+  }
+
+  function dbFor(platform) {
+    return DB_PREFIX + platform + DB_SUFFIX;
+  }
+
+  /* ---------- the databases to write into ----------
+     Every platform database we know about, plus any other client's pack
+     database the browser already has (forks keep their own prefix), so a pack
+     lands wherever some build might look for it. Missing ones are created by
+     openFs(); they are inert until that build runs. */
   function databasesWithPacks() {
+    const defaults = PLATFORMS.map(dbFor);
     return new Promise(resolve => {
-      const fallback = () => resolve([DEFAULT_DB]);
+      const finish = found => {
+        const out = defaults.slice();
+        (found || []).forEach(n => { if (typeof n === 'string' && out.indexOf(n) === -1) out.push(n); });
+        resolve(out);
+      };
+      const fallback = () => finish([]);
       try {
         if (!indexedDB || typeof indexedDB.databases !== 'function') return fallback();
         const req = indexedDB.databases();
@@ -69,11 +114,8 @@ const EaglerPacks = (function () {
             /* any client's pack folder, not just this package's: forks keep
                their own prefix (_net_…_eaglercraft_…_resourcePacks) and a pack
                written only into the lax1dude one would be invisible to them */
-            .filter(n => typeof n === 'string' && /_resourcepacks$/i.test(n))
-            /* the 1_8_8 folder first — it is the one every build on this
-               platform opens */
-            .sort((a, b) => (b === DEFAULT_DB) - (a === DEFAULT_DB));
-          resolve(names.length ? names : [DEFAULT_DB]);
+            .filter(n => typeof n === 'string' && /_resourcepacks$/i.test(n));
+          finish(names);
         }).catch(fallback);
       } catch (e) { fallback(); }
     });
@@ -235,6 +277,56 @@ const EaglerPacks = (function () {
     });
   }
 
+  /* every path in the store, without dragging the pack bytes along: a launch
+     re-checks storage, and loading a 200 MB pack just to list it is silly */
+  function allPaths(db) {
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(STORE, 'readonly');
+      let req;
+      try { req = t.objectStore(STORE).getAllKeys(); } catch (e) { resolve([]); return; }
+      req.onsuccess = () => {
+        const out = [];
+        (req.result || []).forEach(k => {
+          if (Array.isArray(k)) { if (typeof k[0] === 'string') out.push(k[0]); }
+          else if (typeof k === 'string') out.push(k);
+        });
+        resolve(out);
+      };
+      req.onerror = () => reject(req.error || new Error('read failed'));
+    });
+  }
+
+  function readRow(db, p) {
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(STORE, 'readonly');
+      const req = t.objectStore(STORE).get([p]);
+      req.onsuccess = () => {
+        const v = req.result;
+        resolve(v ? { path: v.path, data: v.data } : null);
+      };
+      req.onerror = () => reject(req.error || new Error('read failed'));
+    });
+  }
+
+  /* the pack folders that exist in one database, and whether each still has a
+     readable pack.mcmeta or is parked under the hidden name */
+  function foldersIn(paths) {
+    const map = Object.create(null);
+    const order = [];
+    for (let i = 0; i < paths.length; i++) {
+      const m = /^resourcepacks\/([^/]+)\/(.+)$/.exec(paths[i]);
+      if (!m) continue;
+      const folder = m[1];
+      const rest = m[2];
+      let info = map[folder];
+      if (!info) { info = map[folder] = { folder: folder, mc: false, hidden: false, icon: false }; order.push(folder); }
+      if (rest === 'pack.mcmeta') info.mc = true;
+      else if (rest === HIDDEN_MC) info.hidden = true;
+      else if (rest === 'pack.png') info.icon = true;
+    }
+    return order.map(f => map[f]);
+  }
+
   function putRows(db, rows) {
     return new Promise((resolve, reject) => {
       const t = db.transaction(STORE, 'readwrite');
@@ -343,17 +435,26 @@ const EaglerPacks = (function () {
   function parseManifest(rows) {
     for (let i = 0; i < rows.length; i++) {
       if (rows[i].path !== MANIFEST_PATH || !rows[i].data) continue;
-      try {
-        const json = JSON.parse(decodeUtf8(rows[i].data));
-        if (Array.isArray(json.resourcePacks)) return json.resourcePacks.filter(e => e && e.folder);
-      } catch (e) {}
+      return entriesOf(rows[i].data);
     }
     return [];
   }
 
+  function parseManifestRow(row) {
+    return row && row.path === MANIFEST_PATH && row.data ? entriesOf(row.data) : [];
+  }
+
+  function entriesOf(data) {
+    try {
+      const json = JSON.parse(decodeUtf8(data));
+      if (Array.isArray(json.resourcePacks)) return json.resourcePacks.filter(e => e && e.folder);
+    } catch (e) {}
+    return [];
+  }
+
   /** Every pack installed anywhere, de-duplicated by folder name. */
-  async function listPacks() {
-    const dbs = await databasesWithPacks();
+  async function listPacks(databases) {
+    const dbs = databases || await databasesWithPacks();
     const seen = {};
     const out = [];
     for (let i = 0; i < dbs.length; i++) {
@@ -375,7 +476,22 @@ const EaglerPacks = (function () {
   const RP_LINE = 'resourcePacks:';
   const INCOMPAT_LINE = 'incompatibleResourcePacks:';
 
+  /* The two names one pack can have in a client's options: the folder name
+     every 1.8.8-lineage build uses, and "file/<name>.zip", which is how the
+     newer wasm builds name a pack that is a zip. Whichever one a build reads,
+     the pack is on; the spelling it does not understand is dropped by the
+     client itself ("Removed resource pack {} from options because it doesn't
+     seem to exist anymore"), so writing both is safe. */
+  function packIds(folder) {
+    return [folder, 'file/' + folder + '.zip'];
+  }
+
+  function folderOfId(id) {
+    return String(id).replace(/^file\//, '').replace(/\.zip$/i, '');
+  }
+
   function patchOptions(text, folder, on) {
+    const ids = Array.isArray(folder) ? folder.filter(x => typeof x === 'string') : [String(folder)];
     const lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
 
     const edit = (prefix, add) => {
@@ -389,9 +505,8 @@ const EaglerPacks = (function () {
           if (Array.isArray(parsed)) list = parsed.filter(x => typeof x === 'string');
         } catch (e) {}
       }
-      const has = list.indexOf(folder) !== -1;
-      if (add && !has) list.push(folder);
-      if (!add && has) list = list.filter(x => x !== folder);
+      if (add) ids.forEach(id => { if (list.indexOf(id) === -1) list.push(id); });
+      else list = list.filter(x => ids.indexOf(x) === -1);
       const line = prefix + JSON.stringify(list);
       if (at >= 0) lines[at] = line;
       else if (add || list.length) lines.push(line);
@@ -453,26 +568,216 @@ const EaglerPacks = (function () {
     return list;
   }
 
+  /* ---------- which build a pack belongs to ----------
+
+     Storage is shared, so "installed" cannot answer "whose pack is this". That
+     is recorded here: install() claims the pack for the builds the user ticked,
+     and switching a pack on for a build claims it there too. A pack nobody has
+     claimed (everything installed before this existed) is left visible
+     everywhere, as before. */
+
+  const OWNED_KEY = 'potatoPacksOwned';
+
+  function readOwned() {
+    try {
+      const raw = localStorage.getItem(OWNED_KEY);
+      const json = raw ? JSON.parse(raw) : null;
+      return json && typeof json === 'object' && !Array.isArray(json) ? json : {};
+    } catch (e) { return {}; }
+  }
+
+  function writeOwned(map) {
+    try { localStorage.setItem(OWNED_KEY, JSON.stringify(map)); } catch (e) {}
+  }
+
+  function ownedBy(versionId) {
+    const list = readOwned()[versionId];
+    return Array.isArray(list) ? list.filter(x => typeof x === 'string') : [];
+  }
+
+  function setOwned(versionId, folder, on) {
+    const map = readOwned();
+    const list = ownedBy(versionId).filter(x => x !== folder);
+    if (on) list.push(folder);
+    if (list.length) map[versionId] = list; else delete map[versionId];
+    writeOwned(map);
+    return list;
+  }
+
+  /** Every build that has claimed this pack. */
+  function ownerBuilds(folder) {
+    const map = readOwned();
+    return Object.keys(map).filter(id => Array.isArray(map[id]) && map[id].indexOf(folder) !== -1);
+  }
+
+  function forgetOwnership(folder) {
+    const map = readOwned();
+    let touched = false;
+    Object.keys(map).forEach(id => {
+      if (!Array.isArray(map[id]) || map[id].indexOf(folder) === -1) return;
+      const list = map[id].filter(x => x !== folder);
+      if (list.length) map[id] = list; else delete map[id];
+      touched = true;
+    });
+    if (touched) writeOwned(map);
+  }
+
+  /* ---------- keeping a build's packs its own ----------
+
+     Both generations of client read the same pack folder, so a pack installed
+     for one build is listed by all of them — "I installed 1 pack for 1.8.8 and
+     three others for other versions, and 1.8.8 had all of them". Two small,
+     reversible edits hide the packs that belong to other builds:
+
+       - the 1.8.8 / 1.12.2 / 1.21.11 line lists packs from
+         resourcepacks/manifest.json, so that file is rewritten for the build
+         that is about to open;
+       - the 26.x wasm build has no manifest at all and scans the folder for
+         pack.mcmeta, so a pack belonging to another build has that one file
+         parked as "pack.mcmeta.potato" instead.
+
+     Nothing is ever deleted, a pack claimed by no build is left untouched, and
+     every launch re-runs this for itself, so a pack can never stay hidden. */
+
+  async function hidePack(db, info) {
+    if (!info.mc) return false;
+    const row = await readRow(db, RP + '/' + info.folder + '/pack.mcmeta');
+    if (!row || !row.data) return false;
+    await putRows(db, [{ path: RP + '/' + info.folder + '/' + HIDDEN_MC, data: wrapBuffer(row.data) }]);
+    await deleteRows(db, [RP + '/' + info.folder + '/pack.mcmeta']);
+    return true;
+  }
+
+  async function showPack(db, info) {
+    if (info.mc || !info.hidden) return false;
+    const row = await readRow(db, RP + '/' + info.folder + '/' + HIDDEN_MC);
+    if (!row || !row.data) return false;
+    await putRows(db, [{ path: RP + '/' + info.folder + '/pack.mcmeta', data: wrapBuffer(row.data) }]);
+    await deleteRows(db, [RP + '/' + info.folder + '/' + HIDDEN_MC]);
+    return true;
+  }
+
+  function deleteRows(db, paths) {
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(STORE, 'readwrite');
+      const store = t.objectStore(STORE);
+      paths.forEach(p => store.delete([p]));
+      t.oncomplete = () => resolve(true);
+      t.onerror = () => reject(t.error || new Error('delete failed'));
+    });
+  }
+
   /**
-   * Put every pack this build should start with back into its options blob.
+   * Make one build's storage show exactly that build's packs.
+   * `visible` is the set it may see; everything else that some *other* build
+   * has claimed is hidden from it.
+   */
+  async function syncVisibility(versionId, databases) {
+    const visible = {};
+    ownedBy(versionId).forEach(f => { visible[f] = true; });
+    wantFor(versionId).forEach(f => { visible[f] = true; });
+
+    const dbs = databases || await databasesWithPacks();
+    const out = { version: versionId, visible: Object.keys(visible), hidden: [], shown: [], databases: [] };
+    for (let i = 0; i < dbs.length; i++) {
+      let db;
+      try { db = await openFs(dbs[i]); } catch (e) { continue; }
+      try {
+        const folders = foldersIn(await allPaths(db));
+        const shownEntries = [];
+        for (let j = 0; j < folders.length; j++) {
+          const info = folders[j];
+          const mine = !!visible[info.folder];
+          if (mine) {
+            if (await showPack(db, info)) {
+              info.mc = true; info.hidden = false;
+              if (out.shown.indexOf(info.folder) === -1) out.shown.push(info.folder);
+            }
+            shownEntries.push(info.folder);
+          } else if (ownerBuilds(info.folder).length) {
+            /* another build's pack: not in this one's list */
+            if (await hidePack(db, info)) {
+              info.mc = false; info.hidden = true;
+              if (out.hidden.indexOf(info.folder) === -1) out.hidden.push(info.folder);
+            }
+          } else {
+            /* nobody claimed it — leave it exactly as it was */
+            if (info.mc || info.hidden) shownEntries.push(info.folder);
+          }
+        }
+        await writeManifest(db, folders, shownEntries);
+        out.databases.push(dbs[i]);
+      } catch (e) {
+        /* a locked or foreign database is not worth failing a launch over */
+      } finally {
+        db.close();
+      }
+    }
+    return out;
+  }
+
+  /* The manifest the older builds read. Only the packs in `shown` are listed,
+     and an entry whose folder has no files behind it is dropped, because that
+     is what makes the client throw while building its pack list. */
+  async function writeManifest(db, folders, shown) {
+    const present = Object.create(null);
+    folders.forEach(info => {
+      if (info.mc || info.hidden) present[info.folder] = info;
+    });
+    const old = parseManifestRow(await readRow(db, MANIFEST_PATH));
+    const byFolder = Object.create(null);
+    old.forEach(e => { byFolder[e.folder] = e; });
+
+    const list = [];
+    shown.forEach(folder => {
+      if (!present[folder]) return;
+      const entry = byFolder[folder];
+      list.push(entry
+        ? { folder: folder, name: entry.name || folder, timestamp: entry.timestamp || Date.now(), domains: entry.domains || ['minecraft'] }
+        : { folder: folder, name: folder, timestamp: Date.now(), domains: ['minecraft'] });
+    });
+    await putRows(db, [{
+      path: MANIFEST_PATH,
+      data: encodeUtf8(JSON.stringify({ resourcePacks: list })).buffer
+    }]);
+    return list;
+  }
+
+  /**
+   * Put every pack this build should start with back into its options blob and
+   * hide the packs that belong to other builds.
    * Called from the launcher right before the game opens, so a client that
    * saved a trimmed list last time does not get to keep it.
    */
   async function ensureForLaunch(versionId) {
+    const out = { version: versionId, applied: [], missing: [], hidden: [] };
+    const databases = await databasesWithPacks();
+
+    /* whatever is switched on in this build right now is its own: that is how
+       packs installed before ownership existed end up with an owner */
+    let onNow = [];
+    try { onNow = await readEnabled(versionId); } catch (e) { onNow = []; }
+    let have = [];
+    try { have = (await listPacks(databases)).map(p => p.folder); } catch (e) { have = []; }
+    if (have.length) {
+      onNow.forEach(folder => { if (have.indexOf(folder) !== -1) setOwned(versionId, folder, true); });
+    }
+
     const want = wantFor(versionId);
-    const out = { version: versionId, applied: [], missing: [] };
-    if (!want.length) return out;
-
-    let have = null;
-    try { have = (await listPacks()).map(p => p.folder); } catch (e) { have = null; }
-    if (have && !have.length) return out;   // nothing stored yet: leave the blob alone
-
     for (let i = 0; i < want.length; i++) {
       const folder = want[i];
-      if (have && have.indexOf(folder) === -1) { out.missing.push(folder); continue; }
+      if (have.length && have.indexOf(folder) === -1) { out.missing.push(folder); continue; }
       try { await setEnabled(versionId, folder, true, true); out.applied.push(folder); }
       catch (e) { out.missing.push(folder); }
     }
+
+    try {
+      const scoped = await syncVisibility(versionId, databases);
+      out.hidden = scoped.hidden;
+      out.shown = scoped.shown;
+      out.visible = scoped.visible;
+    } catch (e) { /* never block a launch over the pack list */ }
+
     return out;
   }
 
@@ -485,10 +790,18 @@ const EaglerPacks = (function () {
     const lines = text.split(/\r?\n/);
     for (let i = 0; i < lines.length; i++) {
       if (lines[i].indexOf(RP_LINE) !== 0) continue;
+      let list = [];
       try {
         const parsed = JSON.parse(lines[i].slice(RP_LINE.length));
-        return Array.isArray(parsed) ? parsed.filter(x => typeof x === 'string') : [];
+        if (Array.isArray(parsed)) list = parsed.filter(x => typeof x === 'string');
       } catch (e) { return []; }
+      /* "file/<folder>.zip" is the same pack as "<folder>" */
+      const out = [];
+      list.forEach(id => {
+        const folder = folderOfId(id);
+        if (folder && out.indexOf(folder) === -1) out.push(folder);
+      });
+      return out;
     }
     return [];
   }
@@ -504,7 +817,7 @@ const EaglerPacks = (function () {
       /* never clobber a blob we cannot read back */
       text = decodeUtf8(await gunzipBytes(base64ToBytes(raw)));
     }
-    const next = patchOptions(text, folder, on);
+    const next = patchOptions(text, packIds(folder), on);
     localStorage.setItem(key, bytesToBase64(await gzipBytes(encodeUtf8(next))));
     return next;
   }
@@ -514,11 +827,13 @@ const EaglerPacks = (function () {
      A pack whose pack.mcmeta is missing or unparseable makes the client throw
      while it builds its pack list, and 1.8.8 answers that by dropping *every*
      selected pack ("Caught error loading resourcepacks, removing all selected
-     resourcepacks"). So the copy we write always has a valid one, and its
-     pack_format is forced to 1 — the format 1.8.8 keeps without consulting the
-     incompatible list at all. The other direction ("pack is for a newer
-     version") is covered by listing the folder in incompatibleResourcePacks,
-     which is the client's own load-anyway override. */
+     resourcepacks"). So the copy we write always has a valid one, always with
+     a pack_format — the pack's own when it declares one, 1 when it does not.
+
+     Whichever format it ends up with, whether the build agrees with it or not
+     is handled by listing the folder in incompatibleResourcePacks: that is the
+     client's own "load it anyway" override, so a pack for a newer (26.x) or
+     older (1.8.8) version is forced on regardless. */
 
   function mcmetaFor(entries, prefixLen, displayName) {
     let index = -1;
@@ -535,7 +850,10 @@ const EaglerPacks = (function () {
 
     if (!json.pack || typeof json.pack !== 'object' || Array.isArray(json.pack)) json.pack = {};
     const hadFormat = json.pack.pack_format;
-    json.pack.pack_format = 1;
+    /* keep what the pack says about itself; only invent a format when there is
+       none, because a missing one is the case the clients actually hate */
+    const declared = typeof hadFormat === 'number' && hadFormat > 0 && hadFormat % 1 === 0;
+    if (!declared) json.pack.pack_format = 1;
     if (!json.pack.description) json.pack.description = { text: displayName, color: 'white' };
 
     return {
@@ -557,7 +875,7 @@ const EaglerPacks = (function () {
     try { text = decodeUtf8(row.data); } catch (e) { return false; }
     /* not an options file at all (binary, gzipped, …) — leave it alone */
     if (!/^(?:[A-Za-z0-9_.]+:[^\n]*\n?){2,}$/.test(text)) return false;
-    const next = patchOptions(text, folder, on);
+    const next = patchOptions(text, packIds(folder), on);
     if (next === text) return false;
     await putRows(db, [{ path: 'options.txt', data: encodeUtf8(next).buffer }]);
     return true;
@@ -587,6 +905,25 @@ const EaglerPacks = (function () {
     const skipped = [];
     let lastError = null;
 
+    /* the folder name is picked once, against everything already stored in
+       every database, so all of them end up with the same pack */
+    const taken = [];
+    for (let di = 0; di < dbs.length; di++) {
+      let db = null;
+      try { db = await openFs(dbs[di]); } catch (e) { continue; }
+      try {
+        foldersIn(await allPaths(db)).forEach(info => {
+          if (taken.indexOf(info.folder) === -1) taken.push(info.folder);
+        });
+      } catch (e) { /* a locked database just contributes no names */ } finally {
+        try { db.close(); } catch (e) {}
+      }
+    }
+    const folder = folderFor(displayName, taken);
+
+    /* the zip itself, for the builds that keep packs as zips */
+    const zipBytes = bytesToArrayBuffer(new Uint8Array(arrayBuffer));
+
     for (let di = 0; di < dbs.length; di++) {
       let db;
       try { db = await openFs(dbs[di]); } catch (e) { skipped.push(dbs[di]); lastError = e; continue; }
@@ -602,15 +939,17 @@ const EaglerPacks = (function () {
           if (m) present[m[1]] = true;
         }
         const manifest = parseManifest(rows).filter(e => present[e.folder]);
-        const folder = folderFor(displayName, manifest.map(e => e.folder));
 
         const writes = [];
         for (let i = 0; i < files.length; i++) {
           writes.push({ path: RP + '/' + folder + '/' + files[i].path, data: files[i].data });
         }
         writes.push({ path: RP + '/' + folder + '/pack.mcmeta', data: bytesToArrayBuffer(mc.bytes) });
+        writes.push({ path: RP + '/' + folder + '.zip', data: zipBytes });
 
-        manifest.push({
+        /* already listed → refresh the entry instead of adding a duplicate */
+        const manifestNext = manifest.filter(e => e.folder !== folder);
+        manifestNext.push({
           folder: folder,
           name: displayName,
           timestamp: Date.now(),
@@ -618,7 +957,7 @@ const EaglerPacks = (function () {
         });
         writes.push({
           path: MANIFEST_PATH,
-          data: encodeUtf8(JSON.stringify({ resourcePacks: manifest })).buffer
+          data: encodeUtf8(JSON.stringify({ resourcePacks: manifestNext })).buffer
         });
 
         await putRows(db, writes);
@@ -631,7 +970,7 @@ const EaglerPacks = (function () {
         lastError = e;
         skipped.push(dbs[di]);
       } finally {
-        db.close();
+        try { db.close(); } catch (e) {}
       }
     }
 
@@ -640,14 +979,14 @@ const EaglerPacks = (function () {
         + (lastError && lastError.message ? ' (' + lastError.message + ')' : ''));
     }
 
-    const folder = done[0].folder;
-
-    /* switch it on in every build the user ticked, and remember the intent so
-       the launcher can put it back before the next launch */
+    /* switch it on in every build the user ticked, remember the intent so the
+       launcher can put it back before the next launch, and remember that the
+       pack is *theirs* — that is what keeps it out of the other builds */
     const enabled = [];
     for (let i = 0; i < ids.length; i++) {
       try {
         setWant(ids[i], folder, true);
+        setOwned(ids[i], folder, true);
         await setEnabled(ids[i], folder, true, true);
         enabled.push(ids[i]);
       } catch (e) { /* never fail the install over a settings write */ }
@@ -659,43 +998,58 @@ const EaglerPacks = (function () {
       databases: done,
       skipped: skipped,
       mcmeta: mc,
-      enabled: enabled
+      enabled: enabled,
+      owners: enabled.slice()
     };
   }
 
   /* ---------- reading packs back (for the packs screen) ---------- */
 
+  /* A pack is a folder under resourcepacks/ that still has its pack.mcmeta —
+     not a manifest entry. The manifest is only what the older builds read, and
+     the launcher rewrites it per launch, so it cannot be the inventory. */
   async function listPacksFrom(database) {
     const db = await openFs(database);
     try {
-      const rows = await getAllRows(db);
-      const manifest = parseManifest(rows);
-      return manifest.map(entry => {
-        const base = RP + '/' + entry.folder + '/';
+      const folders = foldersIn(await allPaths(db));
+      const byFolder = Object.create(null);
+      parseManifestRow(await readRow(db, MANIFEST_PATH)).forEach(e => { byFolder[e.folder] = e; });
+
+      const out = [];
+      for (let i = 0; i < folders.length; i++) {
+        const info = folders[i];
+        if (!info.mc && !info.hidden) continue;
+        const base = RP + '/' + info.folder + '/';
         let icon = null;
         let desc = '';
         let format = null;
-        for (let i = 0; i < rows.length; i++) {
-          const row = rows[i];
-          if (row.path === base + 'pack.png' && row.data) {
-            try { icon = URL.createObjectURL(new Blob([wrapBuffer(row.data)], { type: 'image/png' })); } catch (e) {}
-          } else if (row.path === base + 'pack.mcmeta' && row.data) {
-            try {
-              const meta = JSON.parse(decodeUtf8(row.data)).pack || {};
-              desc = meta.description ? flattenText(meta.description) : '';
-              format = typeof meta.pack_format === 'number' ? meta.pack_format : null;
-            } catch (e) {}
-          }
+        if (info.icon) {
+          try {
+            const row = await readRow(db, base + 'pack.png');
+            if (row && row.data) icon = URL.createObjectURL(new Blob([wrapBuffer(row.data)], { type: 'image/png' }));
+          } catch (e) {}
         }
-        return {
-          folder: entry.folder,
-          name: entry.name || entry.folder,
-          domains: entry.domains || [],
+        try {
+          const row = await readRow(db, base + (info.mc ? 'pack.mcmeta' : HIDDEN_MC));
+          if (row && row.data) {
+            const meta = JSON.parse(decodeUtf8(row.data)).pack || {};
+            desc = meta.description ? flattenText(meta.description) : '';
+            format = typeof meta.pack_format === 'number' ? meta.pack_format : null;
+          }
+        } catch (e) {}
+
+        const entry = byFolder[info.folder];
+        out.push({
+          folder: info.folder,
+          name: (entry && entry.name) || info.folder,
+          domains: (entry && entry.domains) || [],
           icon: icon,
           desc: desc,
-          format: format
-        };
-      });
+          format: format,
+          hidden: !!info.hidden && !info.mc
+        });
+      }
+      return out;
     } finally {
       db.close();
     }
@@ -725,10 +1079,13 @@ const EaglerPacks = (function () {
     try {
       const rows = await getAllRows(db);
       const prefix = RP + '/' + folder + '/';
+      const zip = RP + '/' + folder + '.zip';
       const del = await new Promise((resolve, reject) => {
         const t = db.transaction(STORE, 'readwrite');
         const store = t.objectStore(STORE);
-        rows.forEach(row => { if (row.path.indexOf(prefix) === 0) store.delete([row.path]); });
+        rows.forEach(row => {
+          if (row.path.indexOf(prefix) === 0 || row.path === zip) store.delete([row.path]);
+        });
         t.oncomplete = () => resolve(true);
         t.onerror = () => reject(t.error || new Error('delete failed'));
       });
@@ -747,6 +1104,7 @@ const EaglerPacks = (function () {
         touched = true;
       });
       if (touched) writeWant(want);
+      forgetOwnership(folder);
       return del;
     } finally {
       db.close();
@@ -909,7 +1267,17 @@ const EaglerPacks = (function () {
        options file, ensureForLaunch puts these back before the game opens */
     wantFor(id).forEach(folder => { if (screenOn.indexOf(folder) === -1) screenOn.push(folder); });
 
+    /* a pack that is already on in this build belongs to it, even if it was
+       installed before packs had owners */
+    const have = screenPacks.map(p => p.folder);
+    screenOn.forEach(folder => { if (have.indexOf(folder) !== -1) setOwned(id, folder, true); });
+
     renderScreen();
+  }
+
+  /** Packs this build owns, or has switched on here. */
+  function ownedHere(folder) {
+    return ownedBy(screenVersion).indexOf(folder) !== -1;
   }
 
   function renderScreen() {
@@ -919,13 +1287,16 @@ const EaglerPacks = (function () {
     if (!grid) return;
     grid.innerHTML = '';
 
-    const mine = screenPacks.filter(p => onFor(p.folder) || sessionOff.has(p.folder));
+    /* this build's own packs: the ones installed for it, switched on here, or
+       turned off here a moment ago; everything else is behind the button */
+    const mine = screenPacks.filter(p =>
+      ownedHere(p.folder) || onFor(p.folder) || sessionOff.has(p.folder) || !ownerBuilds(p.folder).length);
     const shown = showAll ? screenPacks : mine;
     const others = screenPacks.length - mine.length;
 
     if ($('pk-screen-note')) {
-      $('pk-screen-note').textContent = 'This is what ' + label + ' starts with. The pack files are shared by every build, '
-        + 'but which packs are switched on is per build — click a pack to change it here.';
+      $('pk-screen-note').textContent = 'These are ' + label + '\'s packs. Click one to switch it on or off — '
+        + 'a pack installed for this build stays with it, and the other builds keep their own.';
     }
 
     const empty = $('pk-screen-empty');
@@ -934,7 +1305,7 @@ const EaglerPacks = (function () {
       empty.textContent = 'Nothing installed yet — grab a pack from Browse → Textures and hit Install.';
     } else if (!shown.length) {
       empty.hidden = false;
-      empty.textContent = 'Nothing is on for ' + label + ' yet.';
+      empty.textContent = 'No packs for ' + label + ' yet — install one, or add one from another build below.';
     } else {
       empty.hidden = true;
       empty.textContent = '';
@@ -1006,6 +1377,9 @@ const EaglerPacks = (function () {
     if (flag) flag.textContent = next ? 'ON' : 'OFF';
     try {
       await setEnabled(versionId, pack.folder, next);
+      /* switching a pack on here claims it for this build, so it stays with
+         this build and stops showing up in the others */
+      if (next) setOwned(versionId, pack.folder, true);
       /* keep the screen honest without another round trip to storage */
       if (next) {
         sessionOff.delete(pack.folder);
@@ -1077,7 +1451,10 @@ const EaglerPacks = (function () {
 
   async function selfCheck(versionId) {
     const id = versionId || currentVersionId();
-    const out = { version: id, namespace: nsFor(id), wanted: wantFor(id), databases: [], packs: [], enabled: [] };
+    const out = {
+      version: id, platform: platformFor(id), namespace: nsFor(id),
+      wanted: wantFor(id), owned: ownedBy(id), databases: [], packs: [], enabled: []
+    };
     try { out.databases = await databasesWithPacks(); } catch (e) {}
     for (let i = 0; i < out.databases.length; i++) {
       const name = out.databases[i];
@@ -1085,7 +1462,8 @@ const EaglerPacks = (function () {
       try { packs = await listPacksFrom(name); } catch (e) { packs = []; }
       out.packs.push({
         db: name,
-        packs: packs.map(p => p.folder + ' [format ' + p.format + ', domains ' + (p.domains || []).join('+') + ']')
+        packs: packs.map(p => p.folder + ' [format ' + p.format + ', domains ' + (p.domains || []).join('+') + ']'
+          + (p.hidden ? ' [parked for another build]' : '') + (ownerBuilds(p.folder).length ? ' [for ' + ownerBuilds(p.folder).join(', ') + ']' : ''))
       });
     }
     try { out.enabled = await readEnabled(id); } catch (e) {}
@@ -1133,8 +1511,12 @@ const EaglerPacks = (function () {
     nsFor,
     databasesWithPacks,
     ensureForLaunch,
+    syncVisibility,
     selfCheck,
     wantFor,
+    ownedBy,
+    setOwned,
+    platformFor,
     _patchOptions: patchOptions,
     _unzip: unzip,
     _folderFor: folderFor,
