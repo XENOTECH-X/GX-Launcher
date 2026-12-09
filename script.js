@@ -278,18 +278,21 @@ function injectServersIntoHtml(html) {
 }
 
 // Writes the launcher profile into the game document itself, before the
-// client boots. Same-origin launches already see the key directly, but this
+// client boots. Same-origin launches already see the keys directly, but this
 // keeps the hand-off working when a build is loaded from a mirror.
-function injectProfileIntoHtml(html) {
+function injectProfileIntoHtml(html, versionId) {
     if (typeof EaglerProfileBridge === 'undefined') return html;
     const b64 = EaglerProfileBridge.preparedProfile ? EaglerProfileBridge.preparedProfile() : null;
     if (!b64) return html;
-    const key = EaglerProfileBridge.profileKey();
+    const keys = EaglerProfileBridge.profileKeys ? EaglerProfileBridge.profileKeys(versionId) : [];
+    if (!keys.length) return html;
     const injection = `<script>
 (function(){
   try {
-    var k = ${JSON.stringify(key)}, v = ${JSON.stringify(b64)}, s = window.localStorage;
-    if (s && s.getItem(k) !== v) s.setItem(k, v);
+    var v = ${JSON.stringify(b64)}, s = window.localStorage;
+    ${JSON.stringify(keys)}.forEach(function (k) {
+      if (s && s.getItem(k) !== v) s.setItem(k, v);
+    });
   } catch (e) {}
 })();
 <\/script>`;
@@ -387,18 +390,19 @@ async function playGame() {
     const method = getEffectiveLaunchMethod();
 
     setStatus('CHECKING SOURCE...');
-    const absUrl = await resolveGameUrl(_selectedVersion);
+    const launchVersion = _selectedVersion;
+    const absUrl = await resolveGameUrl(launchVersion);
     const popupFeatures = 'width=1280,height=720,toolbar=0,menubar=0,location=0,status=0';
     const wispOn = isWispEnabled();
 
     // Hand the launcher's username + skin to the client before it boots.
-    // The profile lives in the game's own localStorage (_eaglercraftX.p),
-    // which is same-origin with this page, so writing it here is enough.
-    // Never let this block or fail a launch.
+    // Every build has its own localStorage namespace for the profile, so the
+    // bridge is told which build is about to open. Never let this block or
+    // fail a launch.
     if (typeof EaglerProfileBridge !== 'undefined') {
         try {
             const res = await Promise.race([
-                EaglerProfileBridge.syncForLaunch(),
+                EaglerProfileBridge.syncForLaunch(launchVersion),
                 new Promise(r => setTimeout(() => r('timeout'), 1500))
             ]);
             if (res === 'written') setStatus('PROFILE SENT');
@@ -419,7 +423,7 @@ async function playGame() {
 
     if (wispOn && method === 'popup') {
         setStatus('WISP: INJECTING...');
-        _fetchWithProgress(absUrl).then(html => injectWispIntoHtml(html)).then(html => injectServersIntoHtml(html)).then(html => injectProfileIntoHtml(html)).then(html => {
+        _fetchWithProgress(absUrl).then(html => injectWispIntoHtml(html)).then(html => injectServersIntoHtml(html)).then(html => injectProfileIntoHtml(html, launchVersion)).then(html => {
             const blob = new Blob([html], { type: 'text/html' });
             const blobUrl = URL.createObjectURL(blob);
             const w = window.open(blobUrl, '_blank', popupFeatures);
@@ -446,7 +450,7 @@ async function playGame() {
         _fetchWithProgress(absUrl).then(html => {
             return wispOn ? injectWispIntoHtml(html) : html;
         }).then(html => {
-            return injectProfileIntoHtml(injectServersIntoHtml(html));
+            return injectProfileIntoHtml(injectServersIntoHtml(html), launchVersion);
         }).then(html => {
             const win = window.open('', '_blank');
             if (!win) { showToast('Popup blocked.', true); return; }
@@ -460,7 +464,7 @@ async function playGame() {
             if (wispOn) {
                 showToast('WISP failed (' + err.message + ') — launching without WISP.', true);
                 setStatus('WISP ERROR — LAUNCHING WITHOUT WISP');
-                _fetchWithProgress(absUrl).then(html => injectServersIntoHtml(html)).then(html => injectProfileIntoHtml(html)).then(html => {
+                _fetchWithProgress(absUrl).then(html => injectServersIntoHtml(html)).then(html => injectProfileIntoHtml(html, launchVersion)).then(html => {
                     const win = window.open('', '_blank');
                     if (!win) { showToast('Popup blocked.', true); return; }
                     win.document.open();
@@ -481,7 +485,7 @@ async function playGame() {
         _fetchWithProgress(absUrl).then(html => {
             return wispOn ? injectWispIntoHtml(html) : html;
         }).then(html => {
-            return injectProfileIntoHtml(injectServersIntoHtml(html));
+            return injectProfileIntoHtml(injectServersIntoHtml(html), launchVersion);
         }).then(html => {
             const blob    = new Blob([html], { type: 'text/html' });
             const blobUrl = URL.createObjectURL(blob);
@@ -493,7 +497,7 @@ async function playGame() {
             if (wispOn) {
                 showToast('WISP failed (' + err.message + ') — launching without WISP.', true);
                 setStatus('WISP ERROR — LAUNCHING WITHOUT WISP');
-                _fetchWithProgress(absUrl).then(html => injectServersIntoHtml(html)).then(html => injectProfileIntoHtml(html)).then(html => {
+                _fetchWithProgress(absUrl).then(html => injectServersIntoHtml(html)).then(html => injectProfileIntoHtml(html, launchVersion)).then(html => {
                     const blob = new Blob([html], { type: 'text/html' });
                     const blobUrl = URL.createObjectURL(blob);
                     window.open(blobUrl, '_blank');

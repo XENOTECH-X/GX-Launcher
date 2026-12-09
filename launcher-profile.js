@@ -37,6 +37,78 @@ const EaglerProfileBridge = (function () {
   const SIG_KEY = 'eaglerProfileInjected';
   const PREPARED_KEY = 'eaglerProfilePrepared';
 
+  /* ---------- where each build keeps its profile ----------
+
+     Every client picks its own localStorage namespace and stores the profile
+     at "<namespace>.p". It is NOT the same everywhere and it does not follow
+     the version number: 1.12.2/1.13.2/1.15.2 write "_eaglercraft_1.12",
+     1.14.4 writes "_eaglercraft_1.0_", 1.21.11 writes "_eaglercraft_1.21",
+     while 1.4.7/1.7.10/1.8.8 and the 26.x builds use "_eaglercraftX".
+
+     Each entry below was read out of that build's own bundle
+     (ClientConfigAdapter / EaglerProfile: the string it uses when
+     eaglercraftXOpts.localStorageNamespace is not set). Builds that are not
+     listed get looked up by version number, by the namespaces already in
+     storage, and by the fallback above. */
+  const VERSION_NAMESPACES = {
+    '1.0':                '_eaglercraft_1.0.0',
+    '1.0-wasm':           '_eaglercraft_1.0.0',
+    '1.1':                '_eaglercraft_1.0.0',
+    '1.12.2':             '_eaglercraft_1.12',
+    '1.12.2-wasm':        '_eaglercraft_1.12',
+    '1.13.2':             '_eaglercraft_1.12',
+    '1.13.2-wasm':        '_eaglercraft_1.12',
+    '1.14.4':             '_eaglercraft_1.0_',
+    '1.14.4-wasm':        '_eaglercraft_1.0_',
+    '1.15.2':             '_eaglercraft_1.12',
+    '1.15.2-wasm':        '_eaglercraft_1.12',
+    '1.2.3':              '_net_norshare_eaglercraft_1.2.3_',
+    '1.2.3-wasm':         '_net_norshare_eaglercraft_1.2.3_',
+    '1.21.11':            '_eaglercraft_1.21',
+    '1.21.11-wasm':       '_eaglercraft_1.21',
+    '1.3.2-wasm':         '_eaglercraft_1.3.2',
+    '1.4.7':              '_eaglercraftX',
+    '1.4.7-wasm':         '_eaglercraftX',
+    '1.7.10':             '_eaglercraftX',
+    '1.7.10-wasm':        '_eaglercraftX',
+    '1.8.8':              '_eaglercraftX',
+    '1.8.8-wasm':         '_eaglercraftX',
+    '1.9.4':              '_net_norshare_eaglercraft_1.9.4_',
+    '1.9.4-wasm':         '_net_norshare_eaglercraft_1.9.4_',
+    '26.1.2-wasm':        '_eaglercraftX',
+    '26.2-wasm':          '_eaglercraftX',
+    '26.3-wasm':          '_eaglercraftX',
+    'Aero Client':        '_eaglercraft_1.12',
+    'Eaglerforge':        '_eaglercraftX',
+    'Eclipse Client':     '_eaglercraftX',
+    'Kozmo Client':       '_eaglercraft_1.12',
+    'alpha-1.0.1_01':     '_eaglercraft_b1.1_02',
+    'alpha-1.0.4':        '_eaglercraft_b1.1_02',
+    'alpha-1.0.6_03':     '_eaglercraft_1.12',
+    'alpha-1.1.2_01':     '_eaglercraft_1.12',
+    'beta-1.0':           '_eaglercraft_b1.0',
+    'beta-1.1':           '_eaglercraft_b1.1_02',
+    'beta-1.2':           '_eaglercraft_Beta 1.2_02',
+    'beta-1.3':           '_dev_colbster937_eaglercraft_b1.3-01_',
+    'beta-1.3-wasm':      '_dev_colbster937_eaglercraft_b1.3-01_',
+    'beta-1.4':           '_eaglercraft_b1.4',
+    'beta-1.6.4':         '_eaglercraft_b1.4',
+    'beta-1.8.1':         '_dev_colbster937_eaglercraft_b1.8.1_',
+    'beta-1.8.1-wasm':    '_dev_colbster937_eaglercraft_b1.8.1_',
+    'beta-1.9':           '_net_norshare_eaglercraft_b1.9_pre_5_',
+    'beta-1.9-wasm':      '_net_norshare_eaglercraft_b1.9_pre_5_',
+    'efi-1.12.2':         '_eaglercraft_1.12',
+    'efi-1.8.8':          '_eaglercraftX',
+    'indev-20100214':     '_ports_norshare_indev_',
+    'indev-20100214-wasm': '_ports_norshare_indev_',
+  };
+
+  const KNOWN_NAMESPACES = Object.keys(VERSION_NAMESPACES).reduce(function (list, id) {
+    const ns = VERSION_NAMESPACES[id];
+    if (list.indexOf(ns) === -1) list.push(ns);
+    return list;
+  }, []);
+
   /* ---------- tiny helpers ---------- */
 
   function lsGet(key) {
@@ -47,12 +119,58 @@ const EaglerProfileBridge = (function () {
     try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
   }
 
-  function namespace() {
-    return lsGet('eaglerProfileNamespace') || NAMESPACE_FALLBACK;
+  /** Every ".p" namespace this origin already has, e.g. after a build ran. */
+  function storedNamespaces() {
+    const out = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        // real namespaces start with "_" (e.g. "_eaglercraft_1.12"); this
+        // keeps our own backup keys ("eaglerProfileBackup.<key>") out
+        const match = /^(_[A-Za-z0-9_.\-]*eaglercraft[A-Za-z0-9_.\-]*)\.p$/.exec(localStorage.key(i) || '');
+        if (match && out.indexOf(match[1]) === -1) out.push(match[1]);
+      }
+    } catch (e) {}
+    return out;
   }
 
-  function profileKey() {
-    return namespace() + '.p';
+  /**
+   * Namespaces to write for a given build, most likely first.
+   * @param {string} versionId catalogue id, e.g. "1.21.11-wasm"
+   */
+  function namespacesFor(versionId) {
+    const out = [];
+    const add = ns => { if (ns && out.indexOf(ns) === -1) out.push(ns); };
+
+    // explicit override, for anyone who sets one by hand
+    const override = lsGet('eaglerProfileNamespace');
+    if (override) { add(override); return out; }
+
+    const id = String(versionId || '');
+    const mapped = VERSION_NAMESPACES[id];
+    add(mapped);
+
+    // namespaces this origin already has (cheap, and catches a build that
+    // moved its own key without us knowing)
+    storedNamespaces().forEach(add);
+
+    if (!mapped) {
+      // build we have no literal for: cover the version number and every
+      // namespace any known client uses
+      const num = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(id);
+      if (num) {
+        add('_eaglercraft_' + num[1] + '.' + num[2]);
+        if (num[3]) add('_eaglercraft_' + num[1] + '.' + num[2] + '.' + num[3]);
+      }
+      KNOWN_NAMESPACES.forEach(add);
+    }
+
+    add(NAMESPACE_FALLBACK);
+    return out;
+  }
+
+  /** The ".p" keys to write for a given build. */
+  function profileKeys(versionId) {
+    return namespacesFor(versionId).map(ns => ns + '.p');
   }
 
   function currentName() {
@@ -416,36 +534,48 @@ const EaglerProfileBridge = (function () {
   }
 
   /**
-   * Writes the launcher profile into the same localStorage the game
-   * reads on boot. Called right before a launch.
+   * Writes the launcher profile into every place the build we are about to
+   * open might read it. Called right before a launch.
+   * @param {string} [versionId] catalogue id of the build being launched
    * @returns {Promise<'written'|'unchanged'|'empty'|'error'>}
    */
-  async function syncForLaunch() {
+  async function syncForLaunch(versionId) {
     try {
       if (!hasCustomProfile()) return 'empty';
 
       const b64 = (await prepare()) || null;
       if (!b64) return 'error';
 
-      // Same profile we last pushed and the game hasn't touched the key since:
-      // leave whatever is stored alone (in-game edits stay).
-      const stored = lsGet(profileKey());
-      if (stored === b64 && lsGet(SIG_KEY) === b64) return 'unchanged';
+      let written = false;
+      for (const key of profileKeys(versionId)) {
+        const stored = lsGet(key);
+        // already exactly ours: leave it (in-game edits stay untouched)
+        if (stored === b64) continue;
+        const slot = BACKUP_KEY + '.' + key;
+        if (stored && !lsGet(slot)) lsSet(slot, stored);
+        if (lsSet(key, b64)) written = true;
+      }
 
-      if (stored && !lsGet(BACKUP_KEY)) lsSet(BACKUP_KEY, stored);
-
-      if (!lsSet(profileKey(), b64)) return 'error';
       lsSet(SIG_KEY, b64);
-      return 'written';
+      return written ? 'written' : 'unchanged';
     } catch (e) {
       return 'error';
     }
   }
 
-  function restoreBackup() {
+  /** Puts one backed up namespace (or the legacy single backup) back. */
+  function restoreBackup(namespace) {
+    if (namespace) {
+      const key = namespace + '.p';
+      const backup = lsGet(BACKUP_KEY + '.' + key);
+      if (!backup) return false;
+      if (!lsSet(key, backup)) return false;
+      try { localStorage.removeItem(BACKUP_KEY + '.' + key); } catch (e) {}
+      return true;
+    }
     const backup = lsGet(BACKUP_KEY);
     if (!backup) return false;
-    if (!lsSet(profileKey(), backup)) return false;
+    if (!lsSet(NAMESPACE_FALLBACK + '.p', backup)) return false;
     try { localStorage.removeItem(BACKUP_KEY); } catch (e) {}
     try { localStorage.removeItem(SIG_KEY); } catch (e) {}
     return true;
@@ -458,7 +588,8 @@ const EaglerProfileBridge = (function () {
     buildProfileBase64,
     hasCustomProfile,
     restoreBackup,
-    profileKey,
+    profileKeys,
+    namespacesFor,
     // internals kept for tests
     _buildNbt: buildNbt,
     _gzipStored: gzipStored,
