@@ -16,19 +16,9 @@
   background: #0b0c10;
 }
 
-/* --- top bar: solid strip instead of the home-screen overlay --- */
-.settings-page .topbar {
-  position: relative;
-  height: 64px;
-  flex-shrink: 0;
-  background: #0b0c10;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  padding: 0 22px;
-  gap: 18px;
-}
-
-.settings-page .brand-mark { width: 26px; height: 26px; }
-.settings-page .brand-name { font-size: 17px; }
+/* --- top bar: the same bar as the home screen, so the tabs all match ---
+   It is absolutely positioned over the page (see home.css), so the column
+   below it keeps clear of it with a matching top padding. */
 
 /* ============================================================
    SHELL
@@ -37,6 +27,7 @@
   flex: 1;
   min-height: 0;
   display: flex;
+  padding-top: var(--home-bar-h, 74px);
 }
 
 /* ============================================================
