@@ -3,174 +3,125 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GX-Launcher - Skins</title>
+  <title>Wardrobe · potato-Launcher</title>
   <link rel="icon" type="image/png" href="resources/main.png">
   <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="home.css?v=11">
+  <link rel="stylesheet" href="settings.css?v=1">
+  <link rel="stylesheet" href="wardrobe.css?v=1">
   <script>try{document.documentElement.setAttribute('data-style', localStorage.getItem('launcherStyle') === 'minecraft' ? 'minecraft' : 'standard');}catch(e){}</script>
-
-  <script src="script.js?v=4" defer></script>
-  <style>
-.sk-top{background:var(--panel);border-bottom:1px solid var(--border);padding:0 18px;height:38px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0}
-.sk-title{font-family:var(--mono);font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.18em;white-space:nowrap}
-.sk-title span{color:var(--accent)}
-.sk-controls{display:flex;align-items:center;gap:8px}
-.sk-controls input[type=text]{background:var(--bg);color:var(--text);border:1px solid var(--border2);padding:4px 8px;font-family:var(--mono);font-size:10px;outline:none;width:170px}
-.sk-controls input[type=text]:focus{border-color:var(--accent)}
-.refresh-btn{background:var(--accent-dim);border:none;color:#fff;font-family:var(--mono);font-size:10px;padding:4px 10px;cursor:pointer;letter-spacing:.08em}
-.refresh-btn:hover{background:var(--accent)}
-.sk-content::-webkit-scrollbar{width:5px}.sk-content::-webkit-scrollbar-track{background:var(--bg3)}.sk-content::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:3px}
-.sk-grid:empty::before{content:"No skins listed yet. Add a block in skins.html.";grid-column:1/-1;font-family:var(--mono);font-size:11px;color:var(--text-dim);padding:14px;border:1px dashed var(--border)}
-.skin-card{background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--accent-dim);padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;transition:border-color .13s,box-shadow .13s;min-width:0}
-.skin-card:hover{border-color:var(--accent);border-left-color:var(--accent);box-shadow:0 0 14px var(--accent-glow)}
-.sk-name{font-family:var(--mono);font-size:11px;font-weight:bold;color:var(--text-bright,#fff);letter-spacing:.05em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sk-by{font-family:var(--mono);font-size:9px;color:var(--text-dim);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sk-by::before{content:"by "}
-.copy-btn{background:none;border:1px solid var(--border2);color:var(--text-dim);font-family:var(--mono);font-size:9px;padding:3px 9px;cursor:pointer;letter-spacing:.08em;text-transform:uppercase}
-.copy-btn:hover{border-color:var(--accent);color:var(--accent)}
-.dl-btn{background:var(--accent-dim);border:none;color:#fff;font-family:var(--mono);font-size:10px;padding:5px 0;width:100%;cursor:pointer;letter-spacing:.1em;text-transform:uppercase}
-.dl-btn:hover{background:var(--accent)}
-
-.sk-body{flex:1;display:flex;min-height:0}
-.sk-content{flex:1;min-width:0;padding:16px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--scroll) var(--bg3)}
-.sk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;align-content:start}
-.skin-card.sel{border-color:var(--accent);border-left-color:var(--accent);box-shadow:0 0 14px var(--accent-glow)}
-.thumb{position:relative;width:100%;height:150px;perspective:500px;overflow:hidden;background:var(--bg3);border:1px solid var(--border);box-sizing:border-box}
-.err-note{font-family:var(--mono);font-size:9px;color:#ff5555}
-/* viewer sidebar (right) */
-.sk-side{width:320px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--border);padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px;overflow-y:auto;box-sizing:border-box}
-.btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
-.btn-grid .copy-btn{padding:8px 6px;font-size:10px;text-align:center}
-.btn-grid .full{grid-column:1/-1}
-.btn-grid .copy-btn{transition:background .12s,border-color .12s,color .12s,box-shadow .12s}
-.btn-grid .copy-btn:hover{background:var(--accent-glow);border-color:var(--accent);color:var(--accent);box-shadow:0 0 10px var(--accent-glow)}
-.btn-grid .copy-btn:active{transform:translateY(1px)}
-.btn-grid #v-slim:hover,.btn-grid #v-reset:hover{background:none;box-shadow:none;border-color:var(--accent);color:var(--accent)}
-.btn-grid .copy-btn.on{background:var(--accent-glow)}
-.btn-grid .primary{background:var(--accent-dim);border-color:var(--accent-dim);color:#fff}
-.btn-grid .primary:hover{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 12px var(--accent-glow)}
-.sk-side .sk-name{font-size:12px}
-.sk-side .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.sk-side .copy-btn.on{border-color:var(--accent);color:var(--accent)}
-.v-hint{font-family:var(--mono);font-size:9px;color:var(--text-dim)}
-.scene{position:relative;width:100%;height:380px;flex-shrink:0;box-sizing:border-box;perspective:800px;overflow:hidden;background:var(--bg3);border:1px solid var(--border);touch-action:none;cursor:grab;user-select:none}
-.scene:active{cursor:grabbing}
-.v-root,.piv,.box{position:absolute;transform-style:preserve-3d}
-.v-root{left:50%;top:50%;width:0;height:0}
-.piv{left:0;top:0;width:0;height:0}
-.face{position:absolute;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.tex{position:absolute;inset:0;background-repeat:no-repeat;image-rendering:pixelated}
-.v-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;color:var(--text-dim);text-align:center;padding:20px;pointer-events:none}
-.sk-sec{margin-bottom:18px}
-.sk-sec-h{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.16em;color:var(--text-dim);margin:0 0 8px;display:flex;align-items:center;gap:8px}
-.sk-sec-h::after{content:"";flex:1;height:1px;background:var(--border)}
-.sk-sec-note{font-size:9px;letter-spacing:.06em;color:var(--text-dim);opacity:.65;text-transform:none}
-.sk-sec-foot{display:flex;justify-content:center;margin-top:10px}
-.sk-sec-foot .copy-btn{padding:7px 20px;font-size:10px}
-.sk-sec-foot .copy-btn:disabled{opacity:.45;cursor:default}
-#sk-search{width:190px}
-.sk-note{font-family:var(--mono);font-size:10px;color:var(--text-dim);grid-column:1/-1;padding:10px 12px;border:1px dashed var(--border);line-height:1.6}
-@media(max-width:760px){.sk-body{flex-direction:column}.sk-side{width:auto;border-left:none;border-top:1px solid var(--border)}}
-@media(max-width:620px){.sk-controls input[type=text]{width:120px}#sk-search{width:120px}}
-</style>
+  <script src="launcher-profile.js?v=3" defer></script>
+  <script src="script.js?v=5" defer></script>
+  <script src="skin-preview.js?v=3" defer></script>
+  <script src="account.js?v=5" defer></script>
 </head>
 <body>
 
-<div class="launcher">
+<div class="home settings-page wardrobe-page" id="home">
 
-  <!-- TITLE BAR -->
-  <div class="title-bar">
-    <div class="title-logo">
-      <div class="title-dot"></div>
-      GX-LAUNCHER <span class="ver">2.5</span>
-    </div>
-  </div>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="potato-Launcher home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 2.5 29 9.75v14.5L16 31.5 3 24.25V9.75z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M16 9.5 22.5 13v7L16 23.5 9.5 20v-7z" fill="currentColor"/>
+      </svg>
+      <span class="brand-name">potato<span class="brand-name-alt">Launcher</span></span>
+    </a>
 
-  <div class="content">
+    <nav class="topnav" aria-label="Main">
+      <a class="topnav-item" href="index.html">Home</a>
+      <a class="topnav-item" href="index.html">Versions</a>
+      <a class="topnav-item" href="mods.html">Browse</a>
+      <a class="topnav-item is-active" href="skins.html">Wardrobe</a>
+    </nav>
 
-    <!-- SIDEBAR -->
-    <div class="sidebar">
-      <div class="profile">
-        <div class="profile-label">Player</div>
-        <span class="profile-name" id="profile-name">Player</span>
-        <div class="profile-status"><div class="status-dot"></div>ONLINE</div>
-      </div>
-      <nav>
-        <div class="nav-section-label">Navigation</div>
-        <div class="nav-item" onclick="redirectToNews()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M4 4h16v14a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="9" y1="4" x2="9" y2="9"/></svg>
-          Update Log
-        </div>
-        <div class="nav-item" onclick="redirectToMain()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="13" rx="1"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/><line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/></svg>
-          Game
-        </div>
-        <div class="nav-item" onclick="redirectToClients()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>
-          Clients
-        </div>
-        <div class="nav-item" onclick="redirectToServers()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><rect x="2" y="10" width="20" height="5" rx="1"/><rect x="2" y="17" width="20" height="5" rx="1"/></svg>
-          Servers
-        </div>
-        <div class="nav-item" onclick="redirectToDownloads()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="15"/><polyline points="7 10 12 15 17 10"/><line x1="4" y1="19" x2="20" y2="19"/></svg>
-          Downloads
-        </div>
-        <div class="nav-item" onclick="redirectToMods()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><polyline points="3 7 12 12 21 7"/><line x1="12" y1="12" x2="12" y2="22"/></svg>
-          Mods
-        </div>
-        <div class="nav-item selected">
-          <svg class="nav-svg" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
-          Skins
-        </div>
-        <div class="nav-item" onclick="redirectToChat()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-          Chat
-        </div>
-        <div class="nav-item" onclick="window.open('https://discord.gg/qQBamNZSwz', '_blank')">
-          <svg class="nav-svg" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.128 12.299 12.299 0 0 1-1.873.892.076.076 0 0 0-.04.106c.36.698.772 1.362 1.225 1.994a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.057c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.955 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
-          </svg>
-          Discord
-        </div>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="nav-item" onclick="redirectToSettings()">
-          <svg class="nav-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-          Launcher Settings
-        </div>
-      </div>
-    </div>
+    <div class="topbar-right">
+      <button class="icon-btn" type="button" title="Update Log" onclick="redirectToNews()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      </button>
 
-    <!-- MAIN PANEL -->
-    <div class="main-panel">
-      <div class="sk-top">
-        <div class="sk-title">GX-LAUNCHER <span>// SKINS</span></div>
-        <div class="sk-controls">
-          <input type="text" id="sk-search" placeholder="Search a player or skin" autocomplete="off" spellcheck="false">
-          <button class="refresh-btn" type="button" id="sk-lookup">Look up</button>
-          <button class="refresh-btn" type="button" id="sk-refresh">Refresh</button>
+      <div class="profile-wrap" id="profile-wrap">
+        <div class="profile-chip" id="profile-chip" role="button" tabindex="0"
+             aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"
+             title="Account" onclick="toggleAccountMenu(event)">
+          <span class="profile-avatar">
+            <img id="profile-avatar-img" src="resources/pfp-placeholder.png?v=3" alt="" width="30" height="30">
+          </span>
         </div>
-      </div>
 
-      <div class="sk-body">
-        <div class="sk-content">
-
-          <div class="sk-sec" id="sec-result" style="display:none">
-            <div class="sk-sec-h">Player <span class="sk-sec-note" id="res-note"></span></div>
-            <div class="sk-grid" id="sk-result"></div>
+        <div class="account-menu" id="account-menu" role="menu" aria-label="Account">
+          <div class="account-user">
+            <span class="account-avatar">
+              <img id="account-avatar-img" src="resources/pfp-placeholder.png?v=3" alt="">
+            </span>
+            <span class="account-user-text">
+              <span class="account-user-name" id="account-name">Player</span>
+              <span class="account-user-sub">potato-Launcher account</span>
+            </span>
+            <button class="account-customize" type="button" onclick="openCustomize()">
+              Customize
+              <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="14 6 20 12 14 18"/></svg>
+            </button>
           </div>
 
-          <div class="sk-sec" id="sec-explore">
-            <div class="sk-sec-h">Explore <span class="sk-sec-note">recent public skins &middot; MineSkin</span></div>
-            <div class="sk-grid" id="sk-feed"></div>
-            <div class="sk-sec-foot"><button class="copy-btn" type="button" id="sk-more">Load more</button></div>
+          <div class="account-links" role="none">
+            <button type="button" role="menuitem" onclick="redirectToSettings()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              Settings
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <div class="settings-shell wardrobe-shell">
+
+    <section class="settings-main">
+
+      <div class="settings-head">
+        <div>
+          <h1 class="settings-h1">Wardrobe</h1>
+          <p class="settings-sub">Browse the live skin feed, look up any player, and wear the one you like.</p>
+        </div>
+        <div class="w-tools">
+          <label class="settings-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+            <input type="search" id="sk-search" placeholder="Search skins…" autocomplete="off" spellcheck="false" aria-label="Search skins">
+          </label>
+          <button class="set-btn" type="button" id="sk-lookup">Look up player</button>
+          <button class="set-btn" type="button" id="sk-refresh">Refresh</button>
+        </div>
+      </div>
+
+      <div class="w-body">
+
+        <div class="w-scroll" id="w-scroll">
+
+          <div class="w-sec" id="sec-result" style="display:none">
+            <div class="w-sec-head">
+              <div class="sgroup-label">Player</div>
+              <span class="w-note" id="res-note"></span>
+            </div>
+            <div class="w-grid" id="sk-result"></div>
           </div>
 
-          <div class="sk-sec" id="sec-library">
-            <div class="sk-sec-h">Library <span class="sk-sec-note">skins in this launcher</span></div>
-            <div class="sk-grid" id="sk-grid">
+          <div class="w-sec" id="sec-explore">
+            <div class="w-sec-head">
+              <div class="sgroup-label">Explore</div>
+              <span class="w-note">recent public skins · MineSkin</span>
+            </div>
+            <div class="w-grid" id="sk-feed"></div>
+            <div class="w-foot"><button class="set-btn" type="button" id="sk-more">Load more</button></div>
+          </div>
+
+          <div class="w-sec" id="sec-library">
+            <div class="w-sec-head">
+              <div class="sgroup-label">Library</div>
+              <span class="w-note">skins in this launcher</span>
+            </div>
+            <div class="w-grid" id="sk-grid">
             <div class="skin-card" data-file="skins/Jon.png" data-name="Corrupted Steve" data-by="Jon"></div>
             <div class="skin-card" data-file="skins/DarkSeaj.png" data-name="Red&Blue Skull" data-by="Unknown"></div>
             <div class="skin-card" data-file="skins/Rainbow Steve.png" data-name="Rainbow Steve" data-by="Unknown"></div>
@@ -201,39 +152,97 @@
             <div class="skin-card" data-file="skins/ItzDidoo.png" data-name="DarkBrian" data-by="Unknown"></div>
             <div class="skin-card" data-file="skins/FloppyFish999.png" data-name="Buff Villager" data-by="Unknown"></div>
             <div class="skin-card" data-file="skins/Its_M1me.png" data-name="Fancy Duck" data-by="Unknown"></div>
+            </div>
           </div>
-          </div>
+
         </div>
 
-        <!-- VIEWER SIDEBAR (right) -->
-        <aside class="sk-side" id="sk-side">
-          <div class="sk-name" id="v-name">&nbsp;</div>
-          <div class="sk-by" id="v-by"></div>
+        <aside class="w-viewer" aria-label="Skin preview">
+          <div class="w-viewer-head">
+            <div class="w-viewer-name" id="v-name">Pick a skin</div>
+            <div class="w-viewer-by" id="v-by"></div>
+          </div>
+
           <div class="scene" id="v-scene">
             <div class="v-root" id="v-root"></div>
-            <div class="v-empty" id="v-empty">Click a skin to preview it here</div>
+            <div class="v-empty" id="v-empty">Select a skin to preview it</div>
           </div>
-          <div class="v-hint">Drag to spin &middot; scroll to zoom</div>
-          <div class="btn-grid">
-            <button class="copy-btn on" id="v-spin">Spin</button>
-            <button class="copy-btn" id="v-walk">Walk</button>
-            <button class="copy-btn" id="v-slim">Slim arms: auto</button>
-            <button class="copy-btn" id="v-reset">Reset</button>
-            <button class="copy-btn primary full" id="v-use">Use skin</button>
-            <button class="copy-btn full" id="v-dl">Download</button>
+
+          <div class="w-hint">Drag to spin · scroll to zoom</div>
+
+          <div class="w-actions">
+            <button class="set-btn is-primary" type="button" id="v-use">Use skin</button>
+            <button class="set-btn" type="button" id="v-dl">Download</button>
           </div>
+
+          <div class="w-seg">
+            <button class="w-seg-btn on" type="button" id="v-spin">Spin</button>
+            <button class="w-seg-btn" type="button" id="v-walk">Walk</button>
+            <button class="w-seg-btn" type="button" id="v-slim">Slim arms: auto</button>
+            <button class="w-seg-btn" type="button" id="v-reset">Reset</button>
+          </div>
+
+          <div class="w-status" id="status-line">READY</div>
         </aside>
+
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ ACCOUNT OVERLAYS ============ -->
+  <div class="account-scrim" id="account-scrim" onclick="closeAccountOverlays()"></div>
+
+  <div class="customize-modal" id="customize-modal" role="dialog" aria-modal="true" aria-labelledby="customize-title" aria-hidden="true">
+    <div class="customize-head">
+      <h2 class="customize-title" id="customize-title">Customize</h2>
+      <button class="customize-close" type="button" aria-label="Close" onclick="closeCustomize()">&#215;</button>
+    </div>
+
+    <div class="customize-body">
+      <div class="customize-form">
+        <label class="field-label" for="customize-username">Username:</label>
+        <input class="field-input" id="customize-username" type="text" maxlength="24" placeholder="Player" autocomplete="off" spellcheck="false">
+
+        <label class="field-label">Skin:</label>
+        <div class="field-row">
+          <button class="upload-skin-btn" type="button" onclick="document.getElementById('skin-input').click()">Upload skin</button>
+          <button class="remove-skin-btn" id="remove-skin-btn" type="button" onclick="removeCustomSkin()" hidden>Remove</button>
+        </div>
+        <p class="field-hint">PNG skin — 64×64, 64×32 or 128×128. It stays in this browser.</p>
+        <div class="field-toggle">
+          <div class="field-toggle-text">
+            <span class="field-toggle-label">Slim model</span>
+            <span class="field-toggle-hint">Alex-style 3px arms instead of Steve's 4px.</span>
+          </div>
+          <label class="switch-sm">
+            <input type="checkbox" id="slim-toggle" onchange="onSlimToggle(this.checked)">
+            <span class="switch-sm-track"></span>
+          </label>
+        </div>
+        <input type="file" id="skin-input" accept="image/png,image/*" hidden onchange="onSkinUpload(this)">
       </div>
 
-      <div class="bottom-bar">
-        <div class="status-line" id="status-line">SKINS</div>
-        <div class="credit">Click a skin to preview it in the sidebar</div>
+      <div class="customize-preview">
+        <div class="customize-preview-name" id="customize-preview-name">Player</div>
+        <div class="skin-scene" id="skin-scene">
+          <div class="sp-root" id="sp-root"></div>
+        </div>
+        <p class="preview-hint" id="preview-hint">No skin yet — upload one to see it here.</p>
       </div>
     </div>
+
+    <div class="customize-foot">
+      <button class="btn-ghost" type="button" onclick="closeCustomize()">Close</button>
+      <button class="btn-primary" type="button" onclick="saveCustomize()">Done</button>
+    </div>
   </div>
+
+
 </div>
 
+<!-- Toast -->
 <div class="toast" id="toast"></div>
+
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="sk-cut" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="discrete" tableValues="0 1 1 1 1 1 1 1 1 1"/></feComponentTransfer></filter></svg>
 
 <script>
@@ -300,7 +309,10 @@ async function saveFrom(url,name,img){
 }
 
 const SK=[];                                   // every card on the page (library + explore + lookup)
-const setStat=h=>{if(typeof setStatus==="function")setStatus(h)};
+const setStat=h=>{
+  if(typeof setStatus==="function"){setStatus(h);return;}
+  const el=document.getElementById("status-line");if(el)el.innerHTML=h;
+};
 const fileName=sk=>String(sk.name||"skin").replace(/[^\w.\- ]+/g,"_")+".png";
 
 /* an <img> load that keeps the pixels readable, so skins can be saved to the profile */
