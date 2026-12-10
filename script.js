@@ -1,5 +1,5 @@
 /* ============================================================
-   GX-LAUNCHER 2.4 SCRIPT
+   POTATO-LAUNCHER 2.5 SCRIPT
    ============================================================ */
 
 // ===== STORAGE HELPERS =====
@@ -341,9 +341,9 @@ async function resolveGameUrl(folder) {
             if (res.ok) return url;
         } catch (e) { /* try next source */ }
     }
-    // Everything failed — return the first mirror anyway so the user gets
-    // a real error instead of nothing happening.
-    return gxBuildUrl(GX_SOURCES[0], folder);
+    // Nothing answered. Null, not a hopeful URL: opening a mirror that 404s
+    // hands the user a browser error page and no idea what went wrong.
+    return null;
 }
 
 // ===== MOD COMPATIBILITY WARNING =====
@@ -395,6 +395,14 @@ async function playGame() {
     setStatus('CHECKING SOURCE...');
     const launchVersion = _selectedVersion;
     const absUrl = await resolveGameUrl(launchVersion);
+    if (!absUrl) {
+        const item = (typeof catalogById === 'function') ? catalogById(launchVersion) : null;
+        const name = (item && (item.name || item.label)) || launchVersion;
+        setStatus('VERSION UNAVAILABLE');
+        showToast(name + ' is not available right now — its files are missing from this build of the launcher. '
+            + 'Pick another version, or re-import the client.', true, 9000);
+        return;
+    }
 
     // A build served from a mirror is a different origin, and different origins
     // do not share packs, skins or settings with this page. Say so instead of
@@ -542,7 +550,7 @@ async function playGame() {
     } else if (method === 'data-uri') {
         try {
             const folder  = _selectedVersion.split('/').map(encodeURIComponent).join('/');
-            const cdnBase = 'https://raw.githack.com/xXJ0NXx/GX-Launcher/main/' + folder + '/';
+            const cdnBase = 'https://raw.githack.com/XENOTECH-X/GX-Launcher/main/' + folder + '/';
             const gameUrl = cdnBase + 'index.html';
 
             const loaderHtml = `<!DOCTYPE html>
@@ -719,15 +727,11 @@ function goRoute(route) {
     const pages = { home: 'index.html', browse: 'mods.html', wardrobe: 'skins.html', settings: 'settings.html' };
     if (pages[route]) window.location.href = pages[route];
 }
-function redirectToNews()         { window.location.href = 'news.html'; }
-function redirectToClients()      { window.location.href = 'clients.html'; }
 function redirectToServers()      { window.location.href = 'servers.html'; }
 function redirectToMods()         { goRoute('browse'); }
 function redirectToSkins()        { goRoute('wardrobe'); }
 function redirectToMain()         { goRoute('home'); }
-function redirectToDownloads()    { window.location.href = 'downloads.html'; }
 function redirectToSettings()     { goRoute('settings'); }
-function redirectToChat()         { window.location.href = 'chat.html'; }
 
 function openBlankPage(link) { window.open(link); }
 

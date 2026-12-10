@@ -47,6 +47,7 @@ function openSettingsTab(name) {
 
     const main = document.querySelector('#view-settings .settings-main');
     if (main) main.scrollTop = 0;
+    if (typeof refreshStorageRow === 'function') refreshStorageRow();
 
     if (history.replaceState) history.replaceState(null, '', '#/settings/' + tab);
 }
@@ -121,6 +122,29 @@ function initLaunchModeSelect() {
     syncLaunchDesc(mode);
 }
 
+/* ---------- storage ---------- */
+/* A build is ~115 MB and the quota is real, so say where the room went before
+   a failed import has to explain it. */
+function refreshStorageRow() {
+    const desc = document.getElementById('storage-desc');
+    if (!desc) return Promise.resolve();
+
+    if (typeof CustomBuilds === 'undefined' || typeof CustomBuilds.estimate !== 'function') {
+        desc.textContent = 'Custom builds live in this browser only — each one is about 115 MB, and nothing is uploaded or backed up.';
+        return Promise.resolve();
+    }
+
+    return CustomBuilds.estimate().then(room => {
+        if (!room || !room.quota) {
+            desc.textContent = 'Custom builds live in this browser only — each one is about 115 MB. Clearing site data deletes them.';
+            return;
+        }
+        desc.textContent = 'Custom builds live in this browser only: ' + CustomBuilds.formatSize(room.usage)
+            + ' used of ' + CustomBuilds.formatSize(room.quota) + ', ' + CustomBuilds.formatSize(room.free)
+            + ' free. Clearing site data deletes them.';
+    }).catch(() => {});
+}
+
 /* ---------- reset ---------- */
 function resetLauncherSettings() {
     if (!window.confirm('Reset theme, style, UI scale, launch mode, network and in-game settings to their defaults?')) return;
@@ -170,5 +194,6 @@ document.addEventListener('DOMContentLoaded', () => {
     openSettingsTab(SETTINGS_TABS[fromHash] ? fromHash : 'launcher');
 
     initLaunchModeSelect();
+    refreshStorageRow();
     fillRailFooter();
 });

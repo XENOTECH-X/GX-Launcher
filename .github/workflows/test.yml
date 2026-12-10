@@ -1,0 +1,46 @@
+name: Tests
+
+# The 2,700 lines of tests in tests/ used to run only when somebody remembered.
+# They need the whole tree (the catalog is checked against game/), so this is a
+# full checkout, but the suite itself takes seconds once node_modules is warm.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install test dependencies
+        run: npm ci --no-audit --no-fund
+
+      # Pure logic, storage, catalog, worker — no browser needed.
+      - name: Unit and integration tests
+        run: npm test
+
+      # The UI suites drive the real page in jsdom, so they need it served.
+      - name: Serve the site
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/http.log 2>&1 &
+          for i in $(seq 1 40); do
+            curl -sf http://127.0.0.1:8000/index.html > /dev/null && exit 0
+            sleep 0.5
+          done
+          echo "the static server never came up"; cat /tmp/http.log; exit 1
+
+      - name: UI tests
+        run: npm run test:ui

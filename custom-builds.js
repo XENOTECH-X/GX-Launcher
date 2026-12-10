@@ -139,6 +139,22 @@
     }).then(function () { return true; });
   }
 
+  /**
+   * How much of the browser's storage quota this origin has, and how much is
+   * left. Null when the browser will not say (Safari, older Firefox) — callers
+   * must treat that as "unknown", never as "plenty".
+   */
+  function estimate() {
+    if (typeof navigator === 'undefined' || !navigator.storage || !navigator.storage.estimate) {
+      return Promise.resolve(null);
+    }
+    return navigator.storage.estimate().then(function (e) {
+      var usage = e && typeof e.usage === 'number' ? e.usage : 0;
+      var quota = e && typeof e.quota === 'number' ? e.quota : 0;
+      return { usage: usage, quota: quota, free: Math.max(0, quota - usage) };
+    }).catch(function () { return null; });
+  }
+
   /* ---------- routes ---------- */
 
   function routeFor(id) {
@@ -223,6 +239,7 @@
     idFromPath: idFromPath,
     metadata: metadata,
     isTextSafe: isTextSafe,
-    formatSize: formatSize
+    formatSize: formatSize,
+    estimate: estimate
   };
 })(typeof self !== 'undefined' ? self : this);

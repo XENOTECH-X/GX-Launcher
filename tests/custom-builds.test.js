@@ -90,10 +90,11 @@ function fakeIndexedDB() {
   return { indexedDB, data };
 }
 
-function loadModule(withDb) {
+function loadModule(withDb, withStorage) {
   const code = fs.readFileSync(path.join(ROOT, 'custom-builds.js'), 'utf8');
   const sandbox = { console, Promise, setTimeout, process };
   if (withDb) sandbox.indexedDB = fakeIndexedDB().indexedDB;
+  if (withDb && withStorage) sandbox.navigator = withStorage;
   sandbox.self = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox);
@@ -224,10 +225,29 @@ function blob(size) {
     check('format GB', CB.formatSize(5 * 1024 * 1024 * 1024) === '5 GB');
   }
 
+  /* ---------- how much room is left ---------- */
+  {
+    const blind = loadModule(true);
+    check('a browser that will not say gives null', await blind.estimate() === null);
+
+    const roomy = loadModule(true, { storage: { estimate: async () => ({ usage: 240e6, quota: 2e9 }) } });
+    const room = await roomy.estimate();
+    check('the numbers come through', room.usage === 240e6 && room.quota === 2e9);
+    check('free space is the difference', room.free === 1760e6, room.free);
+    check('free space never goes negative',
+      (await loadModule(true, { storage: { estimate: async () => ({ usage: 3e9, quota: 2e9 }) } }).estimate()).free === 0);
+
+    const broken = loadModule(true, { storage: { estimate: async () => { throw new Error('nope'); } } });
+    check('a failing estimate is null, not a crash', await broken.estimate() === null);
+
+    const empty = loadModule(true, { storage: { estimate: async () => ({}) } });
+    check('an estimate with nothing in it is zeroes',
+      JSON.stringify(await empty.estimate()) === JSON.stringify({ usage: 0, quota: 0, free: 0 }));
+  }
+
   /* ---------- the wiring has to exist ---------- */
   {
     const index = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    const clients = fs.readFileSync(path.join(ROOT, 'clients.html'), 'utf8');
     const script = fs.readFileSync(path.join(ROOT, 'script.js'), 'utf8');
     const versions = fs.readFileSync(path.join(ROOT, 'versions.js'), 'utf8');
     const sw = fs.readFileSync(path.join(ROOT, 'custom-build-sw.js'), 'utf8');
@@ -237,7 +257,10 @@ function blob(size) {
       before(index, 'custom-builds.js', 'versions.js'));
     check('index.html loads the storage module before script.js',
       before(index, 'custom-builds.js', 'script.js'));
-    check('clients.html loads the storage module', clients.includes('custom-builds.js'));
+    const settings = fs.readFileSync(path.join(ROOT, 'settings.js'), 'utf8');
+    check('settings offers a storage readout', index.includes('id="storage-desc"') && /refreshStorageRow/.test(settings));
+    check('an import asks before it writes', /CustomBuilds\.estimate\(\)/.test(versions) && /Not enough browser storage/.test(versions));
+    check('a quota refusal is explained in words', /out of space/.test(versions) && /function describeStoreError/.test(versions));
 
     check('the import path stores big files instead of decoding them',
       /addCustomBuild\(f\)/.test(script) && /isTextSafe\(f\.size\)/.test(script));
@@ -253,7 +276,7 @@ function blob(size) {
     check('removing an instance also deletes the stored file',
       /CustomBuilds\.remove\(id\)/.test(versions));
     check('the list reconciles with storage on load', /refreshCustomBuilds\(\)/.test(versions));
-    check('there is a one-click test import', /function importTestBuild/.test(script) && clients.includes('importTestBuild()'));
+    check('there is a one-click test import', /function importTestBuild/.test(script) && index.includes('importTestBuild()'));
     check('the test build ships with the site',
       fs.existsSync(path.join(ROOT, 'tests/fixtures/tiny-build.html')));
     check('picking a catalog version clears a staged imported build',

@@ -113,6 +113,12 @@ const SEARCH = {
           ]), { status: 200, headers: { 'content-type': 'application/json' } }));
         }
         if (u.indexOf('cdn.modrinth.com') !== -1) return Promise.resolve(new Response(ZIP, { status: 200 }));
+        // the launcher asks with HEAD whether the version's files exist
+        if (u.indexOf('/game/') !== -1) {
+          return w.__offline
+            ? Promise.reject(new Error('offline: ' + u))
+            : Promise.resolve(new Response('', { status: 200 }));
+        }
         return Promise.reject(new Error('offline: ' + u));
       };
     }
@@ -209,6 +215,22 @@ const SEARCH = {
     readOpts('_eaglercraftX.g').replace(/\n/g, ' ⏎ '));
   check('and left the other settings alone', readOpts('_eaglercraftX.g').indexOf('fov:0.5') === 0);
   check('the game was still opened', w.__opened.length > 0, w.__opened.join(' , ').slice(0, 80));
+
+  /* ---- a version whose files are missing ---- */
+  {
+    const openedBefore = w.__opened.length;
+    w.__offline = true;
+    launch.click();
+    await wait(600);
+    w.__offline = false;
+
+    check('an unavailable version opens nothing', w.__opened.length === openedBefore,
+      w.__opened.slice(openedBefore).join(' , ').slice(0, 80));
+    check('and says so on screen', /not available right now/.test(
+      [...d.querySelectorAll('#toast-stack .toast, .toast')].map(t => t.textContent).join(' | ')
+      || (d.getElementById('status-line') || {}).textContent || ''),
+      [...d.querySelectorAll('#toast-stack .toast, .toast')].map(t => t.textContent).join(' | ').slice(0, 120));
+  }
 
   /* ---- the packs screen ---- */
   d.getElementById('pk-config-home').click();

@@ -358,6 +358,14 @@ function addCustomInstance(name, html) {
  * IndexedDB, never as text, so a 120 MB client does not turn into 240 MB of
  * string first. Returns the instance that was added.
  */
+function describeStoreError(e) {
+  const text = String((e && (e.name || '')) + ' ' + (e && e.message ? e.message : e));
+  if (/quota|storage|space/i.test(text)) {
+    return 'The browser refused to store the build: it is out of space. Delete a build from Custom builds and try again.';
+  }
+  return 'Could not store the build: ' + (e && e.message ? e.message : e);
+}
+
 async function addCustomBuild(file, name) {
   if (typeof CustomBuilds === 'undefined' || !CustomBuilds.supported()) {
     // No IndexedDB: keep it for this session only, and say so rather than
@@ -368,11 +376,23 @@ async function addCustomBuild(file, name) {
     return inst;
   }
 
+  // A build is ~115 MB, and browsers give an origin a quota, not a promise.
+  // Ask before writing, so the failure is a sentence instead of a silent no.
+  if (typeof CustomBuilds.estimate === 'function') {
+    const room = await CustomBuilds.estimate().catch(() => null);
+    if (room && room.quota && file.size > room.free * 0.95) {
+      showToast('Not enough browser storage: this build needs ' + CustomBuilds.formatSize(file.size)
+        + ' and only ' + CustomBuilds.formatSize(room.free) + ' is free. Delete a build you no longer use, then try again.',
+        true, 12000);
+      return null;
+    }
+  }
+
   let record;
   try {
     record = await CustomBuilds.save(name || file.name, file);
   } catch (e) {
-    showToast('Could not store the build: ' + (e && e.message ? e.message : e), true, 8000);
+    showToast(describeStoreError(e), true, 12000);
     return null;
   }
 
@@ -391,7 +411,11 @@ async function addCustomBuild(file, name) {
   selectCustomInstance(inst);
   renderVersions();
   closeVersions();
-  showToast('Custom build imported: ' + inst.name + ' (' + CustomBuilds.formatSize(inst.size) + ')');
+  const room = (typeof CustomBuilds.estimate === 'function')
+    ? await CustomBuilds.estimate().catch(() => null)
+    : null;
+  showToast('Custom build imported: ' + inst.name + ' (' + CustomBuilds.formatSize(inst.size) + ')'
+    + (room && room.quota ? ' — ' + CustomBuilds.formatSize(room.free) + ' of storage left' : ''));
   return inst;
 }
 
