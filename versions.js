@@ -51,7 +51,14 @@ function itemLabel(item) {
 
 function itemMeta(item) {
   if (!item) return '';
-  if (item.group === 'custom') return 'Custom instance';
+  if (item.group === 'custom') {
+    var parts = ['Custom build'];
+    if (typeof item.size === 'number' && typeof CustomBuilds !== 'undefined') {
+      parts.push(CustomBuilds.formatSize(item.size));
+    }
+    if (item.stored) parts.push('stored in this browser');
+    return parts.join(' · ');
+  }
   if (item.group === 'clients') return (item.tag ? item.tag + ' · ' : '') + 'Client';
   return (HOME_GROUP_LABEL[item.group] || 'Release') + ' · ' + (item.wasm ? 'WASM' : 'JavaScript');
 }
@@ -208,7 +215,9 @@ function updateDetails(item) {
 
   const loader = document.getElementById('detail-loader');
   if (loader) {
-    loader.textContent = item.group === 'custom' ? 'Uploaded HTML' : (item.wasm ? 'WASM' : 'JavaScript');
+    loader.textContent = item.group === 'custom'
+      ? (item.stored ? 'Imported HTML' : 'Uploaded HTML')
+      : (item.wasm ? 'WASM' : 'JavaScript');
   }
 
   const last = document.getElementById('detail-last');
@@ -229,6 +238,12 @@ function updateDetails(item) {
 function describeItem(item) {
   const runtime = item.wasm ? 'WASM' : 'JavaScript';
   if (item.group === 'custom') {
+    if (item.stored) {
+      var size = (typeof CustomBuilds !== 'undefined') ? CustomBuilds.formatSize(item.size) : '';
+      return 'A client you imported' + (size ? ' (' + size + ')' : '') +
+        '. It is stored in this browser only, served back to the game from its own ' +
+        'same-origin URL, and is not part of the catalog.';
+    }
     return 'Your own uploaded instance. It lives in this browser only and is not part of the catalog.';
   }
   if (item.group === 'clients') {
@@ -259,7 +274,16 @@ function selectHomeVersion(item) {
 
 function selectCustomInstance(inst) {
   window._customActive = true;
-  window._customHtml = inst.html;
+  // An imported build is a Blob in IndexedDB, not a string: holding 120 MB of
+  // HTML as text costs twice that once decoded, so it is only read when a build
+  // is small enough for the old text path.
+  if (typeof inst.html === 'string') {
+    window._customHtml = inst.html;
+    window._customBuildId = null;
+  } else {
+    window._customHtml = null;
+    window._customBuildId = inst.stored ? inst.id : null;
+  }
   window._customName = inst.name;
 
   const btn = document.getElementById('play-btn');
@@ -282,11 +306,25 @@ function selectCustomInstance(inst) {
    ============================================================ */
 
 function persistCustomInstances() {
+  // The list itself always fits; one oversized html value used to throw and take
+  // every other instance with it, so only metadata is written.
+  const slim = CUSTOM_LIST.map(function (i) {
+    return (typeof CustomBuilds !== 'undefined') ? CustomBuilds.metadata(i) : {
+      id: i.id, name: i.name, group: 'custom', addedAt: i.addedAt, size: i.size, stored: i.stored
+    };
+  });
   try {
-    localStorage.setItem(CUSTOM_KEY, JSON.stringify(CUSTOM_LIST));
+    localStorage.setItem(CUSTOM_KEY, JSON.stringify(slim));
     return true;
   } catch (e) {
-    return false;
+    try {
+      localStorage.setItem(CUSTOM_KEY, JSON.stringify(slim.map(function (i) {
+        return { id: i.id, name: i.name, group: 'custom', addedAt: i.addedAt, stored: i.stored };
+      })));
+      return false;
+    } catch (e2) {
+      return false;
+    }
   }
 }
 
@@ -314,9 +352,89 @@ function addCustomInstance(name, html) {
   return inst;
 }
 
+/**
+ * Import a build from the client builder: the file is stored as a Blob in
+ * IndexedDB, never as text, so a 120 MB client does not turn into 240 MB of
+ * string first. Returns the instance that was added.
+ */
+async function addCustomBuild(file, name) {
+  if (typeof CustomBuilds === 'undefined' || !CustomBuilds.supported()) {
+    // No IndexedDB: keep it for this session only, and say so rather than
+    // pretending it was saved.
+    const text = await file.text();
+    const inst = addCustomInstance(name || file.name, text);
+    showToast('No IndexedDB here — the build is gone after a reload.', true, 7000);
+    return inst;
+  }
+
+  let record;
+  try {
+    record = await CustomBuilds.save(name || file.name, file);
+  } catch (e) {
+    showToast('Could not store the build: ' + (e && e.message ? e.message : e), true, 8000);
+    return null;
+  }
+
+  const inst = {
+    id: record.id,
+    name: record.name,
+    size: record.size,
+    stored: true,
+    group: 'custom',
+    addedAt: record.addedAt
+  };
+  CUSTOM_LIST.unshift(inst);
+  persistCustomInstances();
+  selectCustomInstance(inst);
+  renderVersions();
+  closeVersions();
+  showToast('Custom build imported: ' + inst.name + ' (' + CustomBuilds.formatSize(inst.size) + ')');
+  return inst;
+}
+
+/** Merge builds that are in IndexedDB but missing from the saved list. */
+async function refreshCustomBuilds() {
+  if (typeof CustomBuilds === 'undefined' || !CustomBuilds.supported()) return;
+  let records;
+  try {
+    records = await CustomBuilds.all();
+  } catch (e) {
+    return;
+  }
+  if (!records.length) return;
+
+  const known = new Set(CUSTOM_LIST.map(i => i.id));
+  let added = 0;
+  records.forEach(rec => {
+    if (known.has(rec.id)) return;
+    CUSTOM_LIST.push({
+      id: rec.id, name: rec.name, size: rec.size,
+      stored: true, group: 'custom', addedAt: rec.addedAt || Date.now()
+    });
+    added++;
+  });
+
+  // Drop entries whose file is gone: a build listed but unplayable is a liar.
+  const stored = new Set(records.map(r => r.id));
+  const before = CUSTOM_LIST.length;
+  CUSTOM_LIST = CUSTOM_LIST.filter(i => !i.stored || stored.has(i.id));
+  const removed = before - CUSTOM_LIST.length + added;
+
+  if (removed) {
+    persistCustomInstances();
+    renderVersions();
+    renderHomeShelf();
+  }
+}
+
 function removeCustomInstance(id, ev) {
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  const gone = CUSTOM_LIST.find(i => i.id === id);
   CUSTOM_LIST = CUSTOM_LIST.filter(i => i.id !== id);
+  if (gone && gone.stored && typeof CustomBuilds !== 'undefined') {
+    // Free the ~120 MB, not just the row in the list.
+    CustomBuilds.remove(id).catch(() => {});
+  }
   persistCustomInstances();
   renderVersions();
   showToast('Instance removed.');
@@ -803,6 +921,9 @@ document.addEventListener('keydown', e => {
 document.addEventListener('DOMContentLoaded', () => {
   renderHomeShelf();
   renderVersions();
+  // Builds are Blobs in IndexedDB; the list is metadata in localStorage. If they
+  // ever disagree, the stored files win.
+  refreshCustomBuilds();
 });
 
 // Coming back from a launch via the back button restores the page from the

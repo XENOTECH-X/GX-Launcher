@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="styles.css?v=3">
   <script>try{document.documentElement.setAttribute('data-style', localStorage.getItem('launcherStyle') === 'minecraft' ? 'minecraft' : 'standard');}catch(e){}</script>
 
-  <script src="script.js?v=7" defer></script>
+  <script src="custom-builds.js?v=1" defer></script>
+  <script src="script.js?v=9" defer></script>
 </head>
 <body>
 <div class="launcher">
@@ -96,8 +97,11 @@
             <div class="version-search-wrap">
               <input type="text" class="version-search-input" id="version-search" placeholder="Search versions..." oninput="filterVersionDropdown(this)" onclick="event.stopPropagation()">
             </div>
-            <div class="upload-option" onclick="pickCustomHtml()">
+            <div class="upload-option" onclick="pickCustomHtml()" title="Import a client built by the build service">
               <span class="up-ico">&#8679;</span><span>Upload your own HTML...</span>
+            </div>
+            <div class="upload-option" onclick="importTestBuild()" title="Checks that importing works, without downloading a 115 MB build">
+              <span class="up-ico">&#10003;</span><span>Try a test build</span>
             </div>
             <input type="file" id="custom-html-input" accept=".html,.htm,text/html" style="display:none" onchange="onCustomHtml(this)" onclick="event.stopPropagation()">
             <div class="version-group-label">Clients</div>

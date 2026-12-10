@@ -151,6 +151,9 @@ function getEffectiveLaunchMethod() {
 
 function selectVersion(path, label, isWasm, sourceEl) {
     window._customActive = false;
+    // Picking a catalog version must not leave an imported build staged behind it.
+    window._customBuildId = null;
+    window._customHtml = null;
     _selectedVersion = path;
     const lbl = document.getElementById('version-label');
     if (lbl) lbl.textContent = label;
@@ -379,7 +382,7 @@ async function warnIfModsWontWork() {
 
 // ===== LAUNCH LOGIC =====
 async function playGame() {
-    if (window._customActive && window._customHtml) { return playCustom(); }
+    if (window._customActive && (window._customHtml || window._customBuildId)) { return playCustom(); }
     if (!_selectedVersion) { showToast('Select a version first.', true); return; }
     if (typeof recordRecentVersion === 'function') recordRecentVersion(_selectedVersion);
     await warnIfModsWontWork();
@@ -933,6 +936,20 @@ async function onCustomHtml(input) {
     if (!f) return;
     if (!/\.html?$/i.test(f.name)) { showToast('Pick an .html file.', true); return; }
 
+    // A build from the client builder is one HTML file and it is huge (the 26.2
+    // + Appleskin build is 120,390,428 bytes). Reading that as text costs twice
+    // its size in memory and localStorage cannot hold it, so anything above the
+    // text limit is stored as a Blob instead of being decoded.
+    const big = typeof CustomBuilds !== 'undefined' && !CustomBuilds.isTextSafe(f.size);
+    if (big) {
+        if (typeof addCustomBuild === 'function') {
+            setStatus('IMPORTING <span class="hl">' + CustomBuilds.formatSize(f.size) + '</span>...');
+            await addCustomBuild(f);
+            setStatus('READY');
+            return;
+        }
+    }
+
     let text;
     try {
         text = await f.text();
@@ -960,7 +977,88 @@ async function onCustomHtml(input) {
     if (typeof onHomeCustomSelected === 'function') onHomeCustomSelected(f.name);
 }
 
+// ===== IMPORTED BUILDS (service-worker served) =====
+// A blob: URL is an opaque origin in Chrome — no localStorage — which a game that
+// keeps settings and worlds there will notice. So an imported build is served by
+// the service worker at <site>/custom-build/<id>/, a normal same-origin page.
+const CUSTOM_BUILD_SW = 'custom-build-sw.js';
+let _customSwReady = null;
+
+function customBuildSwSupported() {
+    return 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+}
+
+function ensureCustomBuildServiceWorker() {
+    if (!customBuildSwSupported()) {
+        return Promise.reject(new Error('Service workers need https or localhost.'));
+    }
+    if (_customSwReady) return _customSwReady;
+    _customSwReady = navigator.serviceWorker.register(CUSTOM_BUILD_SW)
+        .then(() => navigator.serviceWorker.ready)
+        .then(() => true)
+        .catch(err => { _customSwReady = null; throw err; });
+    return _customSwReady;
+}
+
+function customBuildUrl(id) {
+    return new URL(CustomBuilds.routeFor(id), location.href).href;
+}
+
+async function playImportedBuild() {
+    const id = window._customBuildId;
+    const name = window._customName || id;
+    setStatus('PREPARING IMPORTED BUILD...');
+
+    if (isWispEnabled()) {
+        showToast('WISP injection needs the page source, so it is skipped for imported builds.', true, 6000);
+    }
+
+    try {
+        await ensureCustomBuildServiceWorker();
+        const url = customBuildUrl(id);
+        const w = window.open(url, '_blank');
+        if (!w) { showToast('Popup blocked — allow popups for this site.', true); return; }
+        setStatus('LAUNCHED <span class="hl">' + String(name).replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch])) + '</span>');
+        return;
+    } catch (e) {
+        // Still launch, but do not pretend the storage-backed path worked.
+        try {
+            const rec = await CustomBuilds.get(id);
+            if (!rec || !rec.blob) throw new Error('the stored copy is gone');
+            const url = URL.createObjectURL(rec.blob);
+            const w = window.open(url, '_blank');
+            if (!w) { showToast('Popup blocked — allow popups for this site.', true); return; }
+            showToast('Served from a blob URL: the game will not be able to save settings or worlds. ' + (e && e.message ? e.message : ''), true, 9000);
+        } catch (e2) {
+            showToast('Could not open this build: ' + (e2 && e2.message ? e2.message : e2), true, 8000);
+        }
+    }
+}
+
+// One click, for checking the import path without hunting for a file: fetches the
+// self-test page from the repository and imports it like any other build.
+async function importTestBuild() {
+    setStatus('FETCHING TEST BUILD...');
+    try {
+        const res = await fetch('tests/fixtures/tiny-build.html', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob();
+        const file = new File([blob], 'tiny-build.html', { type: 'text/html' });
+        if (typeof addCustomBuild === 'function') {
+            await addCustomBuild(file);
+            setStatus('READY');
+            return;
+        }
+        showToast('Custom builds are not available on this page.', true);
+    } catch (e) {
+        showToast('Could not fetch the test build: ' + (e && e.message ? e.message : e), true);
+    }
+}
+
 async function playCustom() {
+    if (window._customBuildId && !window._customHtml) {
+        return playImportedBuild();
+    }
     const method = getEffectiveLaunchMethod();
     const wispOn = isWispEnabled();
     const name = window._customName || 'custom.html';

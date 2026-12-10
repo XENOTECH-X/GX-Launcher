@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imported build — self test</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: #0f1115; color: #e7e9ee;
+    font: 15px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  main { width: min(720px, 92vw); padding: 28px; }
+  h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: .02em; }
+  .sub { color: #8b93a7; margin-bottom: 22px; font-size: 13px; }
+  .verdict {
+    padding: 14px 16px; border-radius: 10px; margin-bottom: 18px;
+    font-size: 16px; font-weight: 600;
+  }
+  .ok   { background: #10331f; color: #7ee2a8; border: 1px solid #1d5c38; }
+  .bad  { background: #3a1414; color: #ff9d9d; border: 1px solid #6d2222; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 7px 0; border-bottom: 1px solid #1b1f27; vertical-align: top; }
+  td:first-child { color: #8b93a7; width: 190px; }
+  td.yes { color: #7ee2a8; }
+  td.no  { color: #ff9d9d; }
+  code { background: #171b22; padding: 1px 5px; border-radius: 4px; word-break: break-all; }
+  p.note { color: #8b93a7; font-size: 12.5px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Imported build — self test</h1>
+  <div class="sub">This page only exists to prove the launcher's import path works. It is not a game.</div>
+
+  <div class="verdict" id="verdict">Checking…</div>
+
+  <table id="rows"></table>
+
+  <p class="note">
+    Everything green means the file was stored, served from a same-origin URL, and
+    given real browser storage — which is what a compiled client needs to keep
+    settings and worlds. Anything red names the part that failed.
+  </p>
+</main>
+
+<script>
+(async function () {
+  const rows = document.getElementById('rows');
+  const verdict = document.getElementById('verdict');
+  const results = [];
+
+  function row(label, value, ok) {
+    results.push({ ok });
+    const tr = document.createElement('tr');
+    const a = document.createElement('td');
+    a.textContent = label;
+    const b = document.createElement('td');
+    b.className = ok === true ? 'yes' : ok === false ? 'no' : '';
+    b.innerHTML = value;
+    tr.append(a, b);
+    rows.appendChild(tr);
+  }
+
+  row('page address', '<code>' + location.href + '</code>', null);
+  row('origin', '<code>' + location.origin + '</code>', null);
+
+  const onWorkerRoute = /\/custom-build\/[^/]+\/?$/.test(location.pathname);
+  row('served by the launcher', onWorkerRoute ? 'yes — <code>/custom-build/&lt;id&gt;/</code>' : 'no — this is not the imported path', onWorkerRoute);
+
+  const controlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  row('service worker controls this page', controlled ? 'yes' : 'no', controlled);
+
+  let lsOk = false, lsDetail = '';
+  try {
+    const key = 'potato-build-selftest';
+    localStorage.setItem(key, 'x');
+    lsOk = localStorage.getItem(key) === 'x';
+    localStorage.removeItem(key);
+    lsDetail = lsOk ? 'read and write' : 'wrote but could not read back';
+  } catch (e) {
+    lsDetail = e.name + ': ' + e.message;
+  }
+  row('localStorage', lsDetail, lsOk);
+
+  let idbOk = false, idbDetail = '';
+  try {
+    idbOk = await new Promise(function (resolve) {
+      const req = indexedDB.open('potato-build-selftest', 1);
+      req.onupgradeneeded = function () {
+        if (!req.result.objectStoreNames.contains('t')) req.result.createObjectStore('t');
+      };
+      req.onsuccess = function () {
+        const db = req.result;
+        const t = db.transaction('t', 'readwrite');
+        t.objectStore('t').put(1, 'k');
+        t.oncomplete = function () { db.close(); resolve(true); };
+        t.onerror = function () { db.close(); resolve(false); };
+      };
+      req.onerror = function () { resolve(false); };
+    });
+    idbDetail = idbOk ? 'read and write' : 'blocked';
+  } catch (e) {
+    idbDetail = e.name + ': ' + e.message;
+  }
+  row('IndexedDB', idbDetail, idbOk);
+
+  let idbClean = false;
+  try { indexedDB.deleteDatabase('potato-build-selftest'); idbClean = true; } catch (e) { /* fine */ }
+  row('test database cleaned up', idbClean ? 'yes' : 'could not delete (harmless)', null);
+
+  row('WASM', (function () {
+    try { return typeof WebAssembly === 'object' && typeof WebAssembly.instantiate === 'function'; }
+    catch (e) { return false; }
+  })() ? 'available' : 'missing', typeof WebAssembly === 'object');
+
+  row('workers', (typeof Worker === 'function') ? 'available' : 'missing', typeof Worker === 'function');
+  row('secure context', String(window.isSecureContext), window.isSecureContext || null);
+
+  const failed = results.filter(r => r.ok === false).length;
+  if (failed === 0 && onWorkerRoute) {
+    verdict.className = 'verdict ok';
+    verdict.textContent = 'IMPORT WORKS — stored, served same-origin, with real storage.';
+    document.title = 'IMPORT WORKS';
+  } else {
+    verdict.className = 'verdict bad';
+    verdict.textContent = failed === 0
+      ? 'STORAGE WORKS, but this page was not opened from the imported build URL.'
+      : failed + ' check' + (failed === 1 ? '' : 's') + ' failed — see below.';
+    document.title = 'IMPORT PROBLEM';
+  }
+})();
+</script>
+</body>
+</html>
