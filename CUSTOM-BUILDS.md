@@ -21,6 +21,49 @@ A `blob:` URL would have been less code, but Chrome gives a blob document an
 opaque origin and no `localStorage`, which breaks a game that keeps its settings
 and worlds there. That is the whole reason for the service worker.
 
+## Building from the site (the Mods tab)
+
+Browse → **Mods** is the first tab now, and it lists only **Minecraft 26.2 +
+Fabric** — the exact combination the build pipeline can compile. There is no
+version dropdown on that tab, because the version is not a choice: it is the build
+target.
+
+1. **Select** the mods you want (the button toggles; the count is on the build
+   button).
+2. Press **Make a modded Instance**. Give it a name, optionally a banner, read the
+   warnings, press **Proceed**.
+3. The launcher asks GitHub to build it (`workflow_dispatch`), then polls the run
+   and reports progress on the **bell** — `Building <name> — 34%`.
+4. When it finishes, a **Your Instance finished building!** dialog offers
+   **Download** and **Add to Custom builds**.
+
+### The GitHub token
+
+Starting a workflow from a web page needs a credential, and a static site has
+none — so the first build asks for a token, kept in this browser only
+(`localStorage`). Either:
+
+* a **fine-grained** token with **Actions: read and write** + **Contents: read and
+  write** on this repository, or
+* a **classic** token with **repo** + **workflow** scopes.
+
+Make one at <https://github.com/settings/tokens>. It is a real credential: treat
+it like a password, and revoke it when you are done with it.
+
+### What happens to the tab
+
+The build runs on GitHub, so closing the tab does not cancel it — but the launcher
+is what reports progress and shows the finished dialog. If the tab goes away, the
+build still finishes; refresh the launcher later and the notification comes back
+(pending builds are remembered for six hours).
+
+### If the download is missing
+
+The workflow publishes each build as a pre-release `client-<run>`, which is what
+the Download button points at. If that publish was refused (a read-only token, for
+example) the launcher notices, disables **Add to Custom builds**, and sends you to
+the run page, where the file is under **Artifacts**.
+
 ## Test it in 30 seconds (no download, no build)
 
 1. Open the launcher over **https://…github.io/…** or `http://localhost` — service

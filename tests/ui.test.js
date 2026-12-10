@@ -126,6 +126,12 @@ const SEARCH = {
   check('config button next to the home Launch', !!d.getElementById('pk-config-home'));
   check('config button next to the versions Launch', !!d.getElementById('pk-config-version'));
 
+  // Browse opens on the Mods tab now; this test is about the packs on Textures.
+  const texturesTab = d.querySelector('.browse-tab[data-tab="resourcepack"]');
+  check('there is a Textures tab to switch to', !!texturesTab);
+  if (texturesTab) texturesTab.click();
+  await wait(1800);
+
   const card = d.querySelector('#results-grid .bf-card');
   check('a texture card rendered', !!card);
   check('cards say Install', !!card.querySelector('.bf-install'));

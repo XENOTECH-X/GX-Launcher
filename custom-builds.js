@@ -186,6 +186,9 @@
     };
     if (typeof item.size === 'number') out.size = item.size;
     if (item.stored) out.stored = true;
+    // A build made on the site can carry the banner picked in the build modal.
+    // It is already downscaled to ~480px, so it is tens of KB, not megabytes.
+    if (typeof item.banner === 'string' && item.banner.length < 400000) out.banner = item.banner;
     if (typeof item.html === 'string' && item.html.length * 2 <= TEXT_LIMIT) {
       out.html = item.html;
     } else if (typeof item.html === 'string') {

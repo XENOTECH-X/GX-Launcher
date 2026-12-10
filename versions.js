@@ -201,7 +201,8 @@ function updateDetails(item) {
   const art = document.getElementById('detail-art');
   if (art) {
     art.onerror = () => { art.onerror = null; art.src = HOME_ART_FALLBACK; };
-    art.src = item.group === 'custom' ? HOME_ART_FALLBACK : homeArtUrl(item.id);
+    art.src = item.banner ? item.banner
+      : item.group === 'custom' ? HOME_ART_FALLBACK : homeArtUrl(item.id);
   }
 
   const name = document.getElementById('detail-name');
@@ -375,6 +376,7 @@ async function addCustomBuild(file, name) {
     return null;
   }
 
+  const meta = window._pendingBuildMeta || {};
   const inst = {
     id: record.id,
     name: record.name,
@@ -383,6 +385,7 @@ async function addCustomBuild(file, name) {
     group: 'custom',
     addedAt: record.addedAt
   };
+  if (meta.banner) inst.banner = meta.banner;
   CUSTOM_LIST.unshift(inst);
   persistCustomInstances();
   selectCustomInstance(inst);
@@ -563,7 +566,8 @@ function buildVersionCard(item) {
   art.alt = '';
   art.loading = 'lazy';
   art.addEventListener('error', () => art.remove());
-  art.src = item.group === 'custom' ? HOME_ART_FALLBACK : homeArtUrl(item.id);
+  art.src = item.banner ? item.banner
+    : item.group === 'custom' ? HOME_ART_FALLBACK : homeArtUrl(item.id);
 
   const shade = document.createElement('span');
   shade.className = 'vcard-shade';

@@ -47,6 +47,8 @@
   <link rel="stylesheet" href="wardrobe.css?v=3">
   <script src="launcher-profile.js?v=7" defer></script>
   <script src="custom-builds.js?v=1" defer></script>
+  <script src="mod-instances.js?v=1" defer></script>
+  <script src="instance-builder-ui.js?v=1" defer></script>
   <script src="script.js?v=11" defer></script>
   <script src="packs.js?v=6" defer></script>
   <script src="versions-data.js?v=5" defer></script>
@@ -78,9 +80,24 @@
     </nav>
 
     <div class="topbar-right">
-      <button class="icon-btn" type="button" title="Update Log" onclick="redirectToNews()">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
-      </button>
+      <div class="notif-wrap" id="notif-wrap">
+        <button class="icon-btn" type="button" id="bell-btn" title="Notifications" aria-label="Notifications"
+                aria-haspopup="dialog" aria-expanded="false" onclick="InstanceBuilder.toggleNotifications(event)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="notif-dot" id="notif-dot" hidden></span>
+        </button>
+        <div class="notif-panel" id="notif-panel" role="dialog" aria-label="Notifications" aria-hidden="true">
+          <div class="notif-head">Notifications</div>
+          <div class="notif-list" id="notif-list"></div>
+          <div class="notif-empty" id="notif-empty">No notifications</div>
+          <div class="notif-foot">
+            <button class="notif-clear" id="notif-clear" type="button" onclick="InstanceBuilder.clearNotifications(event)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>
+              Clear all
+            </button>
+          </div>
+        </div>
+      </div>
 
       <div class="profile-wrap" id="profile-wrap">
         <div class="profile-chip" id="profile-chip" role="button" tabindex="0"
@@ -242,7 +259,13 @@
       </div>
 
       <div class="browse-filters" id="browse-filters">
-        <span class="bf-version-wrap">
+        <div class="bf-build-bar" id="bf-build-bar" hidden>
+          <span class="bf-selected" id="bf-selected-count" hidden>0 selected</span>
+          <button class="bf-build" id="make-instance-btn" type="button" onclick="InstanceBuilder.openBuildModal()">
+            Make a modded Instance
+          </button>
+        </div>
+        <span class="bf-version-wrap" id="bf-version-wrap">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 3.5 7v10L12 21.5 20.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7"/><path d="M12 11.5v10"/></svg>
           <select class="bf-version" id="browse-version" aria-label="Game version">
             <option value="">Any version</option>
@@ -251,7 +274,8 @@
       </div>
 
       <div class="browse-tabs" role="tablist" aria-label="Content type">
-        <button class="browse-tab is-active" type="button" role="tab" data-tab="resourcepack" aria-selected="true">Textures</button>
+        <button class="browse-tab is-active" type="button" role="tab" data-tab="mod" aria-selected="true">Mods</button>
+        <button class="browse-tab" type="button" role="tab" data-tab="resourcepack" aria-selected="false">Textures</button>
         <button class="browse-tab" type="button" role="tab" data-tab="datapack" aria-selected="false">Data packs</button>
         <button class="browse-tab" type="button" role="tab" data-tab="servers" aria-selected="false">Servers</button>
       </div>
@@ -284,6 +308,84 @@
   </div>
   </div>
 
+
+  <!-- ============ MAKE A MODDED INSTANCE ============ -->
+  <div class="build-modal" id="build-modal" role="dialog" aria-modal="true" aria-labelledby="build-modal-title" aria-hidden="true">
+    <div class="build-card" role="document">
+      <div class="build-head">
+        <h2 class="build-title" id="build-modal-title">Make a modded Instance</h2>
+        <span class="build-badge" id="build-count-badge">0 mods</span>
+        <button class="build-x" type="button" aria-label="Close" onclick="InstanceBuilder.closeBuildModal()">&#215;</button>
+      </div>
+
+      <div class="build-body">
+        <div class="build-mods-box">
+          <span class="build-label">Mods going into this client</span>
+          <div class="bm-chips" id="build-mods"></div>
+          <span class="build-hint">Minecraft 26.2 · Fabric. They are compiled into the client, so the finished file is the whole game.</span>
+        </div>
+
+        <label class="build-label" for="build-name">Instance name</label>
+        <input class="build-input" id="build-name" type="text" maxlength="48" placeholder="My 26.2 build" autocomplete="off" spellcheck="false">
+        <span class="build-error" id="build-name-problem"></span>
+
+        <label class="build-label" for="build-banner">Banner <span class="build-optional">(optional)</span></label>
+        <div class="build-banner-row">
+          <label class="build-file" for="build-banner">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m21 16-5-5-6 6"/></svg>
+            Choose an image
+          </label>
+          <input type="file" id="build-banner" accept="image/*" hidden onchange="InstanceBuilder.onBannerPicked(this)">
+          <img class="build-banner-preview" id="build-banner-preview" alt="" hidden>
+        </div>
+
+        <div class="build-token-wrap" id="build-token-wrap" hidden>
+          <label class="build-label" for="build-token">GitHub token</label>
+          <input class="build-input" id="build-token" type="password" placeholder="ghp_… or github_pat_…" autocomplete="off" spellcheck="false">
+          <span class="build-hint">
+            Needed to ask your repository to build. Fine-grained token with <b>Actions: read and write</b> and
+            <b>Contents: read and write</b> on the launcher repo, or a classic token with <b>repo</b> + <b>workflow</b>.
+            It is kept in this browser only. <a class="build-token-link" href="https://github.com/settings/tokens" target="_blank" rel="noopener">Make one here</a>.
+          </span>
+        </div>
+        <div class="build-token-ok" id="build-token-connected" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          GitHub connected
+        </div>
+
+        <ul class="build-warnings" id="build-warnings"></ul>
+      </div>
+
+      <div class="build-foot">
+        <button class="btn-ghost" type="button" onclick="InstanceBuilder.closeBuildModal()">Cancel</button>
+        <button class="build-proceed" id="build-proceed" type="button" onclick="InstanceBuilder.proceedBuild()">Proceed</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ BUILD FINISHED ============ -->
+  <div class="build-modal" id="built-modal" role="dialog" aria-modal="true" aria-labelledby="built-title" aria-hidden="true">
+    <div class="build-card built-card" role="document">
+      <div class="build-head">
+        <h2 class="build-title" id="built-title">Your Instance finished building!</h2>
+        <button class="build-x" type="button" aria-label="Close" onclick="InstanceBuilder.closeBuiltModal()">&#215;</button>
+      </div>
+      <div class="build-body">
+        <img class="built-banner" id="built-banner" alt="" hidden>
+        <div class="built-name" id="built-name">Instance</div>
+        <div class="built-mods" id="built-mods"></div>
+        <p class="build-hint" id="built-note">
+          Download it, then add it with “Upload your own HTML…” — or press <b>Add to Custom builds</b> and let the
+          launcher fetch it for you. The name and banner you picked come along either way.
+        </p>
+      </div>
+      <div class="build-foot">
+        <button class="btn-ghost" type="button" onclick="InstanceBuilder.closeBuiltModal()">Close</button>
+        <a class="btn-ghost" id="built-download" href="#" rel="noopener">Download</a>
+        <button class="build-proceed" id="built-add" type="button" onclick="InstanceBuilder.importFinishedBuild()">Add to Custom builds</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ============ WARDROBE ============ -->
   <div class="view" id="view-wardrobe" data-view="wardrobe">
@@ -1317,6 +1419,8 @@ const LIMIT = 20;
 const PROJECT = "potato-Launcher";
 
 const TABS = {
+  // Mods first: it is the one tab that can turn a selection into a client.
+  mod:          { heading: "Browse Mods", type: "mod" },
   resourcepack: { heading: "Browse Textures", type: "resourcepack" },
   datapack:     { heading: "Browse Data packs", type: "datapack" },
   servers:      { heading: "Browse Servers", type: null }
@@ -1341,7 +1445,7 @@ const h1         = $("browse-h1");
 const filtersEl  = $("browse-filters");
 const versionEl  = $("browse-version");
 
-let tab = "resourcepack";
+let tab = "mod";
 let query = "";
 let category = "";
 let gameVersion = "";
@@ -1487,9 +1591,18 @@ async function runSearch(){
   pagerEl.classList.remove("is-visible");
   pagerEl.innerHTML = "";
 
-  const facets = [["project_type:" + TABS[tab].type]];
-  if (category) facets.push(["categories:" + category]);
-  if (gameVersion) facets.push(["versions:" + gameVersion]);
+  let facets;
+  if (TABS[tab].type === "mod" && typeof ModInstances !== "undefined") {
+    // Fixed build target: Minecraft 26.2 + Fabric. A different version or loader
+    // would list mods that the build pipeline cannot compile, which is worse than
+    // showing fewer results.
+    facets = JSON.parse(ModInstances.facets());
+    if (category) facets.push(["categories:" + category]);
+  } else {
+    facets = [["project_type:" + TABS[tab].type]];
+    if (category) facets.push(["categories:" + category]);
+    if (gameVersion) facets.push(["versions:" + gameVersion]);
+  }
 
   const params = new URLSearchParams({
     query: query,
@@ -1566,9 +1679,26 @@ function card(hit){
   const foot = document.createElement("div");
   foot.className = "bf-foot";
 
+  if (TABS[tab].type === "mod") {
+    const slug = hit.slug || hit.project_id;
+    el.dataset.slug = slug;
+    const picked = typeof InstanceBuilder !== "undefined" && InstanceBuilder.selected().indexOf(slug) !== -1;
+    const sel = document.createElement("button");
+    sel.className = "bf-select" + (picked ? " is-selected" : "");
+    sel.type = "button";
+    sel.textContent = picked ? "Selected" : "Select";
+    sel.setAttribute("aria-pressed", picked ? "true" : "false");
+    sel.title = picked ? "Remove from this build" : "Add to this build";
+    if (picked) el.classList.add("is-picked");
+    sel.onclick = ev => {
+      ev.preventDefault();
+      if (typeof InstanceBuilder !== "undefined") InstanceBuilder.toggleMod(slug);
+    };
+    foot.appendChild(sel);
+  } else if (TABS[tab].type === "resourcepack") {
+
   /* packs.js is deferred and the first search can beat it, so the button is
      always drawn and resolves the pack API when it is actually clicked */
-  if (TABS[tab].type === "resourcepack") {
     const install = document.createElement("button");
     install.className = "bf-install";
     install.type = "button";
@@ -1757,7 +1887,7 @@ function fallbackCopy(text, done){
 /* ---------- tab switching ---------- */
 
 function setTab(next, push){
-  if (!TABS[next]) next = "resourcepack";
+  if (!TABS[next]) next = "mod";
   tab = next;
   page = 0;
   category = "";
@@ -1772,10 +1902,21 @@ function setTab(next, push){
   });
 
   const isServers = tab === "servers";
+  const isMods = TABS[tab].type === "mod";
+
   barEl.style.display = isServers ? "none" : "";
   filtersEl.style.display = isServers ? "none" : "";
   searchEl.disabled = isServers;
-  searchEl.placeholder = isServers ? "Servers are listed below" : "Search for content";
+  searchEl.placeholder = isServers ? "Servers are listed below"
+    : isMods ? "Search 26.2 Fabric mods" : "Search for content";
+
+  // On the Mods tab the version is not a choice — it is the build target — so the
+  // dropdown is replaced by the button that turns a selection into an instance.
+  const versionWrap = $("bf-version-wrap");
+  if (versionWrap) versionWrap.style.display = isMods ? "none" : "";
+  const buildBar = $("bf-build-bar");
+  if (buildBar) buildBar.hidden = !isMods;
+  if (isMods && typeof InstanceBuilder !== "undefined") InstanceBuilder.renderSelectionState();
   grid.className = isServers ? "srv-grid" : "results-grid";
 
   if (isServers) renderServers();
@@ -1826,7 +1967,7 @@ versionEl.addEventListener("change", () => {
 loadVersions();
 
 const initial = (location.hash || "").replace("#", "");
-setTab(TABS[initial] ? initial : "resourcepack", false);
+setTab(TABS[initial] ? initial : "mod", false);
 
 })();
 </script>

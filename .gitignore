@@ -6,3 +6,6 @@ build/out/
 out/
 workspace/
 eml/
+
+# test dependencies
+node_modules/

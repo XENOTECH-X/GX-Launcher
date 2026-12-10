@@ -29,6 +29,10 @@ on:
       - 'tools/eagler-modloader/addons/**'
   workflow_dispatch:
     inputs:
+      mods:
+        description: 'Comma-separated Modrinth slugs to build in (empty = use mods/modrinth.txt)'
+        required: false
+        default: ''
       release:
         description: 'Release build (maximum compression, published as a normal release)'
         type: boolean
@@ -43,6 +47,7 @@ concurrency:
 
 env:
   EML: tools/eagler-modloader
+  MODS: ${{ inputs.mods || '' }}
   # The Eaglercraft 26.2 workspace is downloaded at build time and never committed.
   WORKSPACE_REPO: https://github.com/kingjoeishere/Eaglercraft-26.2-Workspace
   WORKSPACE_COMMIT: f73bff91f0f0840bc958c09ab536dbba1e146b2e
@@ -53,6 +58,19 @@ jobs:
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
+
+      # A build asked for from the launcher's Mods tab arrives as an input, so the
+      # mods are chosen on the site instead of in a commit. Empty input keeps the
+      # committed list, which is what the push trigger uses.
+      - name: Write the requested mod list
+        run: |
+          if [ -n "$(printf '%s' "$MODS" | tr -d ' ,')" ]; then
+            printf '%s' "$MODS" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | sed '/^$/d' > "$EML/mods/modrinth.txt"
+            echo "mods requested by the launcher:"
+          else
+            echo "no mods input — building the committed list:"
+          fi
+          cat "$EML/mods/modrinth.txt"
 
       - uses: actions/setup-java@v4
         with:
