@@ -128,26 +128,34 @@ jobs:
           done
           echo "patched: $CLASSES StatementRenderer MethodBodyRenderer"
 
-      - name: Do the patched classes load?
+      - name: Do the patched classes load, and verify?
         run: |
           set -o pipefail
-          # the patched renderer is loaded by a JVM that also has the recorder on its path,
-          # which is exactly the arrangement the real build uses; if the injected calls cannot
-          # resolve, this fails here instead of inside a forty-five minute compile
+          # The patched classes are loaded ahead of the jar they came from, with the recorder
+          # on the path, and the JVM verifier has to accept them — a wrong descriptor in an
+          # injected call fails here, in seconds, instead of inside a forty-minute compile.
           cat > /tmp/Load.java <<'EOF'
           public class Load {
               public static void main(String[] args) throws Exception {
-                  Class<?> names = Class.forName("fabricjs.Names");
-                  Class<?> spans = Class.forName("fabricjs.Spans");
+                  ClassLoader cl = Load.class.getClassLoader();
+                  Class<?> names = Class.forName("fabricjs.Names", false, cl);
+                  Class<?> spans = Class.forName("fabricjs.Spans", false, cl);
                   System.out.println("recorders load: " + names.getName() + ", " + spans.getName());
+                  Class<?> renderer = Class.forName("org.teavm.backend.javascript.rendering.StatementRenderer", false, cl);
+                  Class<?> body = Class.forName("org.teavm.backend.javascript.rendering.MethodBodyRenderer", false, cl);
+                  System.out.println("patched classes verify: " + renderer.getName() + ", " + body.getName());
+                  Class<?> provider = Class.forName("org.teavm.backend.javascript.codegen.MinifyingAliasProvider", false, cl);
+                  System.out.println("patched provider verifies: " + provider.getName());
                   int written = (int) spans.getMethod("written").invoke(null);
-                  System.out.println("spans written with the property off: " + written);
-                  if (written != 0) throw new IllegalStateException("spans recorded without -Dfabricjs.spans");
+                  if (written != 0) throw new IllegalStateException("spans recorded with the property off: " + written);
+                  System.out.println("spans stay silent without -Dfabricjs.spans");
               }
           }
           EOF
-          cd /tmp
-          javac -cp "$GITHUB_WORKSPACE/probe/tools" -d /tmp Load.java
-          java -cp "/tmp:$GITHUB_WORKSPACE/probe/tools" Load 2>&1 | tee /tmp/load.log
-          echo "--- report"
+          CP="/tmp/work:$GITHUB_WORKSPACE/probe/tools:$(tr '\n' ':' < /tmp/jars.txt)"
+          javac -cp "$CP" -d /tmp /tmp/Load.java
+          if ! java -cp "/tmp:$CP" Load 2>&1 | tee /tmp/load.log; then
+            echo "::error::the patched classes do not load: $(tail -3 /tmp/load.log | tr '\n' ' ' | cut -c1-400)"
+            exit 1
+          fi
           cat /tmp/load.log
