@@ -136,8 +136,26 @@ jobs:
           exit $fail
 
       # ASM is the only compile-time dependency of the patcher; TeaVM's own jar supplies the rest.
+      # ASM is only needed to patch TeaVM's own classes. Central rate-limits, so it is tried
+      # twice from two hosts, then borrowed from the Gradle cache the workspace populated —
+      # and if none of that works the step says so in an annotation instead of failing silently.
       - name: Get ASM
-        run: curl -fsSL --retry 5 -o asm.jar https://repo1.maven.org/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar
+        run: |
+          for url in \
+            https://repo1.maven.org/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar \
+            https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar; do
+            if curl -fsSL --retry 4 --retry-delay 3 --max-time 120 -o asm.jar "$url"; then
+              echo "asm: $url"
+              break
+            fi
+          done
+          if [ ! -s asm.jar ]; then
+            found=$(find "$HOME/.gradle" "$PWD/workspace" -name 'asm-9*.jar' 2>/dev/null | head -1 || true)
+            if [ -n "$found" ]; then cp "$found" asm.jar; echo "asm: borrowed from $found"; fi
+          fi
+          [ -s asm.jar ] || { echo "::error::could not download or find ASM"; exit 1; }
+          unzip -l asm.jar | grep -q 'org/objectweb/asm/ClassReader.class' || { echo "::error::asm.jar has no ClassReader"; exit 1; }
+          ls -la asm.jar
 
       - name: Compile the recorders
         run: |
@@ -220,12 +238,27 @@ jobs:
         run: |
           mkdir -p out
           cd workspace
-          npm install --no-audit --no-fund
-          $BUILD_COMMAND
+          # everything the build prints is kept, because a failure here has to be diagnosable
+          # from an annotation: the log itself is not always reachable after the fact
+          set -o pipefail
+          report() { echo "::error::$1"; grep -iE 'error|exception|caused by|failed' build.log 2>/dev/null | tail -12 || true; }
+          npm install --no-audit --no-fund 2>&1 | tee build.log
+          set +e
+          $BUILD_COMMAND 2>&1 | tee -a build.log
+          status=${PIPESTATUS[0]}
+          set -e
           cd "$GITHUB_WORKSPACE"
           ls -la out
-          test -f fabricjs-names.tsv || { echo "::error::no name table: TeaVM did not run the patched providers"; exit 1; }
+          if [ "$status" -ne 0 ]; then
+            report "the client build exited $status: $(tail -3 workspace/build.log | tr '\n' ' ' | cut -c1-300)"
+            exit 1
+          fi
+          test -f fabricjs-names.tsv || {
+            report "no name table: TeaVM ran but the patched providers recorded nothing"
+            exit 1
+          }
           wc -l fabricjs-names.tsv
+          grep -c '^' fabricjs-spans.tsv 2>/dev/null || echo "no span table yet"
 
       - name: Turn the table into names.json
         run: |
@@ -242,7 +275,7 @@ jobs:
           MARKERS=$(grep -o '/\*@s[0-9]*\*/' "$HTML" | wc -l)
           echo "spans in the table: $SPANS, markers in the client: $MARKERS"
           [ "$MARKERS" -ge 1000 ] || {
-            echo "::error::$MARKERS call markers survived into the client — a minifier is stripping comments, so call-site mixins cannot be spliced"
+            echo "::error::only $MARKERS call markers survived into the client (table has $SPANS) — a minifier is stripping comments, so call-site mixins cannot be spliced"
             exit 1
           }
           cp fabricjs-spans.tsv out/spans.tsv

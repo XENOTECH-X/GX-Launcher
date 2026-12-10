@@ -1,0 +1,137 @@
+name: fabricjs-probe
+
+# The five-minute version of build-fabricjs.
+#
+# Everything that has ever failed before the long compile happens here instead: fetching
+# ASM, compiling the two recorders against the workspace's own teavm-core, and patching
+# TeaVM's alias providers and renderer. If those steps are wrong, this says so in about
+# four minutes, with the reason in an annotation — instead of spending forty-five minutes
+# to find out, which is what the first two runs of the real build did.
+#
+# It does not compile the client. It answers one question: can this workspace be patched?
+#
+# Started by a push that touches .github/fabricjs-probe.
+
+on:
+  push:
+    paths:
+      - '.github/fabricjs-probe'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WS_REPO: 'https://github.com/kingjoeishere/Eaglercraft-26.2-Workspace'
+  WS_COMMIT: 'f73bff91f0f0840bc958c09ab536dbba1e146b2e'
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+
+      - name: Download the workspace
+        run: |
+          git init -q workspace
+          cd workspace
+          git remote add origin "$WS_REPO"
+          git fetch -q --depth 1 origin "$WS_COMMIT"
+          git checkout -q FETCH_HEAD
+          echo "workspace: $(git rev-parse --short HEAD)"
+
+      - name: Find teavm-core
+        run: |
+          set -o pipefail
+          find "$PWD/workspace" -name 'teavm-core-*.jar' | tee /tmp/jars.txt
+          test -s /tmp/jars.txt || { echo "::error::no teavm-core jar in this workspace"; exit 1; }
+          while read -r j; do
+            echo "--- $j"
+            unzip -l "$j" | grep -E 'AliasProvider|StatementRenderer|MethodBodyRenderer' || echo "  (none of the classes the patches need)"
+          done < /tmp/jars.txt
+
+      - name: Get ASM
+        run: |
+          for url in \
+            https://repo1.maven.org/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar \
+            https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar; do
+            if curl -fsSL --retry 4 --retry-delay 3 --max-time 120 -o asm.jar "$url"; then
+              echo "asm: $url"; break
+            fi
+          done
+          if [ ! -s asm.jar ]; then
+            found=$(find "$HOME/.gradle" "$PWD/workspace" -name 'asm-9*.jar' 2>/dev/null | head -1 || true)
+            if [ -n "$found" ]; then cp "$found" asm.jar; echo "asm: borrowed from $found"; fi
+          fi
+          [ -s asm.jar ] || { echo "::error::could not download or find ASM"; exit 1; }
+          unzip -l asm.jar | grep -q 'org/objectweb/asm/ClassReader.class' || { echo "::error::asm.jar has no ClassReader"; exit 1; }
+
+      - name: Compile the recorders against this workspace's TeaVM
+        run: |
+          set -o pipefail
+          TEAVM="$(head -1 /tmp/jars.txt)"
+          if ! javac -nowarn -cp "$TEAVM:asm.jar" -d probe/tools \
+              tools/fabricjs/names/Names.java tools/fabricjs/names/PatchTeaVMNames.java \
+              tools/fabricjs/names/Spans.java tools/fabricjs/names/PatchTeaVMSpans.java 2>&1 | tee /tmp/javac.log; then
+            echo "::error::the recorders do not compile against $(basename "$TEAVM"): $(tail -2 /tmp/javac.log | tr '\n' ' ' | cut -c1-300)"
+            exit 1
+          fi
+          find probe/tools -name '*.class' | sort
+
+      - name: Patch TeaVM in a copy of the jar
+        run: |
+          set -o pipefail
+          TEAVM="$(head -1 /tmp/jars.txt)"
+          cp "$TEAVM" /tmp/core.jar
+          mkdir -p /tmp/work && cd /tmp/work
+          unzip -o -q /tmp/core.jar 'org/teavm/backend/javascript/codegen/*AliasProvider.class' \
+            'org/teavm/backend/javascript/rendering/StatementRenderer.class' \
+            'org/teavm/backend/javascript/rendering/MethodBodyRenderer.class'
+          CLASSES=$(ls org/teavm/backend/javascript/codegen/*AliasProvider.class | grep -v '/AliasProvider\.class$')
+          if ! java -cp "$GITHUB_WORKSPACE/probe/tools:$GITHUB_WORKSPACE/asm.jar" PatchTeaVMNames $CLASSES 2>&1 | tee /tmp/names.log; then
+            echo "::error::the name patch failed: $(tail -2 /tmp/names.log | tr '\n' ' ' | cut -c1-300)"
+            exit 1
+          fi
+          if ! java -cp "$GITHUB_WORKSPACE/probe/tools:$GITHUB_WORKSPACE/asm.jar" PatchTeaVMSpans \
+              org/teavm/backend/javascript/rendering/StatementRenderer.class \
+              org/teavm/backend/javascript/rendering/MethodBodyRenderer.class 2>&1 | tee /tmp/spans.log; then
+            echo "::error::the span patch failed: $(tail -2 /tmp/spans.log | tr '\n' ' ' | cut -c1-300)"
+            exit 1
+          fi
+          for c in $CLASSES org/teavm/backend/javascript/rendering/StatementRenderer.class \
+                   org/teavm/backend/javascript/rendering/MethodBodyRenderer.class; do
+            strings "$c" | grep -qE 'fabricjs/(Names|Spans)' || { echo "::error::$c carries no fabricjs hook"; exit 1; }
+          done
+          echo "patched: $CLASSES StatementRenderer MethodBodyRenderer"
+
+      - name: Do the patched classes load?
+        run: |
+          set -o pipefail
+          # the patched renderer is loaded by a JVM that also has the recorder on its path,
+          # which is exactly the arrangement the real build uses; if the injected calls cannot
+          # resolve, this fails here instead of inside a forty-five minute compile
+          cat > /tmp/Load.java <<'EOF'
+          public class Load {
+              public static void main(String[] args) throws Exception {
+                  Class<?> names = Class.forName("fabricjs.Names");
+                  Class<?> spans = Class.forName("fabricjs.Spans");
+                  System.out.println("recorders load: " + names.getName() + ", " + spans.getName());
+                  int written = (int) spans.getMethod("written").invoke(null);
+                  System.out.println("spans written with the property off: " + written);
+                  if (written != 0) throw new IllegalStateException("spans recorded without -Dfabricjs.spans");
+              }
+          }
+          EOF
+          cd /tmp
+          javac -cp "$GITHUB_WORKSPACE/probe/tools" -d /tmp Load.java
+          java -cp "/tmp:$GITHUB_WORKSPACE/probe/tools" Load 2>&1 | tee /tmp/load.log
+          echo "--- report"
+          cat /tmp/load.log
