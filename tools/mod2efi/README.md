@@ -79,6 +79,21 @@ A converted mod is not a scaffold with TODOs in it any more:
   `getEntity()`, `isCanceled()`, and the `ElementType`/`Phase`/`Side` enums
   compare the way the bytecode expects.
 
+## A bad body cannot take the client down
+
+Each body runs inside the client's frame loop, so a body that never terminates
+does not fail — it freezes the game, and a frozen frame loop is what makes this
+client report a stuck `WORLD_LOADING` server state. Two guards now:
+
+- every translated loop counts its steps and throws
+  (`a loop in this body did not terminate`) instead of spinning.
+- every listener body and every init handler is wrapped: one throwing body is
+  reported once and skipped, and the rest of the mod keeps running.
+
+The generated file is stamped (`build 2026-12-09-3`). If the stamp is older
+than the converter you ran, the file is stale — regenerate it before reporting
+a bug against the output.
+
 ## Where it is going
 
 The target is that a converted mod is functional, not a scaffold. Still missing:
