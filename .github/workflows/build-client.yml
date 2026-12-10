@@ -1,98 +1,239 @@
 name: build-client
 
-# The client builder's worker.
+# Takes the Fabric mod jars in tools/eagler-modloader/mods/ and produces one
+# standalone Eaglercraft 26.2 HTML with those mods compiled in.
 #
-# Why this exists: "take my mods and build the client with them" means compiling
-# Java to a browser client. That needs a JDK and a compile toolchain, which no
-# static site and no sandbox can provide, so the worker lives here and the
-# launcher asks it for a build.
+# Why the build happens here and not in the browser: a browser cannot load a mod
+# .jar while the game runs, because by then the game is no longer Java. So the
+# mods are applied once, at build time — Fabric Loader weaves them into the game
+# classes, and TeaVM compiles the result to WebAssembly. That is exactly what
+# Chromium Client does, and it is the only way "my mods, built into the client"
+# can be true rather than simulated.
 #
-# Run 1 is deliberately a discovery run: it prints what the Eaglercraft build
-# tool exposes (it is normally driven by a GUI) and what `init` does, so the real
-# build steps can be written from its output instead of guessed.
+# The pipeline (loader/, weaver/, teavm-compat/, PatchTeaVM) is vendored from
+# omigabeta/eagler-modloader-26.2, Apache-2.0 — see tools/eagler-modloader/README.md.
+# The game itself is never stored here: the workspace is downloaded at build time
+# and the Minecraft jar is decompiled and patched on the build machine.
+#
+# A run takes roughly 40-60 minutes and needs 16 GB of RAM (free public runners).
+# Test builds use the fast packager and publish as a pre-release.
+#
+# Trigger: a push. Dispatching over the API needs Actions:write, which the
+# launcher's integration does not have (403), so pushes are what actually start it.
 
 on:
+  push:
+    paths:
+      - 'tools/eagler-modloader/mods/**'
+      - 'tools/eagler-modloader/loader/**'
+      - 'tools/eagler-modloader/addons/**'
+      - '.github/workflows/build-client.yml'
   workflow_dispatch:
     inputs:
-      source:
-        description: 'Eaglercraft source repository'
-        required: false
-        default: 'https://github.com/3kh0/eaglercraft-1.8'
-      ref:
-        description: 'branch or tag to build'
-        required: false
-        default: 'main'
-      mods:
-        description: 'comma-separated mods to build in (recorded now, compiled later)'
-        required: false
-        default: ''
+      release:
+        description: 'Release build (maximum compression, published as a normal release)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-client
+  cancel-in-progress: false
+
+env:
+  EML: tools/eagler-modloader
+  # The Eaglercraft 26.2 workspace is downloaded at build time and never committed.
+  WORKSPACE_REPO: https://github.com/kingjoeishere/Eaglercraft-26.2-Workspace
+  WORKSPACE_COMMIT: f73bff91f0f0840bc958c09ab536dbba1e146b2e
 
 jobs:
-  discover:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
-      - name: record what was asked for
-        run: |
-          echo "source : ${{ inputs.source }}"
-          echo "ref    : ${{ inputs.ref }}"
-          echo "mods   : ${{ inputs.mods }}"
-          echo "### requested mods" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          echo "${{ inputs.mods }}" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
 
-      - name: java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: |
+            17
+            25
 
-      - name: fetch the source tree
+      - name: What is being built in
         run: |
-          git clone --depth 1 --branch "${{ inputs.ref }}" "${{ inputs.source }}" src
-          du -sh src
-          ls src
-          ls -la src/buildtools || true
+          {
+            echo "### mods built into this client"
+            echo '```'
+            ls "$EML/mods" | grep '\.jar$' || echo "(none)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: what can the build tool do?
+      - name: Download the Eaglercraft 26.2 workspace
         run: |
-          cd src
-          echo "--- no arguments ---"
-          java -jar buildtools/BuildTools.jar 2>&1 | head -80 || true
-          echo "--- help ---"
-          java -jar buildtools/BuildTools.jar help 2>&1 | head -80 || true
-          echo "--- --help ---"
-          java -jar buildtools/BuildTools.jar --help 2>&1 | head -80 || true
+          git init -q workspace
+          cd workspace
+          git remote add origin "$WORKSPACE_REPO"
+          git fetch -q --depth 1 origin "$WORKSPACE_COMMIT"
+          git checkout -q FETCH_HEAD
+          chmod +x gradlew
+          # Gradle downloads itself on first use; that download sometimes times out
+          for i in 1 2 3 4 5; do ./gradlew --no-daemon --version >/dev/null && break; echo "Gradle download failed (try $i), retrying"; sleep $((i * 20)); done
 
-      - name: unzip the tool so its classes are visible
+      - name: Download the mods listed in mods/modrinth.txt
         run: |
-          cd src
-          mkdir -p /tmp/bt && cd /tmp/bt
-          unzip -o -q "$GITHUB_WORKSPACE/src/buildtools/BuildTools.jar" || true
-          echo "--- top level packages ---"
-          find . -maxdepth 4 -type d | head -40
-          echo "--- entry points ---"
-          find . -name '*.class' | grep -iE 'compile|build|gui|cli|main' | head -40 || true
+          if [ -f "$EML/mods/modrinth.txt" ]; then
+            python3 "$EML/tools/modrinth.py" download 26.2 "$EML/mods/modrinth.txt" "$EML/mods"
+          fi
+          ls "$EML/mods"
 
-      - name: init the workspace
+      # Quick checks first: a jar that cannot work stops the build in minutes
+      # instead of after the long browser compile.
+      - name: "Check the mods: can each jar be built in? (seconds)"
         run: |
-          cd src
-          java -jar buildtools/BuildTools.jar init 2>&1 | tail -40 || true
-          echo "--- what init produced ---"
-          ls -la
-          du -sh ./* 2>/dev/null | sort -h | tail -20
+          mkdir -p eml
+          python3 "$EML/loader/scan-mods.py" "$EML/mods" eml/mod-check.md workspace || { cat eml/mod-check.md >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+          cat eml/mod-check.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: keep anything that looks like a client
-        uses: actions/upload-artifact@v4
-        if: always()
+      - name: Set up build-time Fabric
+        run: chmod +x "$EML/loader/weave.sh" && "$EML/loader/weave.sh" workspace eml
+
+      - name: "Check the mods: apply them to the game (a few minutes)"
+        working-directory: workspace
+        run: ./gradlew --no-daemon --console=plain :game:compileJava
+
+      - name: Explain a failed mod check
+        if: failure()
+        run: |
+          {
+            echo "## Why the build stopped"; echo
+            if [ -f eml/weave.log ]; then
+              echo "Applying the mods to the game failed. The important part of the log:"; echo; echo '```'
+              grep -E "Incompatible|requires|Mod resolution|Unhandled|Caused by|Exception|ERROR|error:" eml/weave.log | head -40
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Free disk space and add swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          sudo fallocate -l 8G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2 || true
+          free -h; df -h /
+
+      - uses: actions/setup-node@v4
         with:
-          name: client-build-discovery
+          node-version: 20
+
+      - name: Game sounds from Mojang (not part of the workspace)
+        run: |
+          python3 "$EML/loader/fetch-sounds.py" 26.2 eml/sounds eml/music
+          cd workspace
+          mkdir -p target_teavm/build/web
+          # the workspace's own EPK packager, invoked the way its assets.epk task does
+          cat > ../eml/epk.init.gradle <<'EOF2'
+          allprojects {
+            afterEvaluate { p ->
+              if (p.path != ":target_lwjgl_desktop") return
+              ["sounds", "music"].each { n ->
+                p.tasks.register("emlPack_" + n, JavaExec) {
+                  classpath = p.sourceSets.main.runtimeClasspath
+                  mainClass = "net.lax1dude.eaglercraft.v1_8.sp.server.export.EPKPackagerMain"
+                  args(new File(p.rootDir, "../eml/" + n).absolutePath,
+                       new File(p.rootDir, "target_teavm/build/web/" + n + ".epk").absolutePath,
+                       n + ".epk", "--include-web-unreachable")
+                }
+              }
+            }
+          }
+          EOF2
+          ./gradlew --no-daemon --console=plain -I ../eml/epk.init.gradle :target_lwjgl_desktop:emlPack_sounds :target_lwjgl_desktop:emlPack_music
+          ls -la target_teavm/build/web/
+
+      - name: Patch TeaVM for mods (null checks, missing classes, reflection, Files, UTF8)
+        run: |
+          DEPS="$(ls "$PWD"/eml/deps/*.jar | tr '\n' ':')"
+          mkdir -p eml/patch-teavm && cd eml/patch-teavm
+          javac -nowarn -cp "$DEPS" -d . "$GITHUB_WORKSPACE/$EML/loader/tools/PatchTeaVM.java"
+          JAR="$(ls "$GITHUB_WORKSPACE"/workspace/wasm-toolchain/teavm-eagler-patch/teavm-core-*.jar | head -1)"
+          unzip -o -q "$JAR" org/teavm/model/transformation/NullCheckInsertion.class org/teavm/vm/TeaVM.class org/teavm/dependency/ReferenceResolver.class
+          java -cp "$DEPS:." PatchTeaVM org/teavm/model/transformation/NullCheckInsertion.class org/teavm/vm/TeaVM.class org/teavm/dependency/ReferenceResolver.class
+          jar uf "$JAR" org/teavm/model/transformation/NullCheckInsertion.class org/teavm/vm/TeaVM.class org/teavm/dependency/ReferenceResolver.class
+          # TeaVM's classlib (java.lang.reflect.Constructor/Method, java.nio.file.Files): patched copies
+          # go into Eaglercraft's classlib-override.jar, which every program reads before the stock one
+          curl -fsSL --retry 5 -o teavm-classlib.jar https://repo1.maven.org/maven2/org/teavm/teavm-classlib/0.13.1/teavm-classlib-0.13.1.jar
+          CL="org/teavm/classlib/java/lang/reflect/TConstructor.class org/teavm/classlib/java/lang/reflect/TMethod.class org/teavm/classlib/java/nio/file/TFiles.class org/teavm/classlib/java/nio/charset/TCharset.class"
+          unzip -o -q teavm-classlib.jar $CL
+          java -cp "$DEPS:." PatchTeaVM $CL
+          jar uf "$GITHUB_WORKSPACE"/workspace/wasm-toolchain/teavm-eagler-patch/classlib-override.jar $CL
+
+      - name: Build the standalone HTML
+        working-directory: workspace
+        env:
+          RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release == true }}
+          DIAGNOSTIC: ${{ inputs.release != true }}
+          EAGLER_BUILD_CAP_MIB: "13312"
+          GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+        run: |
+          mkdir -p ../out
+          npm install --no-audit --no-fund
+          if [ "$RELEASE" = "true" ]; then FAST=""; else FAST="--fast-package"; fi
+          if [ "$DIAGNOSTIC" = "true" ]; then
+            FAST="$FAST --diagnostic"
+            export EAGLER_SERVER_DIAGNOSTIC=1
+            sed -i 's/^  if (diagnostic) {$/  if (false) {/' wasm-toolchain/link-server-standalone.js
+            grep -q '^  if (false) {$' wasm-toolchain/link-server-standalone.js
+          fi
+          node wasm-toolchain/build-single-html.js $FAST --output ../out/eaglercraft-26.2-modded.html
+          python3 "../$EML/loader/inject-addons.py" "../$EML/addons" ../out/eaglercraft-26.2-modded.html
+
+      - name: What ended up in the client
+        if: always()
+        run: |
+          ls -la out/ || true
+          grep -v '^#' eml/disabled-injectors.txt > out/turned-off-injectors.txt 2>/dev/null || true
+          {
+            echo "### result"
+            echo '```'
+            ls -la out/ 2>/dev/null || echo "(no output)"
+            echo '```'
+            if [ -s out/turned-off-injectors.txt ]; then
+              echo "Mod injections that don't fit this build of the game and were turned off:"
+              echo '```'; cat out/turned-off-injectors.txt; echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the built client
+        uses: actions/upload-artifact@v4
+        with:
+          name: eaglercraft-26.2-modded
           path: |
-            src/**/*.html
-            src/**/*.epw
-            src/**/*.epk
-            src/**/*.wasm
-            src/**/*.js
-          if-no-files-found: warn
-          retention-days: 7
+            out/
+            eml/weave.log
+            eml/gen.log
+          retention-days: 14
+
+      # Every build gets published, whatever branch it came from: the artifact zip
+      # needs a token to download, a release asset does not, and the launcher only
+      # ever gets a plain URL. Tags are guessable (client-<run number>) so a
+      # finished build has a stable address.
+      - name: Publish the built client
+        if: always() && !cancelled()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(ls out/*.html 2>/dev/null)" ]; then :; else echo "nothing to publish"; exit 0; fi
+          tag="client-${GITHUB_RUN_NUMBER}"
+          {
+            echo "Eaglercraft 26.2 with these Fabric mods built in (from ${GITHUB_SHA::7}):"
+            echo
+            ls "$EML/mods" | grep '\.jar$' | sed 's/^/- /'
+            if [ -s eml/mod-check.md ]; then echo; sed 's/^## Mod check$/### Mod check/' eml/mod-check.md; fi
+            if [ -s out/turned-off-injectors.txt ]; then
+              echo; echo "Turned off (don't fit this version of the game):"
+              echo; sed 's/^/- /' out/turned-off-injectors.txt
+            fi
+          } > notes.md
+          gh release create "$tag" out/*.html --title "Client build ${GITHUB_RUN_NUMBER}" --notes-file notes.md --prerelease

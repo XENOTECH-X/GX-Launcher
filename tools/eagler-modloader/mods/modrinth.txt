@@ -1,0 +1,28 @@
+# Mods downloaded from Modrinth at build time (with the mods they require).
+# One project per line: the slug from its Modrinth URL (modrinth.com/mod/<slug>),
+# or "slug@version" to pin one. The newest Fabric version for Minecraft 26.2 is used.
+# Jars put in this folder by hand are built in too.
+
+# Run 1 is deliberately one mod: prove the pipeline builds a client at all before
+# asking it to build eighteen. AppleSkin is the mod the user named as the first test.
+appleskin                # Saturation Bar
+
+# Queued for the next builds, once run 1 is green:
+# logical-zoom             # Zoom
+# gamma-utils              # Fullbright
+# clear-fog                # No Fog
+# block-outline-customizer # Block Outline
+# fpsdisplay               # FPS
+# cps-plus                 # CPS
+# clean-keystrokes         # Keystrokes
+# gui-clock                # Clock
+# gui-compass              # Coordinates
+# ukus-armor-hud           # Armor Status
+# toggle-sprint-display    # Sprint Status
+# tnt-timer                # TNT Countdown
+# autogg-fabric            # AutoGG
+# nopeeking                # Password Hider
+#
+# Not included: Replay Mod and Sodium. Together they made the browser compiler run
+# out of memory (Replay Mod bundles a web server, Guava and image libraries; Sodium
+# replaces the renderer with desktop OpenGL code the browser does not have).

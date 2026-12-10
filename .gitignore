@@ -1,0 +1,8 @@
+
+# client builder: build products and the downloaded workspace
+build/workspace/
+build/eml/
+build/out/
+out/
+workspace/
+eml/
