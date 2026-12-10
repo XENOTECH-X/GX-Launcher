@@ -25,7 +25,7 @@
 
     /* the page-level classes settings.css / browse.css / wardrobe.css scope off */
     var PAGE_CLASSES = ['settings-page', 'browse-page', 'wardrobe-page'];
-    var SETTINGS_TABS = { launcher: 1, appearance: 1, network: 1, about: 1 };
+    var SETTINGS_TABS = { launcher: 1, appearance: 1, network: 1, ingame: 1, about: 1 };
 
     var current = { route: 'home', tab: null };
     var applying = false;

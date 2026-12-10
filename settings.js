@@ -10,6 +10,7 @@ const SETTINGS_TABS = {
     launcher:   { title: 'Launcher settings', sub: 'Everything that changes how the launcher behaves.' },
     appearance: { title: 'Appearance',        sub: 'Colors and the overall style of the launcher.' },
     network:    { title: 'Network',           sub: 'WISP proxy settings used when a client joins a real server.' },
+    ingame:     { title: 'In-game',           sub: 'How the game behaves once it is running.' },
     about:      { title: 'About',             sub: 'Build info and links.' }
 };
 
@@ -122,8 +123,8 @@ function initLaunchModeSelect() {
 
 /* ---------- reset ---------- */
 function resetLauncherSettings() {
-    if (!window.confirm('Reset theme, style, UI scale, launch mode and network settings to their defaults?')) return;
-    ['uiScale', 'launcherTheme', 'launcherStyle', 'launchMethod', 'wispEnabled', 'wispUrl'].forEach(key => {
+    if (!window.confirm('Reset theme, style, UI scale, launch mode, network and in-game settings to their defaults?')) return;
+    ['uiScale', 'launcherTheme', 'launcherStyle', 'launchMethod', 'wispEnabled', 'wispUrl', 'sprintToggle', 'sprintKey'].forEach(key => {
         try { localStorage.removeItem(key); } catch (e) {}
     });
     showToast('Launcher settings reset.');

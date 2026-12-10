@@ -675,3 +675,17 @@
   .settings-page .settings-h1 { font-size: 22px; }
   .settings-page .style-grid { grid-template-columns: 1fr; }
 }
+
+/* key capture button (In-game → Sprint key) */
+.settings-page .set-keycap {
+  min-width: 84px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
+.settings-page .set-keycap.is-listening {
+  border-color: var(--accent, #cc0000);
+  color: #fff;
+  background: color-mix(in srgb, var(--accent, #cc0000) 22%, transparent);
+}
