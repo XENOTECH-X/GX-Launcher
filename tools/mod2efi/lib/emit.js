@@ -6,6 +6,7 @@
    leaves a TODO where the Java did something. */
 
 const client = require('./client');
+const { runtime } = require('./runtime');
 
 const EVENT_HINTS = {
   bootstrap: 'fires inside Bootstrap.register — ModAPI.items / .blocks / .materials are up',
@@ -185,98 +186,6 @@ function unmappedBlock(item, indent) {
   return lines.join('\n');
 }
 
-/** The runtime bridge: resolves the translated calls against the live client. */
-function wiringBlock(a) {
-  const list = (a.translation && a.translation.wiring) || [];
-  const out = [];
-  out.push('/* --- runtime bridge -------------------------------------------------------');
-  out.push('   The translated bodies reach the game through CALL / GET / SET / NEWINST.');
-  out.push('   Each one is resolved against ModAPI.reflect by readable class name and');
-  out.push('   short member name, so a port usually runs without editing anything here.');
-  out.push('   WIRING is the override table: pin a call here if it resolves to the wrong');
-  out.push('   thing, or if the bridge cannot see it at all. */');
-  out.push('var SELF = {};           // stands in for the Java object the handler was a method of');
-  out.push('var STATICS = {};');
-  out.push('var WARNED = {};');
-  out.push('var CLASSES = {};');
-  out.push('var WIRING = {');
-  list.forEach((w, i) => {
-    out.push('    ' + js(w.id) + ': null' + (i === list.length - 1 ? '' : ',')
-      + '   // ' + w.desc + (w.count > 1 ? '  x' + w.count : ''));
-  });
-  out.push('};');
-  out.push('function CLASS(jvm) {');
-  out.push('    if (jvm in CLASSES) return CLASSES[jvm];');
-  out.push('    var c = null;');
-  out.push('    try { c = ModAPI.reflect.getClassById(jvm); } catch (e) {}');
-  out.push('    if (!c) { try { c = ModAPI.reflect.getClassByName(jvm.split(".").pop()); } catch (e) {} }');
-  out.push('    CLASSES[jvm] = c;');
-  out.push('    return c;');
-  out.push('}');
-  out.push('function U(v) { return (v && typeof v === "object" && "__init" in v) ? v.__init : v; }');
-  out.push('function POOL(c) {');
-  out.push('    var out = [];');
-  out.push('    if (!c) return out;');
-  out.push('    ["methods", "staticMethods", "instanceMethods", "constructors"].forEach(function (bag) {');
-  out.push('        var b = c[bag];');
-  out.push('        if (!b) return;');
-  out.push('        if (Array.isArray(b)) { b.forEach(function (x) { out.push(x); }); return; }');
-  out.push('        Object.keys(b).forEach(function (k) { if (b[k]) out.push(b[k]); });');
-  out.push('    });');
-  out.push('    return out;');
-  out.push('}');
-  out.push('function METHOD(c, name, argc) {');
-  out.push('    var exact = null, loose = null;');
-  out.push('    POOL(c).forEach(function (m) {');
-  out.push('        var short = m && (m.methodNameShort || m.name || m.methodName);');
-  out.push('        if (short !== name) return;');
-  out.push('        var fn = m.method || m.fn || (typeof m === "function" ? m : null);');
-  out.push('        if (!fn) return;');
-  out.push('        if (fn.length === argc) { exact = exact || fn; } else if (!loose) { loose = fn; }');
-  out.push('    });');
-  out.push('    return exact || loose;');
-  out.push('}');
-  out.push('function warn(id) { if (!WARNED[id]) { WARNED[id] = 1; console.warn("[mod] unresolved: " + id); } }');
-  out.push('function CALL(id, args, isStatic) {');
-  out.push('    var parts = id.split("#"), owner = parts[0], name = parts[1];');
-  out.push('    if (WIRING[id]) return WIRING[id].apply(null, args.map(U));');
-  out.push('    var c = CLASS(owner);');
-  out.push('    var recv = isStatic ? null : U(args[0]);');
-  out.push('    var rest = (isStatic ? args : args.slice(1)).map(U);');
-  out.push('    var fn = METHOD(c, name, rest.length);');
-  out.push('    if (fn) return fn.apply(recv, rest);');
-  out.push('    warn(id);');
-  out.push('    return undefined;');
-  out.push('}');
-  out.push('function NEWMARK(owner) { return { __new: owner }; }');
-  out.push('function NEWINST(owner, args) {');
-  out.push('    var c = CLASS(owner), want = args.length, pick = null;');
-  out.push('    var list = (c && c.constructors) || [];');
-  out.push('    (Array.isArray(list) ? list : Object.keys(list).map(function (k) { return list[k]; }))');
-  out.push('        .forEach(function (k) {');
-  out.push('            var fn = k && (k.method || k.fn || (typeof k === "function" ? k : null));');
-  out.push('            if (fn && fn.length === want && !pick) pick = fn;');
-  out.push('        });');
-  out.push('    if (pick) return pick.apply(null, args.map(U));');
-  out.push('    warn("new " + owner + "/" + want);');
-  out.push('    return { __unresolved: owner };');
-  out.push('}');
-  out.push('function INSTANCEOF(v, owner) { v = U(v); return v != null && !(v && v.__unresolved); }');
-  out.push('function GET(o, f) {');
-  out.push('    o = U(o);');
-  out.push('    if (o == null) return undefined;');
-  out.push('    if ("$" + f in o) return o["$" + f];');
-  out.push('    if (f in o) return o[f];');
-  out.push('    warn("field " + f);');
-  out.push('    return undefined;');
-  out.push('}');
-  out.push('function SET(o, f, v) { o = U(o); if (o != null) o["$" + f] = v; }');
-  out.push('function ST(id) { return STATICS[id]; }');
-  out.push('function SETSTATIC(id, v) { STATICS[id] = v; }');
-  out.push('');
-  return out.join('\n');
-}
-
 /** The translated body a patch item carries, if any. */
 function bodyOf(item) {
   if (item.injection) return item.injection.body;
@@ -340,8 +249,32 @@ function modJs(a, sourceName) {
   ((a.forge && a.forge.inits) || []).forEach(i => bodyCall(i.body));
   a.mixins.forEach(m => m.injections.forEach(inj => bodyCall(inj.body)));
 
+  /* the runtime, then the mod's own methods, then everything that calls them */
+  const own = ((a.translation && a.translation.own) || []);
+  const ownFn = new Map();
+  own.forEach((e, i) => { if (e.body && e.body.ok) ownFn.set(e, 'F' + i); });
+
+  out.push(runtime(a));
+  if (ownFn.size) {
+    out.push('/* --- the mod\'s own methods, translated -------------------------------- */');
+    out.push('');
+    ownFn.forEach((fn, e) => {
+      out.push('/* translated from ' + e.id + (e.desc && e.desc !== '()V' ? ' ' + e.desc : '') + ' */');
+      out.push('var ' + fn + ' = function (self) {');
+      e.body.js.split('\n').forEach(l => out.push('    ' + l));
+      out.push('};');
+      out.push('');
+    });
+    out.push('/* calls between these stay inside the mod */');
+    ownFn.forEach((fn, e) => {
+      if (e.name === '<clinit>') { out.push('CLINIT.push(' + fn + ');'); return; }
+      out.push('(OWN[' + js(e.id) + '] = OWN[' + js(e.id) + '] || []).push({ arity: ' + e.arity
+        + ', isStatic: ' + JSON.stringify(!!e.isStatic) + ', fn: ' + fn + ' });');
+    });
+    out.push('');
+  }
+
   if (bodyDefs.length) {
-    out.push(wiringBlock(a));
     const named = new Map();
     a.mixins.forEach(m => m.injections.forEach(inj => inj.body && named.set(inj.body, m.cls + '#' + inj.handler)));
     ((a.forge && a.forge.handlers) || []).forEach(h => h.body && named.set(h.body, h.cls + '#' + h.method));
@@ -360,6 +293,8 @@ function modJs(a, sourceName) {
   if (inits.length) {
     out.push('ModAPI.addEventListener("bootstrap", function (ev) {');
     out.push('    /* ' + EVENT_HINTS.bootstrap + ' */');
+    out.push('    // static initialisers first — config flags and helper tables live there');
+    out.push('    CLINIT.forEach(function (f) { try { f(null); } catch (e) { console.warn("[mod] static init failed", e); } });');
     inits.forEach(i => {
       out.push('    // ' + i.phase + ' — ' + i.cls + '#' + i.method + ' (was @Mod.EventHandler)');
       const b = i.body;
@@ -416,7 +351,7 @@ function modJs(a, sourceName) {
       info.lines.forEach(l => out.push('   ' + l));
       (byEvent[ev] || []).forEach(item => {
         const b = bodyOf(item);
-        if (b && b.ok) out.push('   // translated body: ' + bodyCall(b) + '(ev) — call it from the hook you use');
+        if (b && b.ok) out.push('   // translated body: ' + bodyCall(b) + '(ev) — driven from the "frame" listener below');
         else if (b) out.push('   // not translated: ' + b.reason);
       });
       if (ev === 'drawhud' && a.glRefs.length) {
@@ -424,9 +359,38 @@ function modJs(a, sourceName) {
         out.push('   inside a "render" listener: Draw.overlay(function () { … }). A draw');
         out.push('   that skips the reset leaves the vanilla HUD black.');
       }
-      out.push('   TODO: port the body */');
+      if (ev === 'drawhud') out.push('   (driven from "frame" — see the listener below) */');
+      else out.push('   TODO: port the body */');
     });
     out.push('');
+
+    /* Drawing events have no EFI event, but they do not need one: the frame
+       event fires every time the client draws, and the overlay canvas is the
+       thing the translated draw calls paint on. So instead of a comment
+       telling the porter to write it by hand, the bodies run. */
+    const drawItems = (byEvent.drawhud || []).filter(item => {
+      const b = bodyOf(item);
+      return b && b.ok;
+    });
+    if (drawItems.length) {
+      out.push('ModAPI.addEventListener("frame", function (ev) {');
+      out.push('    /* fires every client frame — there is no drawhud event, so the HUD');
+      out.push('       bodies draw onto the overlay canvas instead of into the GL frame */');
+      out.push('    Overlay.begin();');
+      out.push('    try {');
+      drawItems.forEach(item => {
+        const b = bodyOf(item);
+        const js2 = String(b.js || '');
+        const type = /ElementType\.TEXT/.test(js2) ? 'TEXT' : 'FOOD';
+        const label = item.key || 'handler';
+        out.push('        // ' + label + ' — drawn as ' + type.toLowerCase());
+        out.push('        ' + bodyCall(b) + '(ForgeEvent(ev, "' + type + '"));');
+      });
+      out.push('    } catch (e) { console.warn("[mod] overlay frame failed", e); }');
+      out.push('    finally { Overlay.end(); }');
+      out.push('});');
+      out.push('');
+    }
   }
 
   if (unmapped.length) {
@@ -474,7 +438,11 @@ function reportMd(a, sourceName) {
   if (a.translation) {
     const all = allBodies(a);
     out.push('| handler bodies | ' + all.filter(b => b && b.ok).length + ' of ' + all.length + ' translated |');
-    if (a.translation.wiring.length) out.push('| calls to wire | ' + a.translation.wiring.length + ' |');
+    if (a.translation.ownTotal) {
+      out.push('| the mod\'s own methods | ' + a.translation.ownTranslated + ' of '
+        + a.translation.ownTotal + ' translated and linked |');
+    }
+    if (a.translation.wiring.length) out.push('| client calls | ' + a.translation.wiring.length + ' (resolved at runtime) |');
   }
   out.push('| **verdict** | **' + a.verdict + '** |');
   out.push('');
@@ -495,9 +463,11 @@ function reportMd(a, sourceName) {
   if (a.translation && a.translation.wiring.length) {
     out.push('## Calls into the game');
     out.push('');
-    out.push('Every one of these is a `CALL(…)` in the translated bodies. They resolve against');
-    out.push('`ModAPI.reflect` at runtime by class and short method name; `WIRING` in `mod.js`');
-    out.push('is the override table for anything the bridge cannot see or gets wrong.');
+    out.push('Every one of these is a `CALL(…)` in the translated bodies. Resolution order at');
+    out.push('runtime is: the mod\'s own translated methods, the Java standard library shipped');
+    out.push('in the bridge (`StringBuilder`, `ArrayList`, `HashMap`, `Math`, `DecimalFormat`,');
+    out.push('`String`, …), the overlay for draw calls, then `ModAPI.reflect`. `WIRING` in');
+    out.push('`mod.js` is the override table for anything the bridge gets wrong.');
     out.push('');
     out.push('| call | signature | uses |');
     out.push('|---|---|---|');

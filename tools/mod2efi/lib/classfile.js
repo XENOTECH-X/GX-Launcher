@@ -105,7 +105,9 @@ function decode(buf, start, len, pool) {
     else if (op >= 0xb2 && op <= 0xb5) insn.ref = memberRef(insn.index);
     else if (op >= 0xb6 && op <= 0xb9) insn.ref = memberRef(insn.index);
     else if (op === 0xbb || op === 0xbd || op === 0xc0 || op === 0xc1) insn.className = className(insn.index);
-    else if (op >= 0x99 && op <= 0xa8) insn.target = pc + buf.readInt16BE(at + 1);
+    else if ((op >= 0x99 && op <= 0xa8) || op === 0xc6 || op === 0xc7) {
+      insn.target = pc + buf.readInt16BE(at + 1);      // if*/goto/jsr and ifnull/ifnonnull
+    }
 
     out.push(insn);
     at += size;

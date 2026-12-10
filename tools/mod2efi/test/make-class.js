@@ -122,7 +122,7 @@ function writeClass(spec) {
       attrs.push(attribute(pool, 'RuntimeVisibleAnnotations', annotations(pool, m.annotations)));
     }
     return Buffer.concat([
-      u2(0x0001),                                        // public
+      u2(0x0001 | (m.static ? 0x0008 : 0)),              // public [static]
       u2(pool.utf8(m.name)),
       u2(pool.utf8(m.desc || '()V')),
       u2(attrs.length),
@@ -150,7 +150,8 @@ function writeClass(spec) {
 
 /* Turns a tiny instruction list into real bytecode, adding pool entries as it
    goes. Two passes so labels and branches get real offsets. */
-const LABEL_OPS = { goto: 0xa7, ifeq: 0x99, ifne: 0x9a, iflt: 0x9b, ifge: 0x9c, ifgt: 0x9d, ifle: 0x9e };
+const LABEL_OPS = { goto: 0xa7, ifeq: 0x99, ifne: 0x9a, iflt: 0x9b, ifge: 0x9c, ifgt: 0x9d,
+  ifle: 0x9e, ifnull: 0xc6, ifnonnull: 0xc7 };
 
 function assemble(pool, insns) {
   /* pass 1: sizes; labels take no space but remember their pc */
@@ -194,6 +195,7 @@ function assemble(pool, insns) {
         if (!(v >= -1 && v <= 5)) out.push(Buffer.from([v & 0xff]));
         break;
       }
+      case 'aconst_null': out.push(Buffer.from([0x01])); break;
       case 'bipush': out.push(Buffer.from([0x10, i.value & 0xff])); break;
       case 'sipush': {
         out.push(Buffer.from([0x11]));
@@ -218,6 +220,7 @@ function assemble(pool, insns) {
       case 'iinc': out.push(Buffer.from([0x84, i.n, i.value & 0xff])); break;
       case 'goto': jump(0xa7, i.to); break;
       case 'ifeq': case 'ifne': case 'iflt': case 'ifge': case 'ifgt': case 'ifle':
+      case 'ifnull': case 'ifnonnull':
         jump(LABEL_OPS[i.op], i.to); break;
       case 'iadd': out.push(Buffer.from([0x60])); break;
       case 'isub': out.push(Buffer.from([0x64])); break;
@@ -247,12 +250,14 @@ function insnSize(i) {
     case 'getstatic': case 'getfield': case 'putfield': case 'putstatic':
     case 'new': return 3;
     case 'iconst': return (i.value >= -1 && i.value <= 5) ? 1 : 2;
+    case 'aconst_null': return 1;
     case 'bipush': return 2;
     case 'sipush': return 3;
     case 'iload': case 'aload': case 'fload':
     case 'istore': case 'astore': case 'fstore': return i.n <= 3 ? 1 : 2;
     case 'iinc': return 3;
-    case 'goto': case 'ifeq': case 'ifne': case 'iflt': case 'ifge': case 'ifgt': case 'ifle': return 3;
+    case 'goto': case 'ifeq': case 'ifne': case 'iflt': case 'ifge': case 'ifgt': case 'ifle':
+    case 'ifnull': case 'ifnonnull': return 3;
     case 'ldc': return 2;
     default: return 1;
   }
