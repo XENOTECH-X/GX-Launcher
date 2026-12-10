@@ -88,16 +88,19 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
     returns something) — the handler runs *before* the call and `cancel()` skips it.
   - `@Shadow`, `@Accessor`, `@Invoker` — a field or method lookup through `names.json`. Nothing
     to patch, and nothing to install.
-  - `@Inject` at `HEAD`/`RETURN`/`TAIL`, `@Overwrite`, `@ModifyArg`, `@ModifyVariable`,
-    `@ModifyConstant`, `@ModifyReceiver`, and a MixinExtras expression point that names no
-    callee — refused by name, because none of them addresses a call the sidecar knows about.
-    Method bodies are not spliced yet; the call inside them is.
+  - `@Inject` at `HEAD`/`RETURN`/`TAIL` and `@Overwrite` — the method itself. Nothing to splice,
+    and no need to: a TeaVM bundle calls a method by looking its alias up on the object, so
+    replacing that property replaces every call to it. The wrapper is installed once the client
+    is up, keeps the original, and has the same shape as the method it replaced.
+  - `@ModifyArg`, `@ModifyVariable`, `@ModifyConstant`, `@ModifyReceiver`, and a MixinExtras
+    expression point that names no callee — refused by name: each addresses a part of the
+    expression a splice has no slot for.
 
   Measured on the mod this project started for, AppleSkin's `1.21.11-fabric` branch: its four
   client mixins are `@Inject` at `HEAD`/`RETURN` of `InGameHud#renderFood`,
   `InGameHud#renderHealthBar` and `ItemStack#getTooltip` — no `@Redirect`, no `locals`, no
-  call-site targets. That is the group the splice does *not* cover yet, which is why the next
-  build hook is a method-level one rather than a handler-level one.
+  call-site targets, so they are method hooks and need nothing from the sidecar at all. They
+  do need their methods to be in the name table, which is what the build records.
 
 ## Status
 
@@ -243,8 +246,29 @@ declared target class is the instance whatever the callee's declaring class says
 strictness is what stops `(CallbackInfo, RowHelper)` from being quietly fed a
 `LayoutElement`, and what makes the refusal say which types did not line up.
 
-`runtime/page.js` has one decision procedure, `spliceVerdict()`, and both the page and the
-report use it: `boot()` installs by it, `loader/contract.js` counts by it. A report that
+### The other half: wrapping the method
+
+`runtime/patches.js` covers what a splice cannot: `@Inject` at `HEAD`/`RETURN` and `@Overwrite`
+address the method, not a call inside it. There is no text to edit, and there does not need to
+be — a TeaVM bundle calls a method by looking its alias up on the object, so replacing that
+property replaces every call to it, with no dispatcher and no per-call cost beyond the wrapper
+a mixin asked for.
+
+```
+HEAD     handler runs first; cancelling skips the body
+RETURN   the body runs, then the handler, which sees the value in a CallbackInfoReturnable
+@Overwrite  the handler is the body
+```
+
+The wrapper keeps the original function (never in module scope, so two hooks on one method or a
+rebuilt page cannot capture each other's copy), has the same `this`, arguments and return as the
+method it replaced, and can be removed — `install()` returns `remove()`. Hooks are applied by
+`page.start()`, after the client is up and before any mod entrypoint runs, because the class they
+wrap is a property of a bundle that does not exist while `boot()` is deciding.
+
+`runtime/page.js` has one decision procedure per kind — `spliceVerdict()` for calls,
+`patches.verdict()` for methods — and both the page and the report use them: `boot()` installs by
+them, `loader/contract.js` counts by them. A report that
 promises a site the page would refuse is the same failure as a mod that loads and does
 nothing, one step earlier. On Mod Menu with a covering sidecar that is **1 spliced of 8**
 handlers — the other call-site ones ask for a local (`GridLayout$RowHelper`,

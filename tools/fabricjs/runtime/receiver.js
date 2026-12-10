@@ -93,11 +93,17 @@ function receiver(options = {}) {
      * A static method. The class object and the property are looked up on each call, because
      * `bind()` runs while the bundle is still being assembled.
      */
-    staticMethod(alias, name, desc) {
+    staticMethod(alias, name, desc, context) {
       if (!alias) return miss(`${name}${desc || ''}`, 'the site names a class the table does not have');
       const at = global[alias];
       if (at === undefined) return miss(`${alias}#${name}${desc || ''}`, 'the client emitted no class under that name');
-      const key = (names.staticMethods && names.staticMethods[`${alias}#${name}${desc || ''}`]) || name;
+      /* statics are keyed by the class's Java name, because a class is the only thing that can
+       * own one — the alias is not in the table's key */
+      const table = names.staticMethods || {};
+      const owner = (context && context.owner) || null;
+      const key = (owner && table[`${owner}#${name}${desc || ''}`])
+        || table[`${alias}#${name}${desc || ''}`]
+        || name;
       if (!onChain(at, key)) return miss(`${alias}#${name}${desc || ''}`, `the class has no static ${key}`);
       return (...args) => at[key](...args);
     },

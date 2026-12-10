@@ -106,13 +106,13 @@ function resolveSite(site, { names, client, own }) {
 
   if (site.kind === 'lambda') {
     // the impl method is a static method on the mixin class itself
-    const impl = client.staticMethod && client.staticMethod(alias, site.name, site.desc);
+    const impl = client.staticMethod && client.staticMethod(alias, site.name, site.desc, { owner: keys.owner });
     if (!impl) return { reason: `lambda target ${keys.owner}.${keys.method} is not a static method of the client` };
     return { call: (self, captured) => (...args) => impl(...captured, ...args) };
   }
 
   if (site.kind === 'static') {
-    const fn = client.staticMethod && client.staticMethod(alias, site.name, site.desc);
+    const fn = client.staticMethod && client.staticMethod(alias, site.name, site.desc, { owner: keys.owner });
     if (!fn) return { reason: `${keys.owner}.${keys.method} is not a static method in the client` };
     return { call: (self, args) => fn(...args) };
   }

@@ -24,18 +24,25 @@ const CALLSITE = new Set(['Redirect', 'ModifyArg', 'ModifyVariable', 'ModifyCons
   'ModifyExpressionValue', 'ModifyReturnValue', 'ModifyReceiver']);
 const OK_POINTS = new Set(['HEAD', 'RETURN', 'TAIL']);
 
-const simple = type => String(type || '').split('.').pop();
+/* the parser hands back dotted names; a fixture or a hand-made annotation may use the
+ * internal slashed form, and both mean the same annotation */
+const simple = type => String(type || '').split(/[./]/).pop();
 
 /** the first annotation of a given simple name, from a class's or method's list */
 function ann(list, name) {
   return (list || []).find(a => simple(a.type) === name) || null;
 }
 
-/** which method of the target class the handler patches: `method = "render"` or `method = {"a","b"}` */
-function methodName(annotation) {
+/** the target method as the annotation writes it: `"render"`, or `"render(F)V"` with a descriptor */
+function methodRef(annotation) {
   const v = annotation.values && annotation.values.method;
   const first = Array.isArray(v) ? v[0] : v;
-  return first ? String(first).split('(')[0].split(';')[0].trim() : '';
+  return first ? String(first).trim() : '';
+}
+
+/** which method of the target class the handler patches, without its descriptor */
+function methodName(annotation) {
+  return methodRef(annotation).split('(')[0].split(';')[0].trim();
 }
 
 /** the callee an @At points at: `target = "Lfoo;bar()V"`, or '' for HEAD/RETURN */
@@ -73,7 +80,11 @@ function classifyMethod(method) {
       const ok = name === 'Overwrite' || (OK_POINTS.has(at) && !locals && !printable);
       found.push({
         injector: name, at: at || '*', ok,
-        target: methodName(a), callee: calleeOf(a),
+        /* an @Overwrite has no `method =`: it replaces the method whose signature it copies */
+        target: name === 'Overwrite' ? method.name : methodName(a),
+        /* an overwrite is named after the method it replaces and copies its signature */
+        methodRef: name === 'Overwrite' ? method.name : methodRef(a),
+        callee: calleeOf(a),
         why: ok ? (name === 'Overwrite' ? 'body is replaced' : `wraps at ${at}`)
           : locals ? 'asks for the target method\'s locals, which do not exist once compiled'
             : printable ? 'asks to print the target method\'s bytecode'
@@ -161,4 +172,4 @@ function read(files, configs) {
   return report;
 }
 
-module.exports = { read, classifyMethod, OK_POINTS, methodName, calleeOf };
+module.exports = { read, classifyMethod, OK_POINTS, methodName, methodRef, calleeOf };

@@ -244,6 +244,7 @@ function assembleCode(assembler, pool) {
       }
       case 'new': out.push(OP.new, ...u2(pool.klass(operands[0].owner))); break;
       case 'anewarray': out.push(OP.anewarray, ...u2(pool.klass(operands[0].owner))); break;
+      case 'checkcast': out.push(OP.checkcast, ...u2(pool.klass(operands[0].owner))); break;
       case 'ldc': {
         const value = operands[0].value;
         const index = typeof value === 'number' ? pool.integer(value) : pool.string(value);
@@ -278,7 +279,7 @@ function paramsCount(text) {
 function sizeOf(item) {
   const name = item.name;
   if (name === 'bipush' || name === 'ldc' || name === 'iload' || name === 'aload' || name === 'istore' || name === 'astore') return 2;
-  if (name === 'sipush' || name === 'iinc' || name === 'new' || name === 'anewarray' || name === 'invokestatic' ||
+  if (name === 'sipush' || name === 'iinc' || name === 'new' || name === 'anewarray' || name === 'checkcast' || name === 'invokestatic' ||
       name === 'invokevirtual' || name === 'invokespecial' || name === 'getstatic' || name === 'putstatic' ||
       name === 'getfield' || name === 'putfield') return 3;
   if (name === 'invokeinterface') return 5;

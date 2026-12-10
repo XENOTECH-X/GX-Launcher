@@ -183,9 +183,11 @@ check('a handler that wants a local from the enclosing method is refused, by sha
 check('an injector that rewrites something other than the call is refused by name',
   booted.refused.some(r => /@ModifyArg rewrites something other than the call/.test(r.reason)),
   booted.refused.map(r => r.reason).find(r => /ModifyArg/.test(r)));
-check('a handler whose injection point names no call is refused, and says so',
-  booted.refused.some(r => /names no call, so there is no marked site to splice/.test(r.reason)),
-  booted.refused.map(r => r.reason).find(r => /names no call/.test(r)));
+check('a handler whose injection point is neither a call nor HEAD/RETURN is refused, and says so',
+  booted.refused.some(r => /injects at MIXINEXTRAS:EXPRESSION, which is not HEAD or RETURN/.test(r.reason)),
+  booted.refused.map(r => r.reason).find(r => /EXPRESSION/.test(r)));
+check('nothing of this jar needs a method hook, so none is pending',
+  booted.pending.length === 0, JSON.stringify(booted.pending));
 check('the mode is recorded, so a report can say how a site is hooked',
   booted.installed.every(i => i.mode === 'wrap' || i.mode === 'inject'),
   booted.installed.map(i => i.mode).join(','));

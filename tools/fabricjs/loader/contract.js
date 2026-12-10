@@ -19,6 +19,7 @@ const modjs = require('./mod');
 const mixins = require('./mixins');
 const spans = require('./spans');
 const page = require('../runtime/page');
+const patches = require('../runtime/patches');
 
 const isMc = n => /^net\.minecraft\./.test(n) || /^com\.mojang\./.test(n);
 const isFabric = n => /^net\.fabricmc\./.test(n);
@@ -146,8 +147,28 @@ function contract(files, opts = {}) {
       spliced.push(handler.span);
     }
   }
+  /* A method-level handler (@Inject at HEAD/RETURN, @Overwrite) needs no marked call: it is
+   * wrapped around the method itself once the client is up, so what it needs is a name table
+   * row for that method. Counting it as out of reach when a table can resolve it would make
+   * this report understate what the page does. */
+  const methodHooks = [];
+  if (names) {
+    for (const handler of mixinReport.handlers) {
+      if (handler.ok) continue;
+      const hook = patches.verdict(handler, names);
+      handler.hook = { ok: hook.ok, why: hook.why, mode: hook.mode || null };
+      if (!hook.ok) continue;
+      handler.ok = true;
+      handler.mode = hook.mode;
+      handler.why = hook.why;
+      methodHooks.push(`${handler.mixin}#${handler.method}`);
+    }
+  }
+
   mixinReport.wrappable = mixinReport.handlers.filter(h => h.ok).length;
   mixinReport.blocked = mixinReport.handlers.length - mixinReport.wrappable;
+  mixinReport.spliced = spliced.length;
+  mixinReport.methodHooks = methodHooks;
 
   const blocked = mixinReport.handlers.filter(h => !h.ok);
   const refused = !modRead.ok;
@@ -211,8 +232,13 @@ function render(report) {
     `jdk ${c.jdk}, other ${c.other}  (${report.refsTotal} references)`);
 
   if (report.mixins.handlers.length) {
+    const ways = [
+      report.mixins.spliced ? `${report.mixins.spliced} by splicing a marked call` : '',
+      report.mixins.methodHooks && report.mixins.methodHooks.length
+        ? `${report.mixins.methodHooks.length} by wrapping the method` : ''
+    ].filter(Boolean).join(', ');
     out.push(`mixins: ${report.mixins.wrappable} honourable, ${report.mixins.blocked} out of reach` +
-      (report.spliced ? `  (${report.spliced} by splicing a marked call)` : ''));
+      (ways ? `  (${ways})` : ''));
     report.mixins.handlers.forEach(h => {
       out.push(`  ${h.ok ? 'ok  ' : 'NO  '} ${h.mixin}#${h.method} ${h.injector}${h.at && h.at !== '*' ? ' @' + h.at : ''}` +
         ` -> ${h.targets.join(',') || '(target not declared in class)'}  [${h.why}]`);
