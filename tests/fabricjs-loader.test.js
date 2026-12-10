@@ -109,5 +109,21 @@ check('a method reference splits into owner, name and descriptor',
 check('a name table key is built the way names.json writes it',
   `${ref.name}${ref.desc}` === 'getInstance()Lnet/minecraft/client/Minecraft;');
 
+/* ---------------- the survey: buckets, from real jars ---------------- */
+const survey = require('../tools/fabricjs/loader/survey');
+const rows = survey.collect([path.join(ROOT, 'tools/eagler-modloader/mods')]);
+const byName = n => rows.find(r => r.file.startsWith(n));
+
+check('a jar with call-site mixins is "blocked"', byName('modmenu') && byName('modmenu').bucket === 'blocked',
+  byName('modmenu') && byName('modmenu').bucket);
+check('a jar with no entrypoints is a library, not a refusal',
+  byName('fabric-api') && byName('fabric-api').bucket === 'library', byName('fabric-api') && byName('fabric-api').why);
+check('the summary counts loadable jars apart from blocked ones',
+  survey.summary(rows).loadableJars === 0 && survey.summary(rows).blocked === 1,
+  JSON.stringify(survey.summary(rows)));
+check('nothing in this folder is refused', survey.summary(rows).refused === 0);
+check('the rendered survey states the handler split', /1 honourable \(13%\)/.test(survey.render(rows)),
+  survey.render(rows).split('\n').pop());
+
 console.log(ok ? '\nALL PASS' : '\nFAILURES');
 process.exit(ok ? 0 : 1);

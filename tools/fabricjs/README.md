@@ -143,6 +143,37 @@ Two things the jar reader had to learn that the Forge side did not need:
   "no injection point could be read", which is worse than a wrong verdict: it is
   a verdict that looks like a parse bug.
 
+## How much of a catalogue can it carry?
+
+`loader/survey.js` answers that per jar folder, in seconds, with no build:
+
+```
+$ node tools/fabricjs/loader/survey.js <folder-of-jars>
+modmenu-20.0.3.jar   blocked    1/8 ok   Inject, Inject
+...
+3 jars: 0 loadable (0 additive, 0 wrappable), 1 blocked, 2 libraries, 0 refused
+8 mixin handlers: 1 honourable (13%), 7 out of reach
+```
+
+Four buckets: **additive** (no mixins — entrypoints, events, registries), **wrappable**
+(mixins, all of them HEAD/RETURN/Overwrite/Shadow), **blocked** (at least one handler
+wants a call site), **library** (no entrypoints; its mixins are woven at build time,
+not at runtime).
+
+Measured so far, and not extrapolated beyond what was measured:
+
+| corpus | handlers | honourable |
+|---|---|---|
+| Fabric API, 44 modules | 467 | 244 (52%) |
+| Mod Menu 20.0.3 | 8 | 1 (13%) |
+| AppleSkin `1.21.11-fabric`, client mixins | 4 | 4 (all `@Inject` HEAD/RETURN) |
+
+Roughly half of modern Fabric mixin handlers ask for a call site — `@WrapOperation` and
+MixinExtras expressions are the idiomatic choice now, which is worse for us than the old
+`@Inject(at = @At("HEAD"))` style. That is a fact about handlers, not about mods: one
+`@ModifyArg` can sink a jar that is otherwise fully wrappable, which is why the per-jar
+verdict is the number that matters and a percentage of the catalogue is not.
+
 ## Running it
 
 Dispatch **build-fabricjs** with the workspace repo and commit. `client_id` and `mc_version`
