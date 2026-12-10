@@ -62,19 +62,30 @@ jobs:
 
       - name: Get ASM
         run: |
+          # Central rate-limits and sometimes refuses runners outright, so the jar is tried
+          # from four hosts — Central, its Apache mirror, Google's Central mirror, and a
+          # Huawei mirror — and every attempt reports its HTTP status, so a failure here
+          # says *why* instead of just "could not download".
+          set +e
+          ok=""
           for url in \
             https://repo1.maven.org/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar \
-            https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar; do
-            if curl -fsSL --retry 4 --retry-delay 3 --max-time 120 -o asm.jar "$url"; then
-              echo "asm: $url"; break
-            fi
+            https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar \
+            https://maven-central.storage-download.googleapis.com/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar \
+            https://repo.huaweicloud.com/repository/maven/org/ow2/asm/asm/9.7/asm-9.7.jar; do
+            code=$(curl -sSL --retry 3 --retry-delay 2 --max-time 120 -o asm.jar -w '%{http_code}' "$url")
+            size=$(stat -c%s asm.jar 2>/dev/null || echo 0)
+            echo "$code $size $url"
+            if [ "$code" = "200" ] && [ "$size" -gt 50000 ]; then ok="$url"; break; fi
           done
-          if [ ! -s asm.jar ]; then
+          set -e
+          if [ -z "$ok" ]; then
             found=$(find "$HOME/.gradle" "$PWD/workspace" -name 'asm-9*.jar' 2>/dev/null | head -1 || true)
-            if [ -n "$found" ]; then cp "$found" asm.jar; echo "asm: borrowed from $found"; fi
+            if [ -n "$found" ]; then cp "$found" asm.jar; ok="gradle cache: $found"; fi
           fi
-          [ -s asm.jar ] || { echo "::error::could not download or find ASM"; exit 1; }
+          [ -n "$ok" ] || { echo "::error::no ASM from any mirror and none in the Gradle cache"; exit 1; }
           unzip -l asm.jar | grep -q 'org/objectweb/asm/ClassReader.class' || { echo "::error::asm.jar has no ClassReader"; exit 1; }
+          echo "asm: $ok"
 
       - name: Compile the recorders against this workspace's TeaVM
         run: |
