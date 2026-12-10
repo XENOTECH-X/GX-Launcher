@@ -333,6 +333,7 @@ function analyze(files, opts) {
   const metadataInfo = metadata(files);
   const classes = [];
   const skipped = [];
+  const internalErrors = [];
   let budget = options.maxBytes || MAX_CLASS_BYTES;
 
   const names = [...files.keys()].filter(n => n.endsWith('.class') && !n.startsWith('META-INF/versions/'));
@@ -383,6 +384,19 @@ function analyze(files, opts) {
     }
   }
 
+  /* A translator bug on one method must not cost the user the whole mod: catch
+     it, report it as that method's reason, and keep converting. This is the
+     difference between "the tool crashed on WorldEdit" and "the report says
+     WorldEdit#foo was skipped because ...". */
+  function safeTranslate(m, opts, clsName) {
+    try {
+      return translate(m, opts);
+    } catch (e) {
+      internalErrors.push({ cls: clsName, method: m.name, message: e && e.message ? e.message : String(e) });
+      return { ok: false, reason: 'converter error: ' + (e && e.message ? e.message : e), calls: new Map() };
+    }
+  }
+
   function translateBody(clsName, methodName) {
     const c = classByName.get(clsName);
     const m = c && c.methods.find(x => x.name === methodName);
@@ -392,10 +406,22 @@ function analyze(files, opts) {
     const n = argCount(m.desc);
     const args = [];
     for (let i = 0; i < n; i++) args.push(i === 0 ? 'ev' : 'undefined');
-    const t = translate(m, { isStatic, args, selfParam: 'SELF' });
+    const t = safeTranslate(m, { isStatic, args, selfParam: 'SELF' }, clsName);
     record(t, clsName, methodName);
     return t;
   }
+
+  /* bytecode that did not decode cleanly, whichever method it lives in */
+  const decodeProblems = [];
+  classes.forEach(cls => {
+    (cls.methods || []).forEach(m => {
+      if (m.insns && m.insns.problems) {
+        m.insns.problems.forEach(pr => decodeProblems.push({
+          cls: cls.name.replace(/\//g, '.'), method: m.name, pc: pr.pc, what: pr.what, near: pr.near
+        }));
+      }
+    });
+  });
 
   /* every method the jar ships that has bytecode, so the handlers can call into
      the mod's own helpers, config, and drawing code */
@@ -404,7 +430,7 @@ function analyze(files, opts) {
     cls.methods.forEach(m => {
       if (!m.insns || !m.insns.length) return;
       if (m.name === '<clinit>') {
-        const t = translate(m, { isStatic: true, args: [], selfParam: 'null' });
+        const t = safeTranslate(m, { isStatic: true, args: [], selfParam: 'null' }, clsName);
         record(t, clsName, '<clinit>');
         ownMethods.set(clsName + '.<clinit>', {
           id: clsName + '.<clinit>', cls: clsName, name: '<clinit>', desc: '()V',
@@ -418,7 +444,7 @@ function analyze(files, opts) {
       /* a static method's slot 0 is its first argument; an instance method's
          slot 0 is `this`, so its arguments start at slot 1 */
       for (let i = 0; i < n; i++) args.push('arguments[' + (isStatic ? i : i + 1) + ']');
-      const t = translate(m, { isStatic, args, selfParam: 'self' });
+      const t = safeTranslate(m, { isStatic, args, selfParam: 'self' }, clsName);
       const id = clsName + '#' + m.name;
       record(t, clsName, m.name);
       const entry = { id, cls: clsName, name: m.name, desc: m.desc, isStatic, arity: n, body: t };
@@ -519,6 +545,8 @@ function analyze(files, opts) {
     },
     classCount: classes.length,
     skipped,
+    internalErrors,
+    decodeProblems,
     totalClasses: names.length,
     entrypoints: metadataInfo.entrypoints
   };

@@ -6,7 +6,12 @@ const utf8 = buf => buf.toString('utf8');
 
 /* operand sizes for every opcode, so the walker lands on instruction starts */
 const LEN = (() => {
-  const t = new Uint8Array(256).fill(1);
+  /* Int16Array, not Uint8Array: the variable-length markers are -1 and -2, and
+     a Uint8Array silently stores them as 255 and 254. That turned every
+     tableswitch, lookupswitch and wide into a 255-byte "instruction", which
+     desynced the walk and produced getstatic operands pointing at whatever
+     constant pool entry the garbage bytes named. */
+  const t = new Int16Array(256).fill(1);
   // 0x10 bipush, 0x12 ldc, 0x15-0x19 loads, 0x36-0x3a stores, 0xa9 ret, 0xbc newarray
   [0x10, 0x12, 0x15, 0x16, 0x17, 0x18, 0x19, 0x36, 0x37, 0x38, 0x39, 0x3a, 0xa9, 0xbc]
     .forEach(op => { t[op] = 2; });
@@ -107,18 +112,55 @@ function decode(buf, start, len, pool) {
     }
     else if (op === 0x12) insn.value = constant(buf[at + 1]);
     else if (op === 0x13 || op === 0x14) insn.value = constant(insn.index);
-    else if (op >= 0xb2 && op <= 0xb5) insn.ref = memberRef(insn.index);
-    else if (op >= 0xb6 && op <= 0xb9) insn.ref = memberRef(insn.index);
+    else if ((op >= 0xb2 && op <= 0xb5) || (op >= 0xb6 && op <= 0xb9)) {
+      /* the ref is what the translator wants, but keep the raw index and tag:
+         if the entry is not a field/method reference the method's code was
+         decoded out of alignment, and the translator has to be able to say so
+         instead of dying on an undefined dereference */
+      insn.ref = memberRef(insn.index);
+      insn.refIndex = insn.index;
+      insn.refTag = pool[insn.index] ? pool[insn.index].tag : 0;
+    }
     else if (op === 0xbb || op === 0xbd || op === 0xc0 || op === 0xc1) insn.className = className(insn.index);
     else if (op === 0xbc) insn.atype = buf[at + 1];                // newarray element type
     else if (op === 0xc5) { insn.className = className(buf.readUInt16BE(at + 1)); insn.dims = buf[at + 3]; }
     else if ((op >= 0x99 && op <= 0xa8) || op === 0xc6 || op === 0xc7) {
       insn.target = pc + buf.readInt16BE(at + 1);      // if*/goto/jsr and ifnull/ifnonnull
     }
+    else if (op === 0xc8 || op === 0xc9) {
+      insn.isWideBranch = true;
+      insn.target = pc + buf.readInt32BE(at + 1);      // goto_w / jsr_w: a 4-byte offset
+    }
 
     out.push(insn);
     at += size;
   }
+
+  /* ---------- self-audit ----------
+     A bytecode walk that loses alignment does not throw: it reads the next
+     "instruction" out of the middle of an operand, and the only symptom shows
+     up much later as a symbol pointing at the wrong constant pool entry. Check
+     the invariants here instead, so a desync is named where it starts —
+     with the bytes, so it can be reported without shipping the jar. */
+  const problems = [];
+  const pcs = new Set(out.map(i => i.pc));
+  const hex = pc => buf.slice(start + pc, Math.min(start + pc + 8, end)).toString('hex');
+  out.forEach(i => {
+    if (i.op >= 0xca) problems.push({ pc: i.pc, what: 'reserved or unknown opcode 0x' + i.op.toString(16), near: hex(i.pc) });
+    if (i.target !== undefined && !pcs.has(i.target)) {
+      problems.push({ pc: i.pc, what: 'branch to ' + i.target + ', which is not an instruction boundary', near: hex(i.pc) });
+    }
+    if (i.cases) {
+      i.cases.forEach(([, t]) => {
+        if (!pcs.has(t)) problems.push({ pc: i.pc, what: 'switch case to ' + t + ', which is not an instruction boundary', near: hex(i.pc) });
+      });
+      if (!pcs.has(i.defaultTarget)) problems.push({ pc: i.pc, what: 'switch default to ' + i.defaultTarget + ', which is not an instruction boundary', near: hex(i.pc) });
+    }
+  });
+  if (out.length && out[out.length - 1].pc + out[out.length - 1].size !== len) {
+    problems.push({ pc: out[out.length - 1].pc, what: 'the walk ended at ' + (out[out.length - 1].pc + out[out.length - 1].size) + ' of ' + len + ' bytes', near: hex(out[out.length - 1].pc) });
+  }
+  if (problems.length) out.problems = problems;
   return out;
 }
 
@@ -142,7 +184,10 @@ function parse(buf) {
       case 1: { const len = u2(); pool[i] = { tag, value: utf8(buf.slice(at, at + len)) }; skip(len); break; }
       case 3: pool[i] = { tag, value: buf.readInt32BE(at) }; skip(4); break;
       case 4: pool[i] = { tag, value: buf.readFloatBE(at) }; skip(4); break;
-      case 5: case 6: pool[i] = { tag, value: null }; skip(8); i++; break;
+      /* long and double take two pool slots, and their value is worth keeping:
+         ldc2_w is how mods push clock times and large literals */
+      case 5: pool[i] = { tag, value: Number(buf.readBigInt64BE(at)) }; skip(8); i++; break;
+      case 6: pool[i] = { tag, value: buf.readDoubleBE(at) }; skip(8); i++; break;
       case 7: pool[i] = { tag, classIndex: u2() }; break;
       case 8: pool[i] = { tag, stringIndex: u2() }; break;
       case 9: case 10: case 11: pool[i] = { tag, classIndex: u2(), nameTypeIndex: u2() }; break;
@@ -232,14 +277,15 @@ function parse(buf) {
 
   function codeRefs(len) {
     const end = at + len;
+    const codeStart = at;
     while (at < end) {
       const op = buf[at];
       const size = LEN[op];
       if (size === undefined) { at++; continue; }
       if (size === -1) {                  // tableswitch / lookupswitch
         at++;
-        const pad = (4 - (at % 4)) % 4;
-        at += pad;
+        /* padding is counted from the start of the code array, not the file */
+        at += (4 - ((at - codeStart) % 4)) % 4;
         if (op === 0xaa) {
           at += 4;                        // default
           const low = buf.readInt32BE(at); at += 4;
@@ -364,6 +410,9 @@ function parse(buf) {
       name: m.name, desc: m.desc, access: m.access,
       annotations: m.annotations,
       hasCode: !!m.code,
+      /* kept so a decode problem can be reported with the actual bytes */
+      codeOffset: m.code ? m.code.offset : 0,
+      codeLength: m.code ? m.code.length : 0,
       insns: m.insns
     })),
     annotations: classAnnotations,

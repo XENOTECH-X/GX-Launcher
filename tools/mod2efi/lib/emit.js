@@ -197,7 +197,7 @@ function bodyOf(item) {
 /** The mod.js itself. */
 /** Which converter built this file. Bumped by hand at each behaviour change so a
     stale mod.js is obvious instead of being debugged as a converter bug. */
-const BUILD = 'build 2026-12-09-3';
+const BUILD = 'build 2026-12-09-4';
 
 function modJs(a, sourceName) {
   const name = titleOf(a);
@@ -579,6 +579,24 @@ function reportMd(a, sourceName) {
   if (a.mcClasses.length > 25) out.push('- … and ' + (a.mcClasses.length - 25) + ' more');
   out.push('');
 
+  if (a.decodeProblems && a.decodeProblems.length) {
+    out.push('## Bytecode that did not decode cleanly');
+    out.push('');
+    out.push('A desync in the instruction walk: everything after the flagged pc in that method is suspect.');
+    out.push('Send this list with the jar name — it is what a converter fix needs.');
+    out.push('');
+    a.decodeProblems.slice(0, 20).forEach(p =>
+      out.push('- `' + p.cls + '#' + p.method + '` at pc ' + p.pc + ' — ' + p.what + '  \n  `' + p.near + '`'));
+    out.push('');
+  }
+  if (a.internalErrors && a.internalErrors.length) {
+    out.push('## Methods the converter choked on');
+    out.push('');
+    out.push('These are bugs in the converter, not missing features. Send this list with the jar name.');
+    out.push('');
+    a.internalErrors.slice(0, 20).forEach(e => out.push('- `' + e.cls + '#' + e.method + '` — ' + e.message));
+    out.push('');
+  }
   if (a.skipped.length) {
     out.push('## Classes that were skipped');
     out.push('');

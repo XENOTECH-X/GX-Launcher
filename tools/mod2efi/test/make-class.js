@@ -54,6 +54,17 @@ class Pool {
     b.writeUInt16BE(u, 1);
     return this.add('str:' + s, b);
   }
+  /** CONSTANT_Double. It takes two pool slots, so a zero-byte filler holds the
+      second one — the reader has to skip it the way a real class file does. */
+  dbl(v) {
+    const b = Buffer.alloc(9);
+    b[0] = 6;
+    b.writeDoubleBE(v, 1);
+    const i = this.add('dbl:' + v, b);
+    const filler = this.add('filler:' + v, Buffer.alloc(0));
+    if (filler !== i + 1) throw new Error('make-class: pool filler landed at ' + filler + ', not ' + (i + 1));
+    return i;
+  }
   method(owner, name, desc) { return this.ref(10, owner, name, desc); }
   field(owner, name, desc) { return this.ref(9, owner, name, desc); }
   toBuffer() {
@@ -159,8 +170,16 @@ function assemble(pool, insns) {
   /* pass 1: sizes; labels take no space but remember their pc */
   const labels = {};
   let pc = 0;
+  const switchPad = p => (4 - ((p + 1) % 4)) % 4;         // padding after the opcode
+  const switchSpan = (i, p) => i.op === 'tableswitch'
+    ? 1 + switchPad(p) + 12 + 4 * (i.high - i.low + 1)
+    : 1 + switchPad(p) + 8 + 8 * i.keys.length;
+  const wideSpan = i => (i.inner === 'iinc' ? 6 : 4);
+
   insns.forEach(i => {
     if (i.op === 'label') { labels[i.name] = pc; return; }
+    if (i.op === 'tableswitch' || i.op === 'lookupswitch') { pc += switchSpan(i, pc); return; }
+    if (i.op === 'wide') { pc += wideSpan(i); return; }
     pc += insnSize(i);
   });
 
@@ -232,6 +251,49 @@ function assemble(pool, insns) {
       case 'ifnull': case 'ifnonnull': case 'if_icmpeq': case 'if_icmpne':
       case 'if_icmplt': case 'if_icmpge': case 'if_icmpgt': case 'if_icmple':
         jump(LABEL_OPS[i.op], i.to); break;
+      case 'tableswitch': {
+        const pad = (4 - ((before + 1) % 4)) % 4;
+        const i32 = v => { const b = Buffer.alloc(4); b.writeInt32BE(v); return b; };
+        out.push(Buffer.from([0xaa]), Buffer.alloc(pad));
+        out.push(i32(labels[i.default] - before), i32(i.low), i32(i.high));
+        for (let k = i.low; k <= i.high; k++) out.push(i32(labels[i.targets[k - i.low]] - before));
+        break;
+      }
+      case 'lookupswitch': {
+        const pad = (4 - ((before + 1) % 4)) % 4;
+        const i32 = v => { const b = Buffer.alloc(4); b.writeInt32BE(v); return b; };
+        out.push(Buffer.from([0xab]), Buffer.alloc(pad));
+        out.push(i32(labels[i.default] - before), i32(i.keys.length));
+        i.keys.forEach((k, n) => out.push(i32(k), i32(labels[i.targets[n]] - before)));
+        break;
+      }
+      case 'wide': {
+        const u2b = v => { const b = Buffer.alloc(2); b.writeUInt16BE(v); return b; };
+        const inner = { iload: 0x15, aload: 0x19, istore: 0x36, astore: 0x3a, iinc: 0x84 }[i.inner];
+        out.push(Buffer.from([0xc4, inner]), u2b(i.n));
+        if (i.inner === 'iinc') {
+          const b = Buffer.alloc(2); b.writeInt16BE(i.value);
+          out.push(b);
+        }
+        break;
+      }
+      case 'ldc2_w': {
+        const idx = i.pool !== undefined ? i.pool : pool.dbl(i.value);
+        out.push(Buffer.from([0x14]), u2(idx));
+        break;
+      }
+      case 'lushr': out.push(Buffer.from([0x7d])); break;
+      case 'multianewarray': out.push(Buffer.from([0xc5]), u2(pool.cls(i.className)), Buffer.from([i.dims])); break;
+      case 'd2i': out.push(Buffer.from([0x8e])); break;
+      case 'dup2': out.push(Buffer.from([0x5c])); break;
+      case 'dup_x2': out.push(Buffer.from([0x5b])); break;
+      case 'monitorenter': out.push(Buffer.from([0xc2])); break;
+      case 'monitorexit': out.push(Buffer.from([0xc3])); break;
+      case 'goto_w': {
+        out.push(Buffer.from([0xc8]));
+        const b = Buffer.alloc(4); b.writeInt32BE(labels[i.to] - before); out.push(b);
+        break;
+      }
       case 'iadd': out.push(Buffer.from([0x60])); break;
       case 'isub': out.push(Buffer.from([0x64])); break;
       case 'imul': out.push(Buffer.from([0x68])); break;
@@ -273,6 +335,12 @@ function insnSize(i) {
     case 'ifnull': case 'ifnonnull': case 'if_icmpeq': case 'if_icmpne':
     case 'if_icmplt': case 'if_icmpge': case 'if_icmpgt': case 'if_icmple': return 3;
     case 'ldc': return 2;
+    case 'ldc2_w': case 'goto_w': return 5;
+    case 'multianewarray': return 4;
+    case 'lushr': case 'd2i': case 'dup2': case 'dup_x2':
+    case 'monitorenter': case 'monitorexit': return 1;
+    case 'tableswitch': case 'lookupswitch': case 'wide':
+      throw new Error('make-class: ' + i.op + ' needs its pc, handled in assemble()');
     default: return 1;
   }
 }

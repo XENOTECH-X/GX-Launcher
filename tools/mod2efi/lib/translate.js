@@ -27,14 +27,15 @@ const OP = {
   ILOAD_0: 0x1a, LLOAD_0: 0x1e, FLOAD_0: 0x22, DLOAD_0: 0x26, ALOAD_0: 0x2a,
   ISTORE: 0x36, LSTORE: 0x37, FSTORE: 0x38, DSTORE: 0x39, ASTORE: 0x3a,
   ISTORE_0: 0x3b, LSTORE_0: 0x3f, FSTORE_0: 0x43, DSTORE_0: 0x47, ASTORE_0: 0x4b,
-  POP: 0x57, POP2: 0x58, DUP: 0x59, DUP_X1: 0x5a, DUP2: 0x5c, SWAP: 0x5f,
+  POP: 0x57, POP2: 0x58, DUP: 0x59, DUP_X1: 0x5a, DUP_X2: 0x5b,
+  DUP2: 0x5c, DUP2_X1: 0x5d, DUP2_X2: 0x5e, SWAP: 0x5f,
   IADD: 0x60, LADD: 0x61, FADD: 0x62, DADD: 0x63,
   ISUB: 0x64, LSUB: 0x65, FSUB: 0x66, DSUB: 0x67,
   IMUL: 0x68, LMUL: 0x69, FMUL: 0x6a, DMUL: 0x6b,
   IDIV: 0x6c, LDIV: 0x6d, FDIV: 0x6e, DDIV: 0x6f,
   IREM: 0x70, LREM: 0x71, FREM: 0x72, DREM: 0x73,
   INEG: 0x74, LNEG: 0x75, FNEG: 0x76, DNEG: 0x77,
-  ISHL: 0x78, LSHL: 0x79, ISHR: 0x7a, LSHR: 0x7b, IUSHR: 0x7c,
+  ISHL: 0x78, LSHL: 0x79, ISHR: 0x7a, LSHR: 0x7b, IUSHR: 0x7c, LUSHR: 0x7d,
   IAND: 0x7e, LAND: 0x7f, IOR: 0x80, LOR: 0x81, IXOR: 0x82, LXOR: 0x83,
   IINC: 0x84,
   I2L: 0x85, I2F: 0x86, I2D: 0x87, L2I: 0x88, L2F: 0x89, L2D: 0x8a,
@@ -112,6 +113,19 @@ function translate(method, opts) {
     unsupported.add(why || opName(insn.op));
   };
 
+  /* A symbol operand has to be a field/method reference. When it is not, the
+     class's code array was decoded out of alignment (an opcode we sized wrong,
+     or a constant pool we read wrong), and the honest thing is to name the
+     entry and fail this one method — not to crash the whole conversion on an
+     undefined dereference. */
+  const symbol = (insn, what) => {
+    if (insn.ref) return insn.ref;
+    const tag = insn.refTag === undefined ? 'missing' : insn.refTag;
+    fail(insn, what + ' at pc ' + insn.pc + ' reads constant pool entry ' + insn.refIndex
+      + ' (tag ' + tag + '), not a field/method reference — this method decoded out of alignment');
+    return null;
+  };
+
   const locals = (options.isStatic ? 0 : 1) + argCount(method.desc);
   const local = n => 'l' + n;
   const nextPc = i => i.pc + i.size;
@@ -167,7 +181,12 @@ function translate(method, opts) {
         else fail(i, 'ldc of a class/constant');
         break;
       }
-      case OP.LDC2_W: fail(i); break;
+      case OP.LDC2_W: {
+        const v = i.value;
+        if (typeof v !== 'number') { fail(i, 'a long/double constant this decoder could not read'); break; }
+        L.push('s.push(' + (Number.isFinite(v) ? v : 0) + ');', fall);
+        break;
+      }
 
       case OP.ILOAD: case OP.LLOAD: case OP.FLOAD: case OP.DLOAD: case OP.ALOAD:
         L.push('s.push(' + local(i.index) + ');', fall); break;
@@ -180,6 +199,12 @@ function translate(method, opts) {
       case OP.POP2: L.push('s.pop(); s.pop();', fall); break;
       case OP.DUP: L.push('s.push(s[s.length - 1]);', fall); break;
       case OP.DUP_X1: L.push('{ var $1 = s.pop(), $2 = s.pop(); s.push($1, $2, $1); }', fall); break;
+      /* the two-slot forms. A Java long/double is one JS number here, so the
+         single-slot and two-slot variants share one implementation. */
+      case OP.DUP_X2: L.push('{ var $1 = s.pop(), $2 = s.pop(), $3 = s.pop(); s.push($1, $3, $2, $1); }', fall); break;
+      case OP.DUP2: L.push('{ var $1 = s.pop(), $2 = s.pop(); s.push($2, $1, $2, $1); }', fall); break;
+      case OP.DUP2_X1: L.push('{ var $1 = s.pop(), $2 = s.pop(), $3 = s.pop(); s.push($2, $1, $3, $2, $1); }', fall); break;
+      case OP.DUP2_X2: L.push('{ var $1 = s.pop(), $2 = s.pop(), $3 = s.pop(), $4 = s.pop(); s.push($2, $1, $4, $3, $2, $1); }', fall); break;
       case OP.SWAP: L.push('{ var $1 = s.pop(), $2 = s.pop(); s.push($1, $2); }', fall); break;
 
       /* int and long arithmetic stays 32-bit, the way the JVM's does */
@@ -195,7 +220,7 @@ function translate(method, opts) {
       case OP.FREM: case OP.DREM: L.push(...bin('%').lines, fall); break;
       case OP.ISHL: case OP.LSHL: L.push(...bin('<<').lines, fall); break;
       case OP.ISHR: case OP.LSHR: L.push(...bin('>>').lines, fall); break;
-      case OP.IUSHR: L.push(...bin('>>>').lines, fall); break;
+      case OP.IUSHR: case OP.LUSHR: L.push(...bin('>>>').lines, fall); break;
       case OP.IAND: case OP.LAND: L.push(...bin('&').lines, fall); break;
       case OP.IOR: case OP.LOR: L.push(...bin('|').lines, fall); break;
       case OP.IXOR: case OP.LXOR: L.push(...bin('^').lines, fall); break;
@@ -203,6 +228,7 @@ function translate(method, opts) {
         L.push('s.push(-s.pop());', fall); break;
 
       case OP.I2L: case OP.I2F: case OP.I2D: case OP.L2F: case OP.L2D: case OP.F2D: case OP.D2F:
+      case OP.F2L: case OP.D2L:
         L.push(fall); break;                                    // JS has one number type
       case OP.L2I: case OP.F2I: case OP.D2I: case OP.I2B: case OP.I2C: case OP.I2S:
         L.push('s.push(Math.trunc(s.pop()));', fall); break;
@@ -230,8 +256,16 @@ function translate(method, opts) {
         break;
       case OP.GOTO: L.push('pc = ' + i.target + '; break;'); break;
       case OP.JSR: case OP.RET: fail(i); break;
+      case 0xc8:                                              // goto_w
+        if (i.target == null) { fail(i, 'a wide branch with no target'); break; }
+        L.push('pc = ' + i.target + '; break;');
+        break;
+      case 0xc9: fail(i, 'a wide subroutine call'); break;    // jsr_w
       case OP.TABLESWITCH: case OP.LOOKUPSWITCH: {
-        const map = (i.cases || []).map(([k, t]) => k + ': ' + t).join(', ');
+        /* keys are quoted by hand, not with JSON.stringify: a tableswitch can
+           start at a negative value and `{-2: 159}` is not valid JavaScript.
+           Quoting the number directly keeps this independent of JSON. */
+        const map = (i.cases || []).map(([k, t]) => '"' + k + '": ' + t).join(', ');
         L.push('{ var $k = s.pop(); pc = ({' + map + '})[$k]; if (pc === undefined) pc = ' + i.defaultTarget + '; } break;');
         break;
       }
@@ -240,12 +274,26 @@ function translate(method, opts) {
         L.push('return s.pop();'); break;
       case OP.RETURN: L.push('return;'); break;
 
-      case OP.GETSTATIC: L.push('s.push(ST(' + JSON.stringify(i.ref.owner + '.' + i.ref.name) + '));', fall); break;
-      case OP.PUTSTATIC: L.push('SETSTATIC(' + JSON.stringify(i.ref.owner + '.' + i.ref.name) + ', s.pop());', fall); break;
-      case OP.GETFIELD: L.push('s.push(GET(s.pop(), ' + JSON.stringify(i.ref.name) + '));', fall); break;
-      case OP.PUTFIELD:
-        L.push('{ var $v = s.pop(), $o = s.pop(); SET($o, ' + JSON.stringify(i.ref.name) + ', $v); }', fall);
+      case OP.GETSTATIC: {
+        const r = symbol(i, 'getstatic');
+        if (r) L.push('s.push(ST(' + JSON.stringify(r.owner + '.' + r.name) + '));', fall);
         break;
+      }
+      case OP.PUTSTATIC: {
+        const r = symbol(i, 'putstatic');
+        if (r) L.push('SETSTATIC(' + JSON.stringify(r.owner + '.' + r.name) + ', s.pop());', fall);
+        break;
+      }
+      case OP.GETFIELD: {
+        const r = symbol(i, 'getfield');
+        if (r) L.push('s.push(GET(s.pop(), ' + JSON.stringify(r.name) + '));', fall);
+        break;
+      }
+      case OP.PUTFIELD: {
+        const r = symbol(i, 'putfield');
+        if (r) L.push('{ var $v = s.pop(), $o = s.pop(); SET($o, ' + JSON.stringify(r.name) + ', $v); }', fall);
+        break;
+      }
 
       case OP.INVOKESTATIC: call(true); break;
       case OP.INVOKESPECIAL:
@@ -272,10 +320,14 @@ function translate(method, opts) {
       case OP.ANEWARRAY:
         L.push('s.push(NEWARRAY(s.pop(), null));', fall);        // null-filled
         break;
-      case OP.MULTIANEWARRAY:
-        if ((i.dims || 1) === 1) L.push('s.push(NEWARRAY(s.pop(), null));', fall);
-        else fail(i, 'a multi-dimensional array');
+      case OP.MULTIANEWARRAY: {
+        const dims = i.dims || 1;
+        if (dims === 1) { L.push('s.push(NEWARRAY(s.pop(), null));', fall); break; }
+        /* the outermost size is pushed first, so popping gives innermost first */
+        L.push('{ var $d = []; for (var $i = 0; $i < ' + dims + '; $i++) $d.unshift(s.pop()); '
+          + 's.push(MULTINEWARRAY($d)); }', fall);
         break;
+      }
       case OP.INSTANCEOF:
         L.push('s.push(INSTANCEOF(s.pop(), ' + JSON.stringify(i.className) + '));', fall);
         break;
@@ -298,8 +350,10 @@ function translate(method, opts) {
       case OP.SASTORE:
         L.push('{ var $v = s.pop(), $i = s.pop(), $a = s.pop(); $a[$i | 0] = ($v << 16) >> 16; }', fall); break;
 
-      case OP.ATHROW:
-      case OP.MONITORENTER: case OP.MONITOREXIT: fail(i); break;
+      case OP.ATHROW: fail(i); break;
+      /* Every mod body runs on the client's one game thread, so a monitor can
+         never be contended: entering and leaving it have nothing to do here. */
+      case OP.MONITORENTER: case OP.MONITOREXIT: L.push(fall); break;
 
       default:
         if (op === 0xc4) {                                    // wide <op> <u2 slot>
