@@ -27,6 +27,23 @@ node tools/mod2efi/cli.js ~/Downloads/AppleSkin-mc1.12.2-1.0.4.jar
 | `--json` | machine-readable analysis on stdout, no files |
 | `--quiet` | no console summary |
 
+## How much is translated
+
+The translator is a stack machine in JS — one `switch (pc)` case per bytecode
+instruction, which is what the JVM executes anyway — so control flow survives
+exactly. It covers: constants, locals, field and static access, int/float
+arithmetic and conversions, comparisons and branches, `pop`/`dup`, and every
+`invoke*`.
+
+It refuses, per method, rather than emitting half-right code:
+`new`/arrays, `invokedynamic` (lambdas, string templates), `tableswitch`,
+exceptions, `monitorenter`, `instanceof`. A method using any of them keeps its
+TODO and the report says which instruction stopped it. Nothing is invented to
+fill a gap.
+
+The report tells you the score — `handler bodies | 4 of 9 translated` — and lists
+exactly which calls are left to wire.
+
 ## What it does *not* do
 
 **It does not run the jar, and it cannot.** A mod jar is Java bytecode, plus
@@ -36,7 +53,9 @@ that claims to "load" a jar into the browser client is either running a JVM or
 lying.
 
 What actually works is a **port**: the mod's behaviour rewritten against the
-ModAPI. mod2efi does the mechanical half of that:
+ModAPI. mod2efi does as much of that as can be done mechanically — including
+translating the handlers' actual bytecode into JavaScript:
+
 
 - reads `fabric.mod.json`, `mcmod.info`, `META-INF/mods.toml`, the jar manifest,
   or the `@Mod` annotation itself (name, version, authors, MC version, deps)
@@ -49,6 +68,10 @@ ModAPI. mod2efi does the mechanical half of that:
   touches, so you can see its real surface
 - decides which EFI events the patches line up with (`update`, `drawhud`, `key`,
   `sendchatmessage`, `packet`) and writes a handler for each
+- **translates handler bodies** from bytecode into JS (arithmetic, locals,
+  fields, if/goto/loops, calls), so the mod's own logic is already there
+- puts every call the Java made into Minecraft in one `WIRING` table, so the
+  port has one obvious place to fill in instead of guesses scattered around
 - flags what has no equivalent: ASM coremods (`IFMLLoadingPlugin`,
   `IClassTransformer`, manifest `FMLCorePlugin`), access transformers and access
   wideners, `@Overwrite`, server-only code
@@ -103,10 +126,13 @@ normal in a 1.12.2 mod and do not by themselves make a port hopeless.
 ## The workflow
 
 1. `node tools/mod2efi/cli.js pack.jar`
-2. Read `report.md` — the mixin table is the actual work list.
-3. Fill the TODOs in `mod.js` (or hand `port-brief.md` to whoever/whatever writes
-   the port; it carries the ModAPI cheatsheet and the rules).
-4. Install it: `mods/<id>/mod.js`, then enable it in the EFI mod menu.
+2. Open `mod.js`. The bodies under `translated from …` are the mod's real code.
+3. Fill in `WIRING` — one function per `CALL(…)`. `report.md` lists them with
+   their signatures. This is the part that touches Minecraft, so it is the part
+   that needs a human.
+4. Anything still marked `TODO` is a body the translator refused; `report.md`
+   says which instruction stopped it.
+5. Install it: `mods/<id>/mod.js`, then enable it in the EFI mod menu.
 
 ## Limits worth knowing
 

@@ -149,16 +149,38 @@ function writeClass(spec) {
 }
 
 /* Turns a tiny instruction list into real bytecode, adding pool entries as it
-   goes. Only the instructions a mod-body scan cares about are supported. */
+   goes. Two passes so labels and branches get real offsets. */
+const LABEL_OPS = { goto: 0xa7, ifeq: 0x99, ifne: 0x9a, iflt: 0x9b, ifge: 0x9c, ifgt: 0x9d, ifle: 0x9e };
+
 function assemble(pool, insns) {
-  const out = [];
+  /* pass 1: sizes; labels take no space but remember their pc */
+  const labels = {};
+  let pc = 0;
   insns.forEach(i => {
+    if (i.op === 'label') { labels[i.name] = pc; return; }
+    pc += insnSize(i);
+  });
+
+  /* pass 2: emit */
+  const out = [];
+  let at = 0;
+  let mark = 0;
+  const jump = (opcode, to) => {
+    const rel = labels[to] - at;
+    out.push(Buffer.from([opcode]), (() => { const b = Buffer.alloc(2); b.writeInt16BE(rel); return b; })());
+  };
+
+  insns.forEach(i => {
+    if (i.op === 'label') return;
+    const before = at;
     switch (i.op) {
       case 'invokestatic': out.push(Buffer.from([0xb8]), u2(pool.method(i.owner, i.name, i.desc))); break;
       case 'invokevirtual': out.push(Buffer.from([0xb6]), u2(pool.method(i.owner, i.name, i.desc))); break;
       case 'invokespecial': out.push(Buffer.from([0xb7]), u2(pool.method(i.owner, i.name, i.desc))); break;
       case 'getstatic': out.push(Buffer.from([0xb2]), u2(pool.field(i.owner, i.name, i.desc))); break;
+      case 'getfield': out.push(Buffer.from([0xb4]), u2(pool.field(i.owner, i.name, i.desc))); break;
       case 'putfield': out.push(Buffer.from([0xb5]), u2(pool.field(i.owner, i.name, i.desc))); break;
+      case 'putstatic': out.push(Buffer.from([0xb3]), u2(pool.field(i.owner, i.name, i.desc))); break;
       case 'new': out.push(Buffer.from([0xbb]), u2(pool.cls(i.className))); break;
       case 'ldc': {
         const idx = pool.string(i.str);
@@ -166,13 +188,74 @@ function assemble(pool, insns) {
         out.push(idx > 255 ? u2(idx) : Buffer.from([idx]));
         break;
       }
+      case 'iconst': {
+        const v = i.value;
+        out.push(Buffer.from([v >= -1 && v <= 5 ? 0x03 + v : 0x10]));   // iconst_* or bipush
+        if (!(v >= -1 && v <= 5)) out.push(Buffer.from([v & 0xff]));
+        break;
+      }
+      case 'bipush': out.push(Buffer.from([0x10, i.value & 0xff])); break;
+      case 'sipush': {
+        out.push(Buffer.from([0x11]));
+        const b = Buffer.alloc(2); b.writeInt16BE(i.value); out.push(b);
+        break;
+      }
+      /* Xload_0/Xstore_0 sit at a fixed base, so the short forms are base + n */
+      case 'iload': case 'aload': case 'fload': {
+        const base = i.op === 'iload' ? 0x15 : i.op === 'aload' ? 0x19 : 0x17;
+        const short = i.op === 'iload' ? 0x1a : i.op === 'aload' ? 0x2a : 0x22;
+        if (i.n <= 3) out.push(Buffer.from([short + i.n]));
+        else out.push(Buffer.from([base, i.n]));
+        break;
+      }
+      case 'istore': case 'astore': case 'fstore': {
+        const base = i.op === 'istore' ? 0x36 : i.op === 'astore' ? 0x3a : 0x38;
+        const short = i.op === 'istore' ? 0x3b : i.op === 'astore' ? 0x4b : 0x43;
+        if (i.n <= 3) out.push(Buffer.from([short + i.n]));
+        else out.push(Buffer.from([base, i.n]));
+        break;
+      }
+      case 'iinc': out.push(Buffer.from([0x84, i.n, i.value & 0xff])); break;
+      case 'goto': jump(0xa7, i.to); break;
+      case 'ifeq': case 'ifne': case 'iflt': case 'ifge': case 'ifgt': case 'ifle':
+        jump(LABEL_OPS[i.op], i.to); break;
+      case 'iadd': out.push(Buffer.from([0x60])); break;
+      case 'isub': out.push(Buffer.from([0x64])); break;
+      case 'imul': out.push(Buffer.from([0x68])); break;
+      case 'idiv': out.push(Buffer.from([0x6c])); break;
+      case 'irem': out.push(Buffer.from([0x70])); break;
+      case 'ineg': out.push(Buffer.from([0x74])); break;
+      case 'i2f': out.push(Buffer.from([0x86])); break;
+      case 'f2i': out.push(Buffer.from([0x8b])); break;
+      case 'ireturn': out.push(Buffer.from([0xac])); break;
+      case 'areturn': out.push(Buffer.from([0xb0])); break;
+      case 'return': out.push(Buffer.from([0xb1])); break;
       case 'pop': out.push(Buffer.from([0x57])); break;
       case 'dup': out.push(Buffer.from([0x59])); break;
-      case 'return': out.push(Buffer.from([0xb1])); break;
       default: throw new Error('make-class: unknown insn ' + i.op);
     }
+    at = before + out.slice(mark).reduce((n, b) => n + b.length, 0);
+    mark = out.length;
   });
   return Buffer.concat(out);
+}
+
+function insnSize(i) {
+  switch (i.op) {
+    case 'label': return 0;
+    case 'invokestatic': case 'invokevirtual': case 'invokespecial':
+    case 'getstatic': case 'getfield': case 'putfield': case 'putstatic':
+    case 'new': return 3;
+    case 'iconst': return (i.value >= -1 && i.value <= 5) ? 1 : 2;
+    case 'bipush': return 2;
+    case 'sipush': return 3;
+    case 'iload': case 'aload': case 'fload':
+    case 'istore': case 'astore': case 'fstore': return i.n <= 3 ? 1 : 2;
+    case 'iinc': return 3;
+    case 'goto': case 'ifeq': case 'ifne': case 'iflt': case 'ifge': case 'ifgt': case 'ifle': return 3;
+    case 'ldc': return 2;
+    default: return 1;
+  }
 }
 
 module.exports = { writeClass, Pool, u2, u4, assemble };

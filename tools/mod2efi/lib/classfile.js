@@ -26,6 +26,92 @@ const LEN = (() => {
   return t;
 })();
 
+/* Turns a method's code array into instructions with their operands resolved:
+   { pc, op, size, value?, index?, ref?, target?, next? }. Anything the walker
+   cannot size is skipped rather than guessed at. */
+function decode(buf, start, len, pool) {
+  const out = [];
+  const end = start + len;
+
+  const str = i => (pool[i] && pool[i].tag === 1 ? pool[i].value : '');
+  const className = i => {
+    const e = pool[i];
+    return e && e.tag === 7 ? str(e.classIndex) : '';
+  };
+  const constant = i => {
+    const e = pool[i];
+    if (!e) return undefined;
+    if (e.tag === 8) return str(e.stringIndex);
+    if (e.tag === 7) return className(i);
+    return e.value;
+  };
+  const memberRef = i => {
+    const e = pool[i];
+    if (!e || (e.tag !== 9 && e.tag !== 10 && e.tag !== 11)) return undefined;
+    const nt = pool[e.nameTypeIndex] || {};
+    return { owner: className(e.classIndex).replace(/\//g, '.'), name: str(nt.nameIndex), desc: str(nt.descriptorIndex), tag: e.tag };
+  };
+
+  let at = start;
+  while (at < end) {
+    const pc = at - start;
+    const op = buf[at];
+    const size = LEN[op];
+    if (size === undefined) { at++; continue; }
+
+    if (size === -1) {                    // tableswitch / lookupswitch
+      at++;
+      const pad = (4 - (at % 4)) % 4;
+      at += pad;
+      let span;
+      if (op === 0xaa) {
+        at += 4;
+        const low = buf.readInt32BE(at); at += 4;
+        const high = buf.readInt32BE(at); at += 4;
+        span = 12 + (high - low + 1) * 4;
+        at += (high - low + 1) * 4;
+      } else {
+        at += 4;
+        const n = buf.readInt32BE(at); at += 4;
+        span = 8 + n * 8;
+        at += n * 8;
+      }
+      out.push({ pc, op, size: span });
+      continue;
+    }
+    if (size === -2) {                    // wide
+      const next = buf[at + 1];
+      const span = next === 0x84 ? 6 : 4;
+      out.push({ pc, op, size: span, next });
+      at += span;
+      continue;
+    }
+
+    const insn = { pc, op, size };
+    if (size === 2) {
+      insn.index = buf[at + 1];
+    } else if (size === 3) {
+      insn.index = buf.readUInt16BE(at + 1);
+    } else if (op === 0xb9 || op === 0xba) {
+      insn.index = buf.readUInt16BE(at + 1);
+    }
+
+    if (op === 0x10) insn.value = buf.readInt8(at + 1);          // bipush
+    else if (op === 0x11) insn.value = buf.readInt16BE(at + 1);   // sipush
+    else if (op === 0x84) insn.value = buf.readInt8(at + 2);      // iinc constant
+    else if (op === 0x12) insn.value = constant(buf[at + 1]);
+    else if (op === 0x13 || op === 0x14) insn.value = constant(insn.index);
+    else if (op >= 0xb2 && op <= 0xb5) insn.ref = memberRef(insn.index);
+    else if (op >= 0xb6 && op <= 0xb9) insn.ref = memberRef(insn.index);
+    else if (op === 0xbb || op === 0xbd || op === 0xc0 || op === 0xc1) insn.className = className(insn.index);
+    else if (op >= 0x99 && op <= 0xa8) insn.target = pc + buf.readInt16BE(at + 1);
+
+    out.push(insn);
+    at += size;
+  }
+  return out;
+}
+
 function parse(buf) {
   let at = 0;
   const u1 = () => buf[at++];
@@ -253,6 +339,11 @@ function parse(buf) {
     at = save;
   });
 
+  /* third pass: a decoded instruction list per method, for the translator */
+  methods.forEach(m => {
+    m.insns = m.code ? decode(buf, m.code.offset, m.code.length, pool) : null;
+  });
+
   return {
     major, minor, access,
     name: className(thisIndex),
@@ -262,7 +353,8 @@ function parse(buf) {
     methods: methods.map(m => ({
       name: m.name, desc: m.desc, access: m.access,
       annotations: m.annotations,
-      hasCode: !!m.code
+      hasCode: !!m.code,
+      insns: m.insns
     })),
     annotations: classAnnotations,
     strings: [...stringPool],
