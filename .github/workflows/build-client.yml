@@ -1,0 +1,98 @@
+name: build-client
+
+# The client builder's worker.
+#
+# Why this exists: "take my mods and build the client with them" means compiling
+# Java to a browser client. That needs a JDK and a compile toolchain, which no
+# static site and no sandbox can provide, so the worker lives here and the
+# launcher asks it for a build.
+#
+# Run 1 is deliberately a discovery run: it prints what the Eaglercraft build
+# tool exposes (it is normally driven by a GUI) and what `init` does, so the real
+# build steps can be written from its output instead of guessed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Eaglercraft source repository'
+        required: false
+        default: 'https://github.com/3kh0/eaglercraft-1.8'
+      ref:
+        description: 'branch or tag to build'
+        required: false
+        default: 'main'
+      mods:
+        description: 'comma-separated mods to build in (recorded now, compiled later)'
+        required: false
+        default: ''
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: record what was asked for
+        run: |
+          echo "source : ${{ inputs.source }}"
+          echo "ref    : ${{ inputs.ref }}"
+          echo "mods   : ${{ inputs.mods }}"
+          echo "### requested mods" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ inputs.mods }}" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: fetch the source tree
+        run: |
+          git clone --depth 1 --branch "${{ inputs.ref }}" "${{ inputs.source }}" src
+          du -sh src
+          ls src
+          ls -la src/buildtools || true
+
+      - name: what can the build tool do?
+        run: |
+          cd src
+          echo "--- no arguments ---"
+          java -jar buildtools/BuildTools.jar 2>&1 | head -80 || true
+          echo "--- help ---"
+          java -jar buildtools/BuildTools.jar help 2>&1 | head -80 || true
+          echo "--- --help ---"
+          java -jar buildtools/BuildTools.jar --help 2>&1 | head -80 || true
+
+      - name: unzip the tool so its classes are visible
+        run: |
+          cd src
+          mkdir -p /tmp/bt && cd /tmp/bt
+          unzip -o -q "$GITHUB_WORKSPACE/src/buildtools/BuildTools.jar" || true
+          echo "--- top level packages ---"
+          find . -maxdepth 4 -type d | head -40
+          echo "--- entry points ---"
+          find . -name '*.class' | grep -iE 'compile|build|gui|cli|main' | head -40 || true
+
+      - name: init the workspace
+        run: |
+          cd src
+          java -jar buildtools/BuildTools.jar init 2>&1 | tail -40 || true
+          echo "--- what init produced ---"
+          ls -la
+          du -sh ./* 2>/dev/null | sort -h | tail -20
+
+      - name: keep anything that looks like a client
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: client-build-discovery
+          path: |
+            src/**/*.html
+            src/**/*.epw
+            src/**/*.epk
+            src/**/*.wasm
+            src/**/*.js
+          if-no-files-found: warn
+          retention-days: 7
