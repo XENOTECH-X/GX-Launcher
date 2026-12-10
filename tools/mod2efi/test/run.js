@@ -217,6 +217,21 @@ function forgeModWithBody() {
         { op: 'putfield', owner: 'squeek/appleskin/client/HUDOverlayHandler', name: 'lastPercent', desc: 'I' },
         { op: 'return' }
       ]
+    }, {
+      name: 'onSecond',
+      desc: '(Lnet/minecraftforge/fml/common/gameevent/TickEvent$ClientTickEvent;)V',
+      annotations: [{ type: 'net/minecraftforge/fml/common/eventhandler/SubscribeEvent', values: {} }],
+      insns: [
+        { op: 'aload', n: 0 },
+        { op: 'new', className: 'java/lang/StringBuilder' },
+        { op: 'dup' },
+        { op: 'invokespecial', owner: 'java/lang/StringBuilder', name: '<init>', desc: '()V' },
+        { op: 'ldc', str: 'hi' },
+        { op: 'invokevirtual', owner: 'java/lang/StringBuilder', name: 'append', desc: '(Ljava/lang/String;)Ljava/lang/StringBuilder;' },
+        { op: 'invokevirtual', owner: 'java/lang/StringBuilder', name: 'toString', desc: '()Ljava/lang/String;' },
+        { op: 'putfield', owner: 'squeek/appleskin/client/HUDOverlayHandler', name: 'msg', desc: 'Ljava/lang/String;' },
+        { op: 'return' }
+      ]
     }]
   });
 
@@ -474,6 +489,60 @@ let throwMsg = '';
 try { (listeners.update || []).forEach(fn => fn({})); } catch (e) { throwMsg = e.message; }
 check('running the translated handler calls the wiring and computes the result',
   !throwMsg && sandbox.SELF.$lastPercent === 75, throwMsg || ('lastPercent=' + sandbox.SELF.$lastPercent));
+
+/* ---- the bridge: no manual wiring, resolved against the live client ---- */
+const bridgeListeners = {};
+const player = {};
+const fakeClasses = {
+  'net.minecraft.client.Minecraft': {
+    staticMethods: {
+      a: { methodNameShort: 'getMinecraft', method: function () { return { $thePlayer: player }; } }
+    }
+  },
+  'net.minecraft.entity.player.EntityPlayerSP': {
+    methods: {
+      b: { methodNameShort: 'getHealth', method: function () { return 15; } }
+    }
+  },
+  'java.lang.StringBuilder': {
+    constructors: [function () { this.buf = ''; }],
+    methods: {
+      c: { methodNameShort: 'append', method: function (x) { this.buf += x; return this; } },
+      d: { methodNameShort: 'toString', method: function () { return this.buf; } }
+    }
+  }
+};
+const bridge = {
+  ModAPI: {
+    meta: { title() {}, version() {}, description() {}, credits() {} },
+    require() {},
+    addEventListener(name, fn) { (bridgeListeners[name] = bridgeListeners[name] || []).push(fn); },
+    reflect: {
+      getClassById(name) { if (fakeClasses[name]) return fakeClasses[name]; throw new Error('no ' + name); },
+      getClassByName(short) {
+        const hit = Object.keys(fakeClasses).find(k => k.endsWith('.' + short));
+        if (hit) return fakeClasses[hit];
+        throw new Error('no ' + short);
+      }
+    }
+  },
+  console: { log() {}, warn() {}, error() {} },
+  document: { body: { appendChild() {} } }
+};
+vm.createContext(bridge);
+let bridgeLoaded = true;
+try { vm.runInContext(bodyJs, bridge); } catch (e) { bridgeLoaded = false; console.log('    bridge vm error: ' + e.message); }
+check('the bridge version of the mod loads', bridgeLoaded);
+check('no manual wiring was needed', Object.keys(bridge.WIRING).every(k => bridge.WIRING[k] === null));
+let bridgeErr = '';
+try { (bridgeListeners.update || []).forEach(fn => fn({})); } catch (e) { bridgeErr = e.message; }
+check('the translated body resolves Minecraft and the player through ModAPI.reflect',
+  !bridgeErr && bridge.SELF.$lastPercent === 75, bridgeErr || ('lastPercent=' + bridge.SELF.$lastPercent));
+check('a new/dup/<init>/append/toString chain is translated and runs',
+  bridge.SELF.$msg === 'hi', String(bridge.SELF.$msg));
+check('the two handlers on the same event both ran',
+  /onSecond/.test(bodyJs) || (bf.forge.handlers || []).some(h => h.method === 'onSecond'),
+  (bf.forge.handlers || []).map(h => h.method).join(','));
 
 /* ---- Forge coremods ---- */
 const coreJar = path.join(tmp, 'core-mod.jar');

@@ -35,14 +35,30 @@ exactly. It covers: constants, locals, field and static access, int/float
 arithmetic and conversions, comparisons and branches, `pop`/`dup`, and every
 `invoke*`.
 
-It refuses, per method, rather than emitting half-right code:
-`new`/arrays, `invokedynamic` (lambdas, string templates), `tableswitch`,
-exceptions, `monitorenter`, `instanceof`. A method using any of them keeps its
-TODO and the report says which instruction stopped it. Nothing is invented to
-fill a gap.
+`new` and `tableswitch`/`lookupswitch` are in too: a `new X()` becomes a marker
+that the constructor call fills in, so `new StringBuilder().append(…).toString()`
+works as written.
+
+It refuses, per method, rather than emitting half-right code: arrays,
+`invokedynamic` (lambdas, string templates), exceptions/`athrow`,
+`monitorenter`, long/double constants. A method using any of them keeps its TODO
+and the report says which instruction stopped it. Nothing is invented to fill a
+gap.
 
 The report tells you the score — `handler bodies | 4 of 9 translated` — and lists
 exactly which calls are left to wire.
+
+## Where it is going
+
+The target is that a converted mod is functional, not a scaffold. Still missing:
+
+- arrays (`newarray`, `*aload`, `*astore`)
+- `invokedynamic` — lambdas and string templates
+- exceptions: `athrow` and the `try`/`catch` table
+- `long`/`double` constants (`ldc2_w`), `athrow`, `monitorenter`
+
+Each of those currently costs one method, not the whole mod, and the report says
+which one.
 
 ## What it does *not* do
 
@@ -126,10 +142,12 @@ normal in a 1.12.2 mod and do not by themselves make a port hopeless.
 ## The workflow
 
 1. `node tools/mod2efi/cli.js pack.jar`
-2. Open `mod.js`. The bodies under `translated from …` are the mod's real code.
-3. Fill in `WIRING` — one function per `CALL(…)`. `report.md` lists them with
-   their signatures. This is the part that touches Minecraft, so it is the part
-   that needs a human.
+2. Open `mod.js`. The bodies under `translated from …` are the mod's real code,
+   and they reach the game through the runtime bridge — `CALL` / `GET` / `SET` /
+   `NEWINST` resolve against `ModAPI.reflect` by class name and short member
+   name, so a port often runs without editing anything.
+3. If a call resolves to the wrong thing (or the client's reflect cannot see
+   it), pin it in `WIRING`. `report.md` lists every call with its signature.
 4. Anything still marked `TODO` is a body the translator refused; `report.md`
    says which instruction stopped it.
 5. Install it: `mods/<id>/mod.js`, then enable it in the EFI mod menu.
