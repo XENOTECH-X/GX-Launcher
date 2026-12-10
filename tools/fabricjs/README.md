@@ -300,7 +300,7 @@ rather than a later one.
 `runtime/index.js` is the spine — three jobs kept separate, in this order:
 
 ```
-load(files, { client, names })   mod.js reads the mod, emit.js translates it, bind.js joins it
+load(files, { client, names, global })   mod.js reads the mod, emit.js translates it, bind.js joins it
 run()                            the entrypoints are called, each handed an API object
 ```
 
@@ -315,6 +315,26 @@ knows about both. It takes `{kind, owner, name, desc}` from the emitter, the ali
   otherwise no constructor could ever run;
 - **anything else that cannot be bound is a named refusal** — never an `undefined` a mod
   would call. `strict` turns the first one into a thrown error naming the symbol.
+
+### What a TeaVM object actually is
+
+The adapter that hands `bind.js` a client lives in `runtime/receiver.js`, and it is the file
+to correct when a real build disagrees with it. Two facts it is built on, both recorded by
+the build rather than assumed:
+
+- **methods are named per descriptor, program-wide.** TeaVM gives `method_1551()V` one
+  JavaScript name for the whole bundle, because a call is resolved by looking that name up on
+  the receiver. So one table entry serves every owner, an inherited method is found by the
+  prototype chain, and an *interface* call cannot be checked against a class object at all —
+  nothing is emitted for an interface, so it is checked at the call instead.
+- **fields live on the instance, not on the prototype.** Reading `Owner.prototype[a]` answers
+  `undefined` and looks like a working call until a mod multiplies by it. Statics live on the
+  class object, keyed by owner and name.
+
+Everything that cannot be resolved is recorded as a named miss and answered with `null`; a
+call on `null`, or on an object without the property, throws with the symbol in the message.
+`load(files, { global, names })` builds this adapter itself when a caller has a window and a
+table but no adapter, so `page.boot` can be handed what the launcher actually has.
 
 The API a mod is handed is deliberately small, and ours: `api.mod` (its own metadata),
 `api.log`, `api.events.on`, `api.client`. That is what a Fabric initialiser gets, minus the

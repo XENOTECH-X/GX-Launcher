@@ -16,8 +16,8 @@
  *   fieldGet(alias, name) / fieldSet(alias, name) -> fn | null
  *   newObject(alias)             -> object | null
  *
- * `teavm()` below is a best guess at that shape, marked as such: it is checked against a
- * real client the first time one exists, not assumed now.
+ * `teavm()` below is that shape for a TeaVM bundle; receiver.js is where the object model is
+ * stated, and it is the file to correct when a real build disagrees with it.
  *
  * Nothing here silently substitutes. A site that cannot be bound is collected with the
  * reason, and `strict` turns the first one into a thrown error naming the symbol — a mod
@@ -67,6 +67,8 @@ const SHIMS = new Set([
   'org/spongepowered/asm/mixin/injection/callback/CallbackInfo',
   'org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable'
 ]);
+
+const { receiver } = require('./receiver');
 
 /** the tables names.json provides, with the key shapes the build writes */
 function lookupKeys(site) {
@@ -131,7 +133,7 @@ function resolveSite(site, { names, client, own }) {
       const java = JAVA[`${keys.owner}.${keys.method}`];
       if (java) return java;
     }
-    const fn = client.instanceMethod && client.instanceMethod(alias, site.name, site.desc);
+    const fn = client.instanceMethod && client.instanceMethod(alias, site.name, site.desc, site.kind);
     if (!fn) return { reason: `${keys.owner}.${keys.method} is not an instance method in the client` };
     return { call: (self, args) => fn(self, ...args) };
   }
@@ -152,14 +154,14 @@ function resolveField(site, { names, client, own }) {
   if (!alias) return { reason: `class ${keys.owner} is not in the name table` };
 
   if (site.kind === 'static') {
-    const get = client.fieldGet && client.fieldGet(alias, site.name, true);
-    const set = client.fieldSet && client.fieldSet(alias, site.name, true);
+    const get = client.fieldGet && client.fieldGet(alias, site.name, true, { owner: keys.owner });
+    const set = client.fieldSet && client.fieldSet(alias, site.name, true, { owner: keys.owner });
     if (!get) return { reason: `static field ${keys.owner}.${site.name} is not reachable in the client` };
     return { call: (...args) => (args.length ? (set && set(args[0]), args[0]) : get()) };
   }
 
-  const get = client.fieldGet && client.fieldGet(alias, site.name, false);
-  const set = client.fieldSet && client.fieldSet(alias, site.name, false);
+  const get = client.fieldGet && client.fieldGet(alias, site.name, false, { owner: keys.owner });
+  const set = client.fieldSet && client.fieldSet(alias, site.name, false, { owner: keys.owner });
   if (!get) return { reason: `field ${keys.owner}.${site.name} is not reachable in the client` };
   return { call: (self, ...values) => (values.length
     ? (set && set(self, values[0]), values[0])
@@ -244,53 +246,14 @@ function bind(emitted, { names, client, strict = true }) {
 }
 
 /**
- * A best guess at TeaVM's shape, kept in one place so it can be corrected by evidence
- * instead of being spread through the loader.
+ * The client adapter `bind()` wants, built on top of receiver.js.
  *
- * TeaVM compiles a class to a JavaScript object with its methods as properties and keeps
- * the class metadata in `$rt_metadata`; the alias the compiler chose for each method is
- * what names.json records. The honest statement is: this works when the client exposes
- * those aliases on the objects, and the first real build is what will say whether it does.
+ * The guess that used to live here has moved: receiver.js states how TeaVM actually names and
+ * stores methods and fields, and says where it is unverified. This function is only the
+ * handover, so `bind(..., { client: teavm(window, names) })` keeps working unchanged.
  */
 function teavm(global, names) {
-  const at = (obj, key) => {
-    if (!obj) return null;
-    const value = obj[key];
-    return typeof value === 'function' ? value : null;
-  };
-  return {
-    classAlias(name) { return (names.classes && names.classes[name]) || null; },
-    staticMethod(alias, name, desc) {
-      const cls = global[alias];
-      const table = (names.staticMethods && names.staticMethods[`${alias}#${name}${desc}`]) || null;
-      return at(cls, name) || (table ? at(cls, table) : null);
-    },
-    instanceMethod(alias, name, desc) {
-      const proto = global[alias] && global[alias].prototype;
-      const table = (names.instanceMethods && names.instanceMethods[`${name}${desc}`]) || null;
-      return at(proto, name) || (table ? at(proto, table) : null);
-    },
-    constructor(alias) { return typeof global[alias] === 'function' ? global[alias] : null; },
-    fieldGet(alias, name, isStatic) {
-      const holder = isStatic ? global[alias] : global[alias] && global[alias].prototype;
-      if (!holder) return null;
-      return () => holder[name];
-    },
-    fieldSet(alias, name, isStatic) {
-      const holder = isStatic ? global[alias] : global[alias] && global[alias].prototype;
-      if (!holder) return null;
-      return (self, value) => { (isStatic ? holder : self)[name] = isStatic ? value : value; };
-    },
-    newObject(alias) {
-      const ctor = global[alias];
-      return typeof ctor === 'function' ? new ctor() : null;
-    },
-    isInstance(value, alias) {
-      const ctor = global[alias];
-      return Boolean(ctor && value instanceof ctor);
-    },
-    classRef(alias) { return global[alias] || alias; }
-  };
+  return receiver({ global, names });
 }
 
-module.exports = { bind, resolveSite, resolveField, teavm, lookupKeys };
+module.exports = { bind, resolveSite, resolveField, teavm, lookupKeys, receiver };

@@ -1,6 +1,6 @@
 /* The pipeline: a jar goes in, something that runs comes out.
  *
- *   load(files, { client, names })   read the mod, emit every class, bind every site
+ *   load(files, { client, names, global })  read the mod, emit every class, bind every site
  *   run()                            call the entrypoints, with an API object
  *
  * Three separate jobs, kept separate on purpose:
@@ -59,11 +59,15 @@ function apiFor(mod, context) {
  */
 function load(files, options = {}) {
   const {
-    client = {},
     names = { classes: {}, instanceMethods: {}, staticMethods: {}, instanceFields: {}, staticFields: {} },
     log = () => {},
     strict = false
   } = options;
+
+  /* the client is either handed over as an adapter, or reached through `global` — the object
+   * a TeaVM bundle defines its classes on. Building the adapter here means a caller that has a
+   * window and a name table does not have to know what an adapter is. */
+  const client = options.client || (options.global ? bind.teavm(options.global, names) : {});
 
   const read = modjs.read(files);
   if (!read.ok) {

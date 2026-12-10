@@ -1,6 +1,6 @@
 /* Boot: everything the page has to do before a mod can run.
  *
- *   const page = boot({ html, spans, names, mods, client });
+ *   const page = boot({ html, spans, names, mods, client, global });
  *   page.html        the client's JavaScript with the mods' call sites spliced in
  *   page.mods        what loaded, what refused, and why
  *   page.start()     run the entrypoints, once the client is up
@@ -69,7 +69,8 @@ function boot(options) {
     spans: sidecar,
     names,
     mods = [],
-    client = {},
+    client = null,
+    global = null,
     log = () => {}
   } = options;
 
@@ -88,7 +89,9 @@ function boot(options) {
   for (const files of mods) {
     let prepared;
     try {
-      prepared = runtime.load(files, { client, names, hook, log: m => log(m) });
+      /* `client` is the adapter when the launcher has one; `global` is the window the bundle
+       * defines its classes on, and the runtime builds the adapter from it */
+      prepared = runtime.load(files, { client, global, names, hook, log: m => log(m) });
     } catch (e) {
       refused.push({ mod: '?', reason: e.message });
       continue;
