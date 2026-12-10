@@ -68,6 +68,13 @@ A converted mod is not a scaffold with TODOs in it any more:
 - **a Java standard library ships in the bridge**: `StringBuilder`,
   `ArrayList`, `HashMap`, `Math`, `Float`, `Integer`, `String`, `Random`,
   `System`, `DecimalFormat`. No reflect needed for pure-Java code.
+- **compiled names are mapped.** A 1.12.2 jar calls `func_73729_b`, not
+  `drawTexturedModalRect`; `ALIAS` turns the srg name into the readable one
+  before any lookup, so both spellings land on the same draw call.
+- **arrays work**: `newarray`/`anewarray`, `*aload`/`*astore`, `arraylength` —
+  and `iinc` targets the local slot it names (it used to decode as one packed
+  number, so `iinc 13, 36` became `l3364`, which is an infinite loop in any
+  loop that counts).
 - **Forge event shims**: `getType()`, `getPhase()`, `getResolution()`,
   `getEntity()`, `isCanceled()`, and the `ElementType`/`Phase`/`Side` enums
   compare the way the bytecode expects.
@@ -76,10 +83,9 @@ A converted mod is not a scaffold with TODOs in it any more:
 
 The target is that a converted mod is functional, not a scaffold. Still missing:
 
-- arrays (`newarray`, `*aload`, `*astore`)
 - `invokedynamic` — lambdas and string templates
 - exceptions: `athrow` and the `try`/`catch` table
-- `long`/`double` constants (`ldc2_w`), `athrow`, `monitorenter`
+- `long`/`double` constants (`ldc2_w`), `monitorenter`, `jsr`
 
 Each of those currently costs one method, not the whole mod, and the report says
 which one.

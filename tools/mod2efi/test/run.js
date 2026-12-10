@@ -513,15 +513,35 @@ function hudModJar() {
       desc: '(II)V',
       static: true,
       insns: [
+        /* int[] size = new int[1]; size[0] = 81; — arrays, then an iinc loop */
+        { op: 'iconst', value: 1 },
+        { op: 'newarray', atype: 10 },
+        { op: 'astore', n: 2 },
+        { op: 'aload', n: 2 },
+        { op: 'iconst', value: 0 },
+        { op: 'bipush', value: 81 },
+        { op: 'iastore' },
+        { op: 'iconst', value: 0 },
+        { op: 'istore', n: 3 },
+        { op: 'label', name: 'loop' },
+        { op: 'iload', n: 3 },
+        { op: 'iconst', value: 2 },
+        { op: 'if_icmpge', to: 'end' },
         { op: 'aconst_null' },
         { op: 'iload', n: 0 },
         { op: 'iload', n: 1 },
         { op: 'iconst', value: 0 },
         { op: 'iconst', value: 0 },
-        { op: 'bipush', value: 81 },
+        { op: 'aload', n: 2 },
+        { op: 'iconst', value: 0 },
+        { op: 'iaload' },
         { op: 'iconst', value: 5 },
-        { op: 'invokevirtual', owner: 'net/minecraft/client/gui/Gui',
-          name: 'drawTexturedModalRect', desc: '(IIIIII)V' },
+        /* the srg name a compiled 1.12.2 jar actually calls */
+        { op: 'invokevirtual', owner: 'net/minecraft/client/gui/GuiIngame',
+          name: 'func_73729_b', desc: '(IIIIII)V' },
+        { op: 'iinc', n: 3, value: 1 },
+        { op: 'goto', to: 'loop' },
+        { op: 'label', name: 'end' },
         { op: 'return' }
       ]
     }, {
@@ -602,6 +622,34 @@ check('the two handlers on the same event both ran',
   (bf.forge.handlers || []).map(h => h.method).join(','));
 
 
+
+
+/* ---- iinc reads a slot, not a packed pair ---- */
+{
+  const cls = writeClass({
+    name: 'demo/Inc',
+    methods: [{
+      name: 'count',
+      desc: '(I)I',
+      static: true,
+      insns: [
+        { op: 'iconst', value: 0 },
+        { op: 'istore', n: 1 },
+        { op: 'iinc', n: 1, value: 5 },
+        { op: 'iinc', n: 1, value: 5 },
+        { op: 'iload', n: 1 },
+        { op: 'ireturn' }
+      ]
+    }]
+  });
+  const t = translate(parse(cls).methods[0], { isStatic: true, args: ['v'], selfParam: 'null' });
+  check('iinc targets the local slot it names',
+    t.ok && /l1 = \(l1 \| 0\) \+ 5;/.test(t.js) && !/l261/.test(t.js),
+    t.ok ? t.js.split('\n').slice(1, 3).join(' | ') : t.reason);
+  let got = null;
+  try { got = new Function('v', t.js)(0); } catch (e) { got = 'threw ' + e.message; }
+  check('two iincs of 5 leave the local at 10', got === 10, String(got));
+}
 
 /* ---- a null check must not silently abort the handler ---- */
 {
@@ -692,6 +740,11 @@ check('the two handlers on the same event both ran',
   check('the generated mod is valid JavaScript', !syntax, syntax);
   check('firing bootstrap + frame paints the bar on the overlay',
     !hudErr && drawn.length > 0 && drawn[0][2] === 81, hudErr || JSON.stringify(drawn.slice(0, 3)));
+  check('an array-indexed width and an iinc loop both run (2 draws at the same spot)',
+    drawn.length === 2 && drawn[0][0] === 10 && drawn[0][1] === 20
+      && drawn[0][2] === 81 && drawn[0][3] === 5, JSON.stringify(drawn));
+  check('a draw call compiled to srg names (func_73729_b) still reaches the overlay',
+    /func_73729_b/.test(hudJs) && /"drawTexturedModalRect"/.test(hudJs));
 }
 
 /* ---- Forge coremods ---- */
