@@ -10,3 +10,7 @@ First run: 2026-12-10
 Spans: 2026-12-10 — build a client whose calls are marked.
 
 Build 3: 2026-12-10 — patches verified by the probe, build the marked client.
+
+Build 4: 2026-12-10 — the first attempt compiled the client and then died at packaging with
+"missing sounds.epk": the sounds and music are fetched from Mojang and packed before the build
+now, the way build-client.yml does it. Same recorder, same table.

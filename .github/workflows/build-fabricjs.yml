@@ -252,6 +252,43 @@ jobs:
           sudo fallocate -l 8G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2 || true
           free -h; df -h /
 
+      # build-single-html.js packages sounds.epk and music.epk, and neither is in the workspace:
+      # Mojang's sounds are downloaded at build time (nothing from Mojang is stored in the repo)
+      # and packed by the workspace's own EPK packager, the same way build-client.yml does it.
+      # Without this the build compiles for forty minutes and then dies at the packaging step
+      # with "missing .../build/web/sounds.epk" — which is what happened to the first attempt.
+      - name: Game sounds and music, packed the way the client expects
+        run: |
+          python3 tools/eagler-modloader/loader/fetch-sounds.py "$MC_VERSION" eml/sounds eml/music
+          test -d eml/sounds/assets/minecraft/sounds || { echo "::error::no sounds were downloaded"; exit 1; }
+          cd workspace
+          mkdir -p target_teavm/build/web
+          # the workspace's own EPK packager, invoked the way its assets.epk task does
+          cat > ../eml/epk.init.gradle <<'EOF2'
+          allprojects {
+            afterEvaluate { p ->
+              if (p.path != ":target_lwjgl_desktop") return
+              ["sounds", "music"].each { n ->
+                p.tasks.register("emlPack_" + n, JavaExec) {
+                  classpath = p.sourceSets.main.runtimeClasspath
+                  mainClass = "net.lax1dude.eaglercraft.v1_8.sp.server.export.EPKPackagerMain"
+                  args(new File(p.rootDir, "../eml/" + n).absolutePath,
+                       new File(p.rootDir, "target_teavm/build/web/" + n + ".epk").absolutePath,
+                       n + ".epk", "--include-web-unreachable")
+                }
+              }
+            }
+          }
+          EOF2
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain -I ../eml/epk.init.gradle \
+            :target_lwjgl_desktop:emlPack_sounds :target_lwjgl_desktop:emlPack_music 2>&1 | tee ../epk.log
+          ls -la target_teavm/build/web/
+          test -s target_teavm/build/web/sounds.epk || {
+            echo "::error::the sound EPK was not produced: $(grep -iE 'error|exception|caused by' ../epk.log | tail -5 | tr '\n' ' ' | cut -c1-300)"
+            exit 1
+          }
+
       # JAVA_TOOL_OPTIONS reaches the JVM that runs TeaVM, wherever Gradle starts it. Absolute,
       # because the build's working directory is the workspace, not this checkout.
       - name: Build the client with the recorder on
@@ -263,7 +300,7 @@ jobs:
           # everything the build prints is kept, because a failure here has to be diagnosable
           # from an annotation: the log itself is not always reachable after the fact
           set -o pipefail
-          report() { echo "::error::$1"; grep -iE 'error|exception|caused by|failed' build.log 2>/dev/null | tail -12 || true; }
+          report() { echo "::error::$1"; tail -25 workspace/build.log 2>/dev/null | tr -s '\n' ' ' | cut -c1-900 || true; }
           npm install --no-audit --no-fund 2>&1 | tee build.log
           set +e
           $BUILD_COMMAND 2>&1 | tee -a build.log
