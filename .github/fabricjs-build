@@ -1,0 +1,8 @@
+Touch this file (a commit that changes it) to start a fabricjs build.
+
+Why a marker file instead of a button: dispatching a workflow over the API needs the workflow
+on the default branch and Actions:write, which the launcher's integration does not have — the
+same reason build-client.yml starts on a push. A push that touches this file runs
+build-fabricjs.yml with every input at its default (pinned 26.2 workspace, client 26.2-fabricjs).
+
+First run: 2026-12-10

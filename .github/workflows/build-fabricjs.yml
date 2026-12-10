@@ -1,21 +1,25 @@
 name: build-fabricjs
 
-# Builds a client that can carry a name table: the same Eaglercraft build as build-client, but
-# compiled with tools/fabricjs/names patched into TeaVM, so the compiler writes down what it
-# called every class, method and field. That table (names.json) is the thing a jar needs: a
-# Fabric mod names net/minecraft/class_332, the browser has "a3f", and nothing in the shipped
-# HTML links the two.
+# Builds a client that can carry a name table: the usual Eaglercraft build, but compiled with
+# tools/fabricjs/names patched into TeaVM, so the compiler writes down what it called every
+# class, method and field. That table (names.json) is what a Fabric jar needs: the jar names
+# net/minecraft/class_332, the browser has "a3f", and nothing in the shipped HTML links the two.
 #
 # This job does not load mods. It produces one client + one names.json and publishes both.
-# FabricJS (the loader in the page) is the consumer, not part of this run.
 #
-# Inputs are the workspace to compile: it must be a Gradle workspace of the same family as the
-# one build-client.yml uses (wasm-toolchain/, teavm-eagler-patch/teavm-core-*.jar). The default
-# is the 26.2 workspace that build-client.yml pins. Nothing here is committed to the repo.
+# Started by a push that touches .github/fabricjs-build (the marker file) or tools/fabricjs/,
+# because dispatching over the API needs the workflow on the default branch and Actions:write,
+# and the launcher's integration has neither — the same reason build-client.yml triggers on a
+# push. Every knob has a default, so a push builds the pinned 26.2 workspace with no inputs at
+# all; workflow_dispatch exists for anything else.
 #
 # A run costs a full client build (roughly 40-60 minutes).
 
 on:
+  push:
+    paths:
+      - '.github/fabricjs-build'
+      - 'tools/fabricjs/**'
   workflow_dispatch:
     inputs:
       workspace_repo:
@@ -50,6 +54,15 @@ concurrency:
   group: build-fabricjs
   cancel-in-progress: false
 
+# inputs.* is empty on a push, not defaulted, so every knob falls back here.
+env:
+  WS_REPO: ${{ inputs.workspace_repo || 'https://github.com/kingjoeishere/Eaglercraft-26.2-Workspace' }}
+  WS_COMMIT: ${{ inputs.workspace_commit || 'f73bff91f0f0840bc958c09ab536dbba1e146b2e' }}
+  MC_VERSION: ${{ inputs.mc_version || '26.2' }}
+  CLIENT_ID: ${{ inputs.client_id || '26.2-fabricjs' }}
+  BUILD_COMMAND: ${{ inputs.build_command || 'node wasm-toolchain/build-single-html.js --fast-package --output ../out/client.html' }}
+  PUBLISH: ${{ github.event_name == 'push' && 'true' || inputs.publish }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -63,18 +76,29 @@ jobs:
           java-version: |
             17
             25
-          cache: ''
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
+      - name: What is being built
+        run: |
+          {
+            echo "### fabricjs build"
+            echo '```'
+            echo "workspace: $WS_REPO@$WS_COMMIT"
+            echo "version:   $MC_VERSION"
+            echo "client:    $CLIENT_ID"
+            echo "command:   $BUILD_COMMAND"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Download the workspace
         run: |
           git init -q workspace
           cd workspace
-          git remote add origin "${{ inputs.workspace_repo }}"
-          git fetch -q --depth 1 origin "${{ inputs.workspace_commit }}"
+          git remote add origin "$WS_REPO"
+          git fetch -q --depth 1 origin "$WS_COMMIT"
           git checkout -q FETCH_HEAD
           chmod +x gradlew
           for i in 1 2 3 4 5; do ./gradlew --no-daemon --version >/dev/null && break; echo "Gradle download failed (try $i), retrying"; sleep $((i * 20)); done
@@ -88,13 +112,13 @@ jobs:
           [ -x workspace/gradlew ] || { echo "::error::no gradlew — this is not a Gradle workspace"; fail=1; }
           grep -hE '^(minecraft_version|mc_version|version)=' workspace/gradle.properties 2>/dev/null | sed 's/^/gradle.properties: /' || true
           [ -f workspace/client_version ] && echo "client_version: $(cat workspace/client_version)"
-          JARS=$(find workspace -name 'teavm-core-*.jar')
+          JARS=$(find "$PWD/workspace" -name 'teavm-core-*.jar')
           if [ -z "$JARS" ]; then
             echo "::error::no teavm-core jar — this workspace does not compile with TeaVM"
             fail=1
           fi
           for j in $JARS; do
-            echo "teavm-core: $j"
+            echo "teavm-core: ${j#$PWD/}"
             n=$(unzip -l "$j" | grep -cE 'codegen/(Default|Minifying)AliasProvider\.class' || true)
             echo "  alias providers: $n"
             [ "$n" -ge 2 ] || { echo "::error::$j has no alias providers — the patch has nothing to hook"; fail=1; }
@@ -103,8 +127,7 @@ jobs:
               *) echo "::warning::$(basename "$j") is not 0.13.1: the patcher refuses an unfamiliar shape rather than guessing" ;;
             esac
           done
-          CMD="${{ inputs.build_command }}"
-          SCRIPT=$(echo "$CMD" | grep -oE '[^ ]+\.js' | head -1)
+          SCRIPT=$(echo "$BUILD_COMMAND" | grep -oE '[^ ]+\.js' | head -1)
           if [ -n "$SCRIPT" ] && [ ! -f "workspace/$SCRIPT" ]; then
             echo "::error::the build command runs $SCRIPT, which this workspace does not have"
             fail=1
@@ -117,9 +140,8 @@ jobs:
 
       - name: Compile the name recorder
         run: |
-          TEAVM="$(find workspace -name 'teavm-core-*.jar' | head -1)"
+          TEAVM="$(find "$PWD/workspace" -name 'teavm-core-*.jar' | head -1)"
           test -n "$TEAVM" || { echo "no teavm-core jar in the workspace — wrong workspace?"; exit 1; }
-          echo "teavm-core: $TEAVM"
           javac -nowarn -cp "$TEAVM:asm.jar" -d names/tools \
             tools/fabricjs/names/Names.java tools/fabricjs/names/PatchTeaVMNames.java
           ls -R names/tools
@@ -167,17 +189,17 @@ jobs:
           mkdir -p out
           cd workspace
           npm install --no-audit --no-fund
-          ${{ inputs.build_command }}
+          $BUILD_COMMAND
           cd "$GITHUB_WORKSPACE"
           ls -la out
-          test -f fabricjs-names.tsv || { echo "no name table: TeaVM did not run the patched providers"; exit 1; }
+          test -f fabricjs-names.tsv || { echo "::error::no name table: TeaVM did not run the patched providers"; exit 1; }
           wc -l fabricjs-names.tsv
 
       - name: Turn the table into names.json
         run: |
           HTML="$(ls out/*.html | head -1)"
           python3 tools/fabricjs/names/tsv-to-json.py fabricjs-names.tsv -o out/names.json \
-            --mc "${{ inputs.mc_version }}" --source "${{ inputs.workspace_repo }}@${{ inputs.workspace_commit }}"
+            --mc "$MC_VERSION" --source "$WS_REPO@$WS_COMMIT"
           node tools/fabricjs/names/verify.js out/names.json "$HTML"
           python3 - <<'PY'
           import json
@@ -186,17 +208,28 @@ jobs:
               len(d['classes']), len(d['instanceMethods']), len(d['staticMethods'])))
           PY
 
+      - name: What came out
+        if: always()
+        run: |
+          {
+            echo "### result"
+            echo '```'
+            ls -la out/ 2>/dev/null || echo "(no output)"
+            [ -f fabricjs-names.tsv ] && echo "table lines: $(wc -l < fabricjs-names.tsv)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload the client and its table
         uses: actions/upload-artifact@v4
         with:
-          name: fabricjs-${{ inputs.client_id }}
+          name: fabricjs-${{ env.CLIENT_ID }}
           path: |
             out/
             fabricjs-names.tsv
           retention-days: 14
 
       - name: Publish
-        if: ${{ inputs.publish }}
+        if: ${{ env.PUBLISH != 'false' }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -204,10 +237,11 @@ jobs:
           test -f out/names.json || { echo "nothing to publish"; exit 0; }
           tag="fabricjs-${GITHUB_RUN_NUMBER}"
           {
-            echo "Eaglercraft ${{ inputs.mc_version }} built with the name recorder (TeaVM + fabricjs/Names)."
+            echo "Eaglercraft $MC_VERSION built with the name recorder (TeaVM + fabricjs/Names)."
             echo
             echo "The HTML is the client; names.json is the table that lets FabricJS call into it."
+            echo "Workspace: $WS_REPO@$WS_COMMIT"
             echo
             echo "This build carries no mods."
           } > notes.md
-          gh release create "$tag" out/*.html out/names.json --title "FabricJS client ${{ inputs.client_id }}" --notes-file notes.md --prerelease
+          gh release create "$tag" out/*.html out/names.json --title "FabricJS client $CLIENT_ID" --notes-file notes.md --prerelease
