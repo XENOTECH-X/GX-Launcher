@@ -1,0 +1,141 @@
+/* What a mod's mixins ask for, and whether a compiled client can honour it.
+ *
+ * A mixin config is a list of classes; each class names its target and carries
+ * annotations saying where to cut in. Once the game is JavaScript there is no
+ * bytecode to rewrite, so the answer depends entirely on which annotation it is:
+ *
+ *   HEAD / RETURN / TAIL @Inject, @Overwrite     the target is a JavaScript
+ *                                                function — wrap it
+ *   @Shadow, @Accessor, @Invoker                 a member lookup through names.json
+ *   @Redirect, @ModifyArg, @ModifyVariable,
+ *   @ModifyConstant, @WrapOperation, locals=true a call site *inside* a compiled
+ *                                                method — out of reach
+ *
+ * This module only reports; it never decides to "try anyway". A mixin that lands
+ * in the second group is refused by name, because a mod that loads and silently
+ * does nothing is the failure this whole project exists to avoid.
+ */
+
+const { parse } = require('../../mod2efi/lib/classfile');
+
+const WRAPPING = new Set(['Inject', 'Overwrite']);
+const MEMBER = new Set(['Shadow', 'Accessor', 'Invoker', 'Final', 'Mutable']);
+const CALLSITE = new Set(['Redirect', 'ModifyArg', 'ModifyVariable', 'ModifyConstant', 'WrapOperation',
+  'ModifyExpressionValue', 'ModifyReturnValue', 'ModifyReceiver']);
+const OK_POINTS = new Set(['HEAD', 'RETURN', 'TAIL']);
+
+const simple = type => String(type || '').split('.').pop();
+
+/** the first annotation of a given simple name, from a class's or method's list */
+function ann(list, name) {
+  return (list || []).find(a => simple(a.type) === name) || null;
+}
+
+/** `@At` sits in an array (a mixin may declare several), each an {annotation:{values}} wrapper. */
+function pointOf(inject) {
+  const at = inject.values && inject.values.at;
+  const list = Array.isArray(at) ? at : at ? [at] : [];
+  for (const entry of list) {
+    const inner = entry && entry.annotation;
+    const v = (inner && inner.values) || {};
+    const point = String(v.value || v.point || '');
+    if (point) return point.toUpperCase();
+  }
+  return '';
+}
+
+function classifyMethod(method) {
+  const found = [];
+  (method.annotations || []).forEach(a => {
+    const name = simple(a.type);
+    if (WRAPPING.has(name)) {
+      const at = name === 'Inject' ? pointOf(a) : '';
+      const locals = !!(a.values && (a.values.locals === true || a.values.locals === 'true'));
+      const printable = !!(a.values && a.values.print === true);
+      const ok = name === 'Overwrite' || (OK_POINTS.has(at) && !locals && !printable);
+      found.push({
+        injector: name, at: at || '*', ok,
+        why: ok ? (name === 'Overwrite' ? 'body is replaced' : `wraps at ${at}`)
+          : locals ? 'asks for the target method\'s locals, which do not exist once compiled'
+            : printable ? 'asks to print the target method\'s bytecode'
+              : at ? `injects at ${at}, which is a call site inside a compiled method`
+                : 'no injection point could be read'
+      });
+    } else if (MEMBER.has(name)) {
+      found.push({ injector: name, at: '', ok: true, why: 'member lookup through the name table' });
+    } else if (CALLSITE.has(name)) {
+      found.push({ injector: name, at: '', ok: false, why: 'rewrites a call site inside a compiled method' });
+    }
+  });
+  return found;
+}
+
+/**
+ * @param files Map<string, Buffer> the jar
+ * @param configs from fabric.mod.json (strings or {config, environment})
+ */
+function read(files, configs) {
+  const report = { configs: [], handlers: [], problems: [], wrappable: 0, blocked: 0 };
+
+  (configs || []).forEach(entry => {
+    const name = typeof entry === 'string' ? entry : entry.config;
+    const buf = files.get(name);
+    if (!buf) { report.problems.push(`mixin config ${name} is missing`); return; }
+    let doc;
+    try { doc = JSON.parse(buf.toString('utf8')); } catch (e) {
+      report.problems.push(`mixin config ${name} does not parse`); return;
+    }
+
+    const pkg = doc.package ? String(doc.package).replace(/\./g, '/') : '';
+    const groups = [
+      ['common', doc.mixins || []],
+      ['client', doc.client || []],
+      ['server', doc.server || []]
+    ];
+
+    const config = { name, package: doc.package || '', environment: entry.environment || '*', classes: [] };
+
+    groups.forEach(([side, classes]) => {
+      classes.forEach(cls => {
+        const path = (pkg ? pkg + '/' : '') + String(cls).replace(/\./g, '/') + '.class';
+        if (!files.has(path)) {
+          report.problems.push(`${name}: mixin ${cls} is declared but ${path} is not in the jar`);
+          return;
+        }
+        let parsed;
+        try { parsed = parse(files.get(path), { invisibleAnnotations: true }); } catch (e) {
+          report.problems.push(`${name}: ${cls} could not be read (${e && e.message})`);
+          return;
+        }
+        const mixinAnn = ann(parsed.annotations, 'Mixin');
+        const targets = [];
+        if (mixinAnn && mixinAnn.values) {
+          ['value', 'targets'].forEach(k => {
+            const v = mixinAnn.values[k];
+            (Array.isArray(v) ? v : v ? [v] : []).forEach(t => {
+              if (typeof t === 'string') targets.push(t.replace(/^L/, '').replace(/;$/, '').replace(/\//g, '.'));
+            });
+          });
+        }
+        config.classes.push({ cls, side, targets: [...new Set(targets)] });
+
+        (parsed.methods || []).forEach(method => {
+          classifyMethod(method).forEach(f => {
+            report.handlers.push({
+              config: name, side, mixin: cls, targets: [...new Set(targets)],
+              method: method.name, desc: method.desc, ...f
+            });
+            if (f.ok) report.wrappable++;
+            else report.blocked++;
+          });
+        });
+      });
+    });
+
+    report.configs.push(config);
+  });
+
+  return report;
+}
+
+module.exports = { read, classifyMethod, OK_POINTS };

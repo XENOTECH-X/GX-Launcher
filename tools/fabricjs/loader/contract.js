@@ -1,0 +1,200 @@
+/* What a Fabric jar needs, and what of that exists.
+ *
+ * The same rule as tools/forgejs: bind, don't pretend. Before anything is
+ * translated or run, this reads every class in the jar and states the contract:
+ *
+ *   - the mod id, and which entrypoints a client would run
+ *   - which mixins it declares, and whether each can be honoured on a compiled
+ *     client (see mixins.js)
+ *   - every Minecraft, Fabric API and third-party symbol its bytecode names
+ *   - with a names.json: which of those resolve to something in that client
+ *
+ * Unresolved is a hard failure for the jar, with the symbol named. A stub that
+ * returns undefined would make the mod look loaded and behave wrong, which is
+ * exactly what this exists to prevent.
+ */
+
+const { parse } = require('../../mod2efi/lib/classfile');
+const modjs = require('./mod');
+const mixins = require('./mixins');
+
+const isMc = n => /^net\.minecraft\./.test(n) || /^com\.mojang\./.test(n);
+const isFabric = n => /^net\.fabricmc\./.test(n);
+const isMixinLib = n => /^org\.spongepowered\./.test(n);
+const isLwjgl = n => /^org\.lwjgl/.test(n);
+const isJdk = n => /^(java|javax|jdk|sun)\./.test(n);
+
+/* classfile.js writes a member reference as "owner#name (desc)" */
+function splitRef(ref) {
+  const at = String(ref).indexOf('#');
+  if (at < 0) return null;
+  const owner = String(ref).slice(0, at);
+  const rest = String(ref).slice(at + 1);
+  const space = rest.indexOf(' ');
+  const name = space < 0 ? rest : rest.slice(0, space);
+  const desc = space < 0 ? '' : rest.slice(space + 1);
+  return { owner, name, desc };
+}
+
+const EMPTY_NAMES = { classes: {}, instanceMethods: {}, staticMethods: {}, instanceFields: {}, staticFields: {} };
+
+/**
+ * @param files Map<string, Buffer>
+ * @param opts.names a names.json, or null to only state the contract
+ * @param opts.remap (className) => className — intermediary → the workspace's naming
+ */
+function contract(files, opts = {}) {
+  const names = opts.names || null;
+  const table = names || EMPTY_NAMES;
+  const remap = opts.remap || (n => n);
+
+  const modRead = modjs.read(files);
+  const mixinReport = mixins.read(files, modRead.mod ? modRead.mod.mixins : []);
+
+  const own = new Set();
+  [...files.keys()].filter(n => n.endsWith('.class') && !n.startsWith('META-INF/versions/'))
+    .forEach(n => own.add(n.slice(0, -6).replace(/\//g, '.')));
+
+  const classes = [];
+  const symbols = { mc: new Set(), fabric: new Set(), mixin: new Set(), lwjgl: new Set(), jdk: new Set(), other: new Set() };
+  const unresolved = { classes: [], methods: [], fields: [] };
+  const broken = [];
+  let refsTotal = 0;
+
+  own.forEach(name => {
+    const buf = files.get(name.replace(/\./g, '/') + '.class');
+    let parsed;
+    try { parsed = parse(buf); } catch (e) {
+      broken.push(`${name}: ${e && e.message}`);
+      return;
+    }
+    classes.push({
+      name,
+      superName: parsed.superName,
+      interfaces: parsed.interfaces || [],
+      methods: (parsed.methods || []).length
+    });
+
+    parsed.refs.classes.forEach(ref => {
+      const cls = ref;
+      if (own.has(cls) || cls.startsWith('[')) return;
+      refsTotal++;
+      if (isMc(cls)) symbols.mc.add(cls);
+      else if (isFabric(cls)) symbols.fabric.add(cls);
+      else if (isMixinLib(cls)) symbols.mixin.add(cls);
+      else if (isLwjgl(cls)) symbols.lwjgl.add(cls);
+      else if (isJdk(cls)) symbols.jdk.add(cls);
+      else symbols.other.add(cls);
+
+      if (names && !isJdk(cls) && !own.has(cls)) {
+        const mapped = remap(cls);
+        const hit = table.classes[mapped];
+        if (!hit) unresolved.classes.push(cls);
+      }
+    });
+
+    const note = (refs, kind) => refs.forEach(ref => {
+      const r = splitRef(ref);
+      if (!r || own.has(r.owner) || r.owner.startsWith('[')) return;
+      refsTotal++;
+      if (names && !isJdk(r.owner)) {
+        const owner = remap(r.owner);
+        const hit = kind === 'method'
+          ? (table.staticMethods[`${owner}#${r.name}${r.desc}`] || table.instanceMethods[`${r.name}${r.desc}`])
+          : (table.staticFields[`${owner}#${r.name}`] || table.instanceFields[r.name]);
+        if (!hit) (kind === 'method' ? unresolved.methods : unresolved.fields).push(ref);
+      }
+    });
+    note(parsed.refs.methods || [], 'method');
+    note(parsed.refs.fields || [], 'field');
+  });
+
+  const counts = Object.fromEntries(Object.entries(symbols).map(([k, v]) => [k, v.size]));
+  const dedupe = list => [...new Set(list)].sort();
+
+  const blocked = mixinReport.handlers.filter(h => !h.ok);
+  const refused = !modRead.ok;
+  const missing = dedupe(unresolved.classes).length + dedupe(unresolved.methods).length + dedupe(unresolved.fields).length;
+
+  /* The verdict is about whether this jar can run, so it needs a table to say
+   * anything: without one this is a statement of the contract, not a judgement. */
+  const verdict = refused ? 'refused'
+    : !names ? 'states-only'
+      : missing ? 'unresolved'
+        : blocked.length ? 'partial'
+          : 'bindable';
+
+  return {
+    verdict,
+    mod: modRead.mod,
+    errors: modRead.errors,
+    warnings: modRead.warnings,
+    refusals: broken,
+    classes,
+    mixins: mixinReport,
+    blocked: blocked.map(h => `${h.mixin}#${h.method} ${h.injector}: ${h.why}`),
+    symbols: Object.fromEntries(Object.entries(symbols).map(([k, v]) => [k, dedupe([...v])])),
+    counts,
+    refsTotal,
+    unresolved: {
+      classes: dedupe(unresolved.classes),
+      methods: dedupe(unresolved.methods),
+      fields: dedupe(unresolved.fields)
+    },
+    resolved: names ? {
+      classes: counts.mc + counts.fabric + counts.other - dedupe(unresolved.classes).length,
+      total: counts.mc + counts.fabric + counts.other
+    } : null
+  };
+}
+
+function render(report) {
+  const out = [];
+  const m = report.mod;
+
+  if (!m) {
+    out.push('refused: ' + report.errors.join('; '));
+    return out.join('\n');
+  }
+
+  out.push(`${m.id} "${m.name}" ${m.version}  [${m.environment}]`);
+  const eps = [...m.entrypoints.main, ...m.entrypoints.client];
+  out.push(`entrypoints: ${eps.length ? eps.map(e => e.cls + (e.method ? '::' + e.method : '')).join(', ') : '(none)'}`);
+  if (m.entrypoints.other.length) {
+    out.push(`  not run on a client: ${m.entrypoints.other.map(e => e.key + '=' + e.cls).join(', ')}`);
+  }
+  if (m.nestedJars.length) out.push(`nested jars: ${m.nestedJars.length}`);
+  if (m.fabricApi.length) out.push(`fabric api: ${m.fabricApi.join(', ')}`);
+  if (m.minecraft) out.push(`minecraft: ${m.minecraft}`);
+
+  const c = report.counts;
+  out.push(`classes: ${report.classes.length}`);
+  out.push(`symbols: minecraft ${c.mc}, fabric ${c.fabric}, mixin ${c.mixin}, lwjgl ${c.lwjgl}, ` +
+    `jdk ${c.jdk}, other ${c.other}  (${report.refsTotal} references)`);
+
+  if (report.mixins.handlers.length) {
+    out.push(`mixins: ${report.mixins.wrappable} honourable, ${report.mixins.blocked} out of reach`);
+    report.mixins.handlers.forEach(h => {
+      out.push(`  ${h.ok ? 'ok  ' : 'NO  '} ${h.mixin}#${h.method} ${h.injector}${h.at && h.at !== '*' ? ' @' + h.at : ''}` +
+        ` -> ${h.targets.join(',') || '(target not declared in class)'}  [${h.why}]`);
+    });
+  }
+
+  report.errors.forEach(e => out.push('error: ' + e));
+  report.warnings.forEach(w => out.push('warning: ' + w));
+  report.mixins.problems.forEach(p => out.push('mixin problem: ' + p));
+  report.refusals.forEach(r => out.push('unreadable class: ' + r));
+
+  if (report.verdict === 'unresolved') {
+    const u = report.unresolved;
+    out.push(`unresolved: ${u.classes.length} classes, ${u.methods.length} methods, ${u.fields.length} fields`);
+    [...u.classes.slice(0, 8).map(x => 'class ' + x),
+      ...u.methods.slice(0, 8).map(x => 'method ' + x),
+      ...u.fields.slice(0, 8).map(x => 'field ' + x)].forEach(x => out.push('  ' + x));
+  }
+
+  out.push(`verdict: ${report.verdict}`);
+  return out.join('\n');
+}
+
+module.exports = { contract, render, splitRef, isMc, isFabric };

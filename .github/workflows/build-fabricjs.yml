@@ -16,10 +16,11 @@ name: build-fabricjs
 # A run costs a full client build (roughly 40-60 minutes).
 
 on:
+  # Only the marker file: pushing code under tools/fabricjs must not queue an hour-long
+  # build behind whatever is already running.
   push:
     paths:
       - '.github/fabricjs-build'
-      - 'tools/fabricjs/**'
   workflow_dispatch:
     inputs:
       workspace_repo:

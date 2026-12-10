@@ -104,9 +104,44 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
 | 1 | TeaVM records every name it assigns | done — `names/`, 18 checks in `tests/fabricjs-names.test.js` |
 | 2 | table → `names.json`, verified against the built HTML | done |
 | 3 | a client built with a table (1.21.11 / 26.2) | needs a pinned workspace — see the workflow inputs |
-| 4 | loader: jar → `fabric.mod.json` → entrypoints → symbol resolve | next |
+| 4 | loader: jar → `fabric.mod.json` → entrypoints → mixins → symbol resolve | **done** — `loader/`, 33 checks in `tests/fabricjs-loader.test.js` |
 | 5 | emitter: the jar's classes → JS, calling through the table | next |
-| 6 | a real Fabric mod running in the page | after 4 and 5 |
+| 6 | a real Fabric mod running in the page | after 5 |
+
+## Reading a real jar
+
+```
+$ node tools/fabricjs/loader/inspect.js tools/eagler-modloader/mods/modmenu-20.0.3.jar
+modmenu "Mod Menu" 20.0.3  [client]
+entrypoints: com.terraformersmc.modmenu.ModMenu
+  not run on a client: modmenu=com.terraformersmc.modmenu.ModMenuModMenuCompat
+nested jars: 5
+minecraft: >=26.2 <26.3-alpha.3
+classes: 71
+symbols: minecraft 68, fabric 13, mixin 0, lwjgl 0, jdk 69, other 39  (1357 references)
+mixins: 1 honourable, 7 out of reach
+  NO   MixinPauseScreen#insertModMenuIconButton Inject @MIXINEXTRAS:EXPRESSION -> …PauseScreen  [call site]
+  ok   MixinTitleScreen#getHorizontalPosition Shadow -> …TitleScreen  [member lookup]
+  NO   MixinTitleScreen#replaceInlinedConstant WrapOperation -> …TitleScreen  [rewrites a call site]
+  …
+verdict: partial
+```
+
+That is the honest answer for Mod Menu, and it came out of the jar rather than
+out of an opinion: one mixin can be honoured, seven cannot, so the mod is not
+loadable until its call-site mixins are reworked. Add `--names names.json` and
+the report also says which of the 68 Minecraft symbols exist in that client.
+
+Two things the jar reader had to learn that the Forge side did not need:
+
+- **`@Mixin` is `@Retention(CLASS)`**, so it lives in `RuntimeInvisibleAnnotations`.
+  `mod2efi/lib/classfile.js` now takes `{ invisibleAnnotations: true }` — off by
+  default, so every existing caller is byte-for-byte unchanged (`refs` identical,
+  annotations still 0 on the old path), and only this loader asks for them.
+- **`@At` is an array**, because a mixin may declare several injection points in
+  one handler. Reading it as a single object silently classified every handler as
+  "no injection point could be read", which is worse than a wrong verdict: it is
+  a verdict that looks like a parse bug.
 
 ## Running it
 

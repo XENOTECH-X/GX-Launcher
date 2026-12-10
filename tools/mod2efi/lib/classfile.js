@@ -164,7 +164,12 @@ function decode(buf, start, len, pool) {
   return out;
 }
 
-function parse(buf) {
+function parse(buf, opts) {
+  /* Mixin's annotations are @Retention(CLASS), so they live in
+     RuntimeInvisibleAnnotations — invisible to the JVM, and to a reader that only
+     looks at the visible list. Off by default so every existing caller keeps the
+     byte-for-byte behaviour it had; tools/fabricjs/loader turns it on. */
+  const invisible = !!(opts && opts.invisibleAnnotations);
   let at = 0;
   const u1 = () => buf[at++];
   const u2 = () => { const v = buf.readUInt16BE(at); at += 2; return v; };
@@ -335,7 +340,7 @@ function parse(buf) {
         code = { offset: at, length: codeLen };
         skip(codeLen);
         at = stop;
-      } else if (attrName === 'RuntimeVisibleAnnotations') {
+      } else if (attrName === 'RuntimeVisibleAnnotations' || (invisible && attrName === 'RuntimeInvisibleAnnotations')) {
         readAnnotations().forEach(a => annotations.push(a));
         at = stop;
       } else {
@@ -369,7 +374,7 @@ function parse(buf) {
     const attrName = str(u2());
     const len = u4();
     const stop = at + len;
-    if (attrName === 'RuntimeVisibleAnnotations') {
+    if (attrName === 'RuntimeVisibleAnnotations' || (invisible && attrName === 'RuntimeInvisibleAnnotations')) {
       readAnnotations().forEach(a => classAnnotations.push(a));
     }
     at = stop;

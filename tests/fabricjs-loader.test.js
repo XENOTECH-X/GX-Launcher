@@ -1,0 +1,113 @@
+/* The jar side of FabricJS: what a mod asks for, read off a real jar.
+ *
+ * Fixtures are files already in the repo rather than invented ones:
+ *   tools/eagler-modloader/mods/modmenu-20.0.3.jar  a real Fabric mod (entrypoints,
+ *                                                   nested fabric-api modules, mixins)
+ *   AppleSkin-mc1.12-1.0.14.jar                     a real Forge mod, which this must refuse
+ */
+const fs = require('fs');
+const path = require('path');
+const jar = require('../tools/fabricjs/loader/jar');
+const ensure = require('../tools/fabricjs/loader/mod');
+const mixins = require('../tools/fabricjs/loader/mixins');
+const { contract, render, splitRef } = require('../tools/fabricjs/loader/contract');
+
+let ok = true;
+const check = (label, cond, extra) => {
+  if (!cond) ok = false;
+  console.log((cond ? 'PASS ' : 'FAIL ') + label + (extra !== undefined ? '  [' + extra + ']' : ''));
+};
+
+const ROOT = path.join(__dirname, '..');
+const MODMENU = path.join(ROOT, 'tools/eagler-modloader/mods/modmenu-20.0.3.jar');
+const APPLESKIN = path.join(ROOT, 'AppleSkin-mc1.12-1.0.14.jar');
+
+/* ---------------- a real Fabric mod ---------------- */
+const files = jar.read(fs.readFileSync(MODMENU));
+
+const mod = ensure.read(files);
+check('a Fabric jar is read', mod.ok && mod.mod.id === 'modmenu', mod.errors.join('; '));
+check('name and version', mod.mod.name === 'Mod Menu' && mod.mod.version === '20.0.3');
+check('environment is client', mod.mod.environment === 'client');
+check('the client entrypoint is found and runs',
+  mod.mod.entrypoints.client.length === 1 && mod.mod.entrypoints.client[0].runs === true,
+  mod.mod.entrypoints.client.map(e => e.cls).join());
+check('the custom "modmenu" entrypoint is kept but not run',
+  mod.mod.entrypoints.other.length === 1 && mod.mod.entrypoints.other[0].runs === false,
+  mod.mod.entrypoints.other.map(e => e.key).join());
+check('fabric api requirements are listed', mod.mod.fabricApi.length === 4, mod.mod.fabricApi.join());
+check('the minecraft requirement is kept', /26\.2/.test(mod.mod.minecraft), mod.mod.minecraft);
+check('nested jars are named', mod.mod.nestedJars.length === 5, mod.mod.nestedJars.length);
+
+/* a nested jar is a jar: Fabric API ships its modules that way */
+const inner = jar.nested(files);
+const lifecycle = inner.find(n => n.name.includes('lifecycle-events'));
+const lifecycleMod = lifecycle && ensure.read(lifecycle.files);
+check('a nested fabric-api module reads as a mod', !!lifecycleMod && lifecycleMod.ok,
+  lifecycleMod && lifecycleMod.mod && lifecycleMod.mod.id);
+
+/* ---------------- mixins ---------------- */
+const mix = mixins.read(files, mod.mod.mixins);
+check('the mixin config is read', mix.configs.length === 1 && mix.configs[0].name === 'mixins.modmenu.json');
+check('no mixin class is missing', mix.problems.length === 0, mix.problems.join('; '));
+
+const handler = name => mix.handlers.find(h => h.method === name);
+check('a @Shadow is honourable', handler('getHorizontalPosition') && handler('getHorizontalPosition').ok === true);
+check('a @WrapOperation is not', handler('replaceInlinedConstant') && handler('replaceInlinedConstant').ok === false,
+  handler('replaceInlinedConstant') && handler('replaceInlinedConstant').why);
+check('a @ModifyArg is not', handler('adjustRealmsHeight') && handler('adjustRealmsHeight').ok === false);
+check('an @Inject at INVOKE is not', handler('insertModMenuFullButton').at === 'INVOKE'
+  && handler('insertModMenuFullButton').ok === false);
+check('a MixinExtras expression point counts as a call site',
+  handler('addModMenuIconWidget').at === 'MIXINEXTRAS:EXPRESSION' && handler('addModMenuIconWidget').ok === false,
+  handler('addModMenuIconWidget').at);
+check('every handler knows its target', mix.handlers.every(h => h.targets.length > 0),
+  mix.handlers.filter(h => !h.targets.length).map(h => h.mixin).join());
+check('the tally matches the handlers', mix.wrappable + mix.blocked === mix.handlers.length,
+  `${mix.wrappable}+${mix.blocked} of ${mix.handlers.length}`);
+
+/* ---------------- symbols, with and without a name table ---------------- */
+const stated = contract(files);
+check('the contract states symbols without a table', stated.verdict === 'states-only', stated.verdict);
+check('minecraft symbols are found', stated.counts.mc > 50, stated.counts.mc);
+check('fabric api symbols are found', stated.counts.fabric > 5, stated.counts.fabric);
+check('own classes are not counted as external', stated.counts.other > 0 && !stated.symbols.mc.includes('com.terraformersmc.modmenu.ModMenu'));
+
+/* a table that knows one Minecraft class: that one resolves, the rest do not */
+const oneKnown = {
+  classes: { 'net.minecraft.client.gui.screens.TitleScreen': 'nmcgs_TitleScreen' },
+  instanceMethods: {}, staticMethods: {}, instanceFields: {}, staticFields: {}
+};
+const withNames = contract(files, { names: oneKnown });
+check('with a table, unresolved is reported', withNames.verdict === 'unresolved', withNames.verdict);
+check('the known class is not in the unresolved list',
+  !withNames.unresolved.classes.includes('net.minecraft.client.gui.screens.TitleScreen'));
+check('the unknown ones are, by name',
+  withNames.unresolved.classes.includes('net.minecraft.client.gui.screens.Screen'),
+  withNames.unresolved.classes.slice(0, 3).join(', '));
+check('missing methods are listed with their owner',
+  withNames.unresolved.methods.length > 0 && withNames.unresolved.methods[0].includes('#'),
+  withNames.unresolved.methods[0]);
+
+/* the rendered report says the thing a human needs to see */
+const text = render(withNames);
+check('the report names the mod and its verdict', /modmenu/.test(text) && /verdict: unresolved/.test(text));
+check('the report lists what is out of reach', /out of reach/.test(text));
+check('the report counts the symbols', /symbols: minecraft \d+/.test(text));
+
+/* ---------------- a Forge jar is refused, by name ---------------- */
+const forge = jar.read(fs.readFileSync(APPLESKIN));
+const refuse = contract(forge);
+check('a Forge jar is refused', refuse.verdict === 'refused', refuse.verdict);
+check('and told where to go instead', /forgejs/.test(refuse.errors.join(' ')), refuse.errors[0]);
+
+/* ---------------- reference splitting ---------------- */
+const ref = splitRef('net.minecraft.client.Minecraft#getInstance ()Lnet/minecraft/client/Minecraft;');
+check('a method reference splits into owner, name and descriptor',
+  ref.owner === 'net.minecraft.client.Minecraft' && ref.name === 'getInstance'
+  && ref.desc === '()Lnet/minecraft/client/Minecraft;');
+check('a name table key is built the way names.json writes it',
+  `${ref.name}${ref.desc}` === 'getInstance()Lnet/minecraft/client/Minecraft;');
+
+console.log(ok ? '\nALL PASS' : '\nFAILURES');
+process.exit(ok ? 0 : 1);
