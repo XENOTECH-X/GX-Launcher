@@ -197,7 +197,7 @@ function bodyOf(item) {
 /** The mod.js itself. */
 /** Which converter built this file. Bumped by hand at each behaviour change so a
     stale mod.js is obvious instead of being debugged as a converter bug. */
-const BUILD = 'build 2026-12-09-4';
+const BUILD = 'build 2026-12-09-5';
 
 function modJs(a, sourceName) {
   const name = titleOf(a);
@@ -331,7 +331,9 @@ function modJs(a, sourceName) {
       const body = bodyOf(item);
       if (body && body.ok) {
         const id = bodyCall(body);
-        out.push('    try { ' + id + '(ev); } catch (e) { failed("' + (item.key || id) + '", e); }');
+        /* the same event shim the draw bodies get, so getEntity()/getPhase()
+           exist here too — a handler that reads them off a bare {} throws */
+        out.push('    try { ' + id + '(ForgeEvent(ev)); } catch (e) { failed("' + (item.key || id) + '", e); }');
         anyBody = true;
       } else if (body) {
         out.push('    // not translated: ' + body.reason);
@@ -380,7 +382,12 @@ function modJs(a, sourceName) {
     if (drawItems.length) {
       out.push('ModAPI.addEventListener("frame", function (ev) {');
       out.push('    /* fires every client frame — there is no drawhud event, so the HUD');
-      out.push('       bodies draw onto the overlay canvas instead of into the GL frame */');
+      out.push('       bodies draw onto the overlay canvas instead of into the GL frame.');
+      out.push('       The client dispatches this from inside runTick with no try/catch of');
+      out.push('       its own: a throw here stops the tick and the game freezes, so the');
+      out.push('       whole listener is enclosed, not just the bodies. */');
+      out.push('    var $t0 = nowMs();');
+      out.push('    try {');
       out.push('    Overlay.begin();');
       out.push('    try {');
       drawItems.forEach(item => {
@@ -389,11 +396,11 @@ function modJs(a, sourceName) {
         const type = /ElementType\.TEXT/.test(js2) ? 'TEXT' : 'FOOD';
         const label = item.key || 'handler';
         out.push('        // ' + label + ' — drawn as ' + type.toLowerCase());
-        out.push('        try { ' + bodyCall(b) + '(ForgeEvent(ev, "' + type + '")); } catch (e) { failed("'
+        out.push('        if (!Overdue($t0)) try { ' + bodyCall(b) + '(ForgeEvent(ev, "' + type + '")); } catch (e) { failed("'
           + (item.key || 'drawhud') + '", e); }');
       });
-      out.push('    } catch (e) { console.warn("[mod] overlay frame failed", e); }');
-      out.push('    finally { Overlay.end(); }');
+      out.push('    } finally { Overlay.end(); }');
+      out.push('    } catch (e) { frameFailed(e, "drawhud"); }');
       out.push('});');
       out.push('');
     }

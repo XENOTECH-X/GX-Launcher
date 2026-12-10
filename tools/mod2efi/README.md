@@ -168,6 +168,35 @@ Sprite-based drawing still becomes a flat rectangle: a texture blit is mapped to
 where the original showed icons. Positions come from the overlay canvas in
 pixels, not from the game's scaled GUI resolution.
 
+## What this client can and cannot provide
+
+The 1.12.2 client in this repo is a single 20 MB `index.html` compiled and
+obfuscated: almost every class and field name is gone. Two consequences, both
+measured rather than assumed:
+
+**Event listeners run inside the client's tick.** `ModAPI.events.callEvent` has
+no try/catch of its own and is called from the wrapped `Minecraft.runTick`, so
+anything that throws out of a `frame` listener aborts the tick — the game stops
+advancing and the loading screen never finishes. The emitted listener is
+therefore enclosed end to end, and stops drawing for the rest of a frame that
+has already cost 8 ms.
+
+**Some game state cannot be reached at all.** For AppleSkin the blocker is
+hunger. In the whole bundle, `FoodStats`, `getFoodStats`, `foodLevel`,
+`hunger`, `saturation` and `exhaustion` occur zero times, and
+`ModAPI.reflect.getClassById("net.minecraft.util.FoodStats")` finds nothing,
+because the class was renamed by the obfuscator. A body that needs the player's
+hunger has nothing to read it from — no converter change can supply it. What
+the runtime can do is say so plainly instead of failing obscurely:
+
+    [mod] unresolved: net.minecraft.util.FoodStats#func_75116_a
+          — this client exposes no class net.minecraft.util.FoodStats
+
+Three distinct reasons are now reported separately, because they need different
+answers: *no such class* (the client cannot supply it), *no such method* (the
+class exists, the name is wrong — fix the mapping), and *null receiver* (a field
+was never set — the mod's own state is incomplete).
+
 ## A bad body cannot take the client down
 
 Each body runs inside the client's frame loop, so a body that never terminates
