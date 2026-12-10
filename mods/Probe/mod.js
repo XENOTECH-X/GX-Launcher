@@ -7,12 +7,19 @@
  *
  *   which $-fields does ModAPI.player / .settings / .world really have?
  *
- * Install as mods/Probe/mod.js, join a world, and read the console (or chat).
- * Everything is wrapped: the probe cannot throw into the client's tick.
+ * Two reports, because they need different things:
+ *   - settings, classes and FPS exist as soon as the client is up
+ *   - player fields only exist once a world is loaded
+ *
+ * IMPORTANT: this mod is passive. It never calls ModAPI.onUpdate() and never
+ * runs anything on a timer. An earlier version called onUpdate() from a
+ * setTimeout as a fallback, which drove the client tick from outside the game
+ * loop and killed singleplayer world load. Do not add that back.
  */
 
 (function () {
-    var reported = false;
+    var settingsDone = false;
+    var playerDone = false;
 
     function say(line) {
         try { console.log("[probe] " + line); } catch (e) { }
@@ -59,35 +66,39 @@
         }
     }
 
-    function report() {
-        if (reported) return;
-        reported = true;
+    /* returns true once it has actually reported: callers retry until then */
+    function reportSettings() {
+        if (settingsDone) return true;
 
-        say("========== mod2efi probe ==========");
-        try { say("client: " + (ModAPI.meta ? "ModAPI present" : "no ModAPI")); } catch (e) { }
+        /* at load the proxy can exist but still be empty; wait for a tick then */
+        var ready = false;
+        try {
+            var ref = ModAPI.settings && (typeof ModAPI.settings.getRef === "function"
+                ? ModAPI.settings.getRef() : ModAPI.settings);
+            ready = !!ref && Object.keys(ref).some(function (k) { return k.charAt(0) === "$"; });
+        } catch (e) { ready = false; }
+        if (!ready) return false;
 
-        /* proxies the client documents */
+        settingsDone = true;
+
+        say("========== mod2efi probe: settings ==========");
+
+        /* the proxies the client documents; require() only records a name */
         ["player", "settings", "world", "network", "resolution"].forEach(function (m) {
             try { ModAPI.require(m); } catch (e) { }
         });
-        /* the client fills these proxies in its own onUpdate, which runs before
-           it dispatches "update" — calling it again here would recurse */
 
-        fields("ModAPI.player", ModAPI.player);
         fields("ModAPI.settings", ModAPI.settings);
-        fields("ModAPI.world", ModAPI.world);
 
         say("--- the names specific mods need (zoom / fullbright / coords / hunger) ---");
-        ["fovSetting", "gammaSetting", "mouseSensitivity"].forEach(function (n) {
+        ["fovSetting", "gammaSetting", "mouseSensitivity", "renderDistance", "hideGUI"].forEach(function (n) {
             probeField("settings." + n, ModAPI.settings, n);
-        });
-        ["posX", "posY", "posZ", "rotationYaw", "rotationPitch", "health", "foodStats"].forEach(function (n) {
-            probeField("player." + n, ModAPI.player, n);
         });
 
         say("--- what reflect can reach ---");
         [
             "net.minecraft.client.settings.GameSettings",
+            "net.minecraft.client.settings.KeyBinding",
             "net.minecraft.entity.player.EntityPlayerSP",
             "net.minecraft.util.FoodStats",
             "net.minecraft.client.Minecraft",
@@ -99,27 +110,86 @@
                 + (c && c.methods ? " (" + Object.keys(c.methods).length + " methods)" : ""));
         });
 
+        /* a zoom mod needs a key. The client has no "key" event, so the only
+           way in is a method hook; this lists the candidates that exist. */
+        say("--- key hooks (what a V-key zoom can hook) ---");
+        try {
+            var hooks = ModAPI.hooks && ModAPI.hooks.methods;
+            if (!hooks) {
+                say("ModAPI.hooks.methods: <not available>");
+            } else {
+                var all = Object.keys(hooks);
+                say("ModAPI.hooks.methods: " + all.length + " entries");
+                var hits = all.filter(function (k) {
+                    return /KeyBinding|Keyboard|Mouse|Minecraft_runTick|GuiIngame/.test(k);
+                }).sort();
+                say("key-ish hooks: " + hits.length);
+                hits.slice(0, 40).forEach(function (k) {
+                    say("   " + k + " : " + (typeof hooks[k] === "function" ? "function" : typeof hooks[k]));
+                });
+                if (hits.length > 40) say("   … and " + (hits.length - 40) + " more");
+            }
+        } catch (e) {
+            say("hook listing threw " + e.message);
+        }
+
         var fps = "?";
         try { fps = ModAPI.getFPS(); } catch (e) { }
         say("ModAPI.getFPS() = " + fps);
-        say("========== end probe ==========");
+        say("========== end settings ==========");
+        return true;
+    }
+
+    function reportPlayer() {
+        if (playerDone) return;
+        var ref = null;
+        try { ref = ModAPI.player && ModAPI.player.getRef && ModAPI.player.getRef(); } catch (e) { }
+        if (!ref) return;
+        playerDone = true;
+
+        say("========== mod2efi probe: player ==========");
+        fields("ModAPI.player", ModAPI.player);
+        fields("ModAPI.world", ModAPI.world);
+
+        ["posX", "posY", "posZ", "rotationYaw", "rotationPitch", "health",
+            "foodStats", "experienceLevel", "dimension", "isSneaking"].forEach(function (n) {
+                probeField("player." + n, ModAPI.player, n);
+            });
+
+        say("--- foodStats, for AppleSkin ---");
+        try {
+            var fs = ModAPI.player.foodStats;
+            if (fs) {
+                var fsRef = (typeof fs.getRef === "function") ? fs.getRef() : fs;
+                var fsKeys = Object.keys(fsRef || {}).filter(function (k) { return k.charAt(0) === "$"; }).sort();
+                say("player.foodStats: " + fsKeys.length + " fields [" + fsKeys.join(", ") + "]");
+                ["foodLevel", "foodSaturationLevel", "foodExhaustionLevel"].forEach(function (n) {
+                    probeField("foodStats." + n, fs, n);
+                });
+            } else {
+                say("player.foodStats: <not available>");
+            }
+        } catch (e) {
+            say("foodStats probe threw " + e.message);
+        }
+
+        say("========== end player ==========");
         chat("\u00a7e[probe]\u00a7r done \u2014 read the console (F12) for the field list");
     }
 
-    /* frame fires every tick and before the player exists; wait for a player */
-    ModAPI.addEventListener("update", function () {
+    /* settings are readable without a tick; no client function is called */
+    ModAPI.addEventListener("load", function () {
         try {
-            var p = ModAPI.player && ModAPI.player.getRef && ModAPI.player.getRef();
-            if (p) report();
-        } catch (e) { }
+            if (!reportSettings()) say("settings not filled at load — will report on the first tick");
+        } catch (e) { say("settings report threw " + e.message); }
     });
 
-    /* and once after load, even if no world is joined: here onUpdate has to be
-       asked directly, because no tick has filled the proxies yet */
-    setTimeout(function () {
+    /* player fields wait for a live player — the client fills these proxies in
+       its own onUpdate, which already ran before it dispatches "update" */
+    ModAPI.addEventListener("update", function () {
         try {
-            if (!ModAPI.player && typeof ModAPI.onUpdate === "function") ModAPI.onUpdate();
+            if (!settingsDone) reportSettings();
+            reportPlayer();
         } catch (e) { }
-        try { report(); } catch (e) { }
-    }, 20000);
+    });
 })();

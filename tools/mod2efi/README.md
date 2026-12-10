@@ -181,13 +181,23 @@ advancing and the loading screen never finishes. The emitted listener is
 therefore enclosed end to end, and stops drawing for the rest of a frame that
 has already cost 8 ms.
 
-**Some game state cannot be reached at all.** For AppleSkin the blocker is
-hunger. In the whole bundle, `FoodStats`, `getFoodStats`, `foodLevel`,
-`hunger`, `saturation` and `exhaustion` occur zero times, and
-`ModAPI.reflect.getClassById("net.minecraft.util.FoodStats")` finds nothing,
-because the class was renamed by the obfuscator. A body that needs the player's
-hunger has nothing to read it from — no converter change can supply it. What
-the runtime can do is say so plainly instead of failing obscurely:
+**Do not conclude anything from grepping the bundle.** An earlier version of
+this file claimed hunger was unreachable because `FoodStats`, `foodLevel`,
+`hunger`, `saturation` and `exhaustion` occur zero times in `index.html`. That
+was wrong. Run inside the client, `mods/Probe` reports:
+
+    class net.minecraft.util.FoodStats : FOUND (6 methods)
+    class net.minecraft.client.settings.KeyBinding : FOUND (7 methods)
+
+The compiled names live in a metadata block that the runtime decodes, so a
+symbol that appears zero times as text can still resolve — `ItemStack` and
+`stackTagCompound` show zero occurrences too, and both work. Only a bad
+*class id* makes a lookup miss (the pre-world probe failed on
+`net.minecraft.entity.player.EntityPlayerSP`, which is genuinely absent).
+
+Consequence: part of the AppleSkin port is open again, not closed — the work
+is to map onto `FoodStats`'s six methods, not to prove hunger impossible. What
+the runtime can do when a lookup really does miss is say so plainly:
 
     [mod] unresolved: net.minecraft.util.FoodStats#func_75116_a
           — this client exposes no class net.minecraft.util.FoodStats
@@ -289,6 +299,31 @@ see [HUD-DRAWING.md](HUD-DRAWING.md).
 
 Mixin injections are mapped the same way, from the method they patch
 (`tick` → `update`, `render`/`draw` → `drawhud`, `key`/`input` → `key`, …).
+
+## Keys: there is no key event, but there is a key hook
+
+`InputEvent.KeyInputEvent` has no EFI event behind it, so `addEventListener("key", …)`
+registers a listener that is never called. The keyboard *is* reachable, through
+the client's keybinding hook. `ModAPI.hooks.methods` is keyed by the client's
+own mangling of `package.Class#method` — every package component shortened to
+its first letter, e.g.
+
+    nmcs_KeyBinding_setKeyBindState
+
+(`ModAPI.util.getMethodFromPackage("net.minecraft.client.settings.KeyBinding",
+"setKeyBindState")` produces that name, so never type it by hand.) The game
+calls `setKeyBindState(keyCode, down)` for **every** key press, bound or not, so
+replacing that entry observes raw key codes without touching the player's own
+bindings. `mods/Zoom/mod.js` is the worked example: V (LWJGL2 code 47, DOM code
+86) toggles `GameSettings#fovSetting`, the original entries still runs, and the
+whole body is guarded so nothing escapes into the tick.
+
+Two rules that came out of getting this wrong:
+
+* never drive the client tick from a timer (`setTimeout` → `ModAPI.onUpdate()`
+  kills singleplayer world load — measured, not guessed);
+* a keybinding's own `pressed` flag can be *polled* from `update`, but only as a
+  fallback: it requires borrowing a real binding, so the mod steals that key.
 
 ## Verdicts
 
