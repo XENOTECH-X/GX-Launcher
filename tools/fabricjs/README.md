@@ -1,0 +1,120 @@
+# fabricjs — a Fabric jar, in the page, against a compiled client
+
+The goal, stated so it can be checked: **pick a Fabric mod jar in the launcher, and the jar's own
+classes run inside the client that is already open.** Not a re-implementation of what the mod
+does, not a baked client per modpack: the jar's own bytecode, translated to JavaScript, calling
+into the real game.
+
+This is the same bet as `tools/forgejs`, for Fabric instead of Forge, and it runs into the same
+wall first — but the wall has a different shape, so it is worth saying exactly what it is.
+
+## The wall: the client has no names
+
+A compiled Eaglercraft client is TeaVM output. TeaVM does not ship Java names:
+
+```
+$ grep -c 'net\.minecraft' game/1.21.11-wasm/index.html
+0
+$ grep -c 'class_\|method_' game/1.21.11-wasm/index.html
+0
+```
+
+A Fabric jar is compiled against intermediary names — `net/minecraft/class_332`,
+`method_1551()` — and every call it makes is one of those. In the browser that class is called
+`a3f` and the method is `b`. Nothing in the HTML relates the two, and it cannot be recovered
+after the build: TeaVM picks the names while it compiles, and the choice depends on the order
+things were first asked for.
+
+That is why `EFI` builds can carry real jars and stock builds cannot — an EFI build patched a
+reflection surface back into the game, so a jar has something to bind to. That is also why the
+Fabric mods in `tools/eagler-modloader` work: they are woven in *before* TeaVM, when everything
+is still Java with its names intact. Two different answers to the same problem; this is the
+third — keep the names, but write them down.
+
+## What this does
+
+`names/` makes TeaVM say what it named everything, then ships the answer next to the client.
+
+1. `Names.java` — a recorder. No dependencies beyond the toolchain's own jar.
+2. `PatchTeaVMNames.java` — hooks TeaVM's two alias providers
+   (`DefaultAliasProvider`, `MinifyingAliasProvider`) so each accessor hands its result to the
+   recorder before returning it. One hook per accessor, no new branches, the returned value
+   untouched: a patched build behaves exactly like an unpatched one and produces the same
+   client, plus a table.
+3. `tsv-to-json.py` — compiler output → `names.json`.
+4. `verify.js` — checks that `names.json` describes the HTML it ships with. A table from a
+   different build is worse than no table: the loader would call into whatever happens to share
+   the alias.
+
+`.github/workflows/build-fabricjs.yml` runs the whole thing against a pinned workspace and
+publishes one client plus one `names.json`.
+
+## What names.json is
+
+```json
+{
+  "format": 1,
+  "mc": "26.2",
+  "source": "https://github.com/…/Eaglercraft-26.2-Workspace@f73bff9…",
+  "classes":         { "net.minecraft.client.Minecraft": "nmc_Minecraft" },
+  "instanceMethods": { "method_1551()V": "a" },
+  "staticMethods":   { "net.minecraft.client.Minecraft#getInstance()L…;": "b" },
+  "instanceFields":  { "method_5837": "c" },
+  "staticFields":    { "net.minecraft.client.Minecraft#field_1759": "d" },
+  "classInit":       { "net.minecraft.client.Minecraft": "e0" }
+}
+```
+
+Class names are dotted, the way TeaVM names them; the descriptors are JVM descriptors, the
+way a class file carries them. Instance methods are keyed by descriptor alone because TeaVM
+gives one JavaScript name per descriptor, shared by every class that has it — `method_1551()` is
+`a` wherever it appears. Static members and fields keep their owner.
+
+## The rules the loader will hold to
+
+Same as `forgejs`, and for the same reason: **bind, don't pretend.**
+
+- Every class, method and field a jar references must resolve through `names.json` into
+  something that exists in the open client. Anything unresolved is a hard failure for that jar,
+  with the symbol named — never a stub returning `undefined`.
+- A jar whose `fabric.mod.json` asks for anything but a client entrypoint and the game is
+  reported before it runs, not after it half-works.
+- **Mixins are split, not refused.** There is no bytecode left to patch, so what a mixin asks
+  for decides whether it can be honoured:
+  - `@Inject` at `HEAD` or `RETURN`, and `@Overwrite` — the target method is a JavaScript
+    function, so the loader can wrap it: run the handler with the same arguments, then call
+    through, or hand the computed value to a `CallbackInfoReturnable`. A JavaScript function has
+    one exit, and a `RETURN` injection has nothing left to run after the return, so wrapping is
+    equivalent to injecting at each `return`.
+  - `@Shadow`, `@Accessor`, `@Invoker` — a field or method lookup through `names.json`. Nothing
+    to patch.
+  - `@Redirect`, `@ModifyArg`, `@ModifyVariable`, `@ModifyConstant`, `@WrapOperation`, and any
+    `@Inject` with `locals = true` — these address a *call site inside* a method that is already
+    compiled. Wrapping cannot reach it. A jar that needs one is refused by name, not faked.
+
+  Measured on the mod this project started for, AppleSkin's `1.21.11-fabric` branch: its four
+  client mixins are `@Inject` at `HEAD`/`RETURN` of `InGameHud#renderFood`,
+  `InGameHud#renderHealthBar` and `ItemStack#getTooltip` — no `@Redirect`, no `locals`, no
+  call-site targets. That is the first group, not the second.
+
+## Status
+
+| # | piece | state |
+|---|---|---|
+| 1 | TeaVM records every name it assigns | done — `names/`, 18 checks in `tests/fabricjs-names.test.js` |
+| 2 | table → `names.json`, verified against the built HTML | done |
+| 3 | a client built with a table (1.21.11 / 26.2) | needs a pinned workspace — see the workflow inputs |
+| 4 | loader: jar → `fabric.mod.json` → entrypoints → symbol resolve | next |
+| 5 | emitter: the jar's classes → JS, calling through the table | next |
+| 6 | a real Fabric mod running in the page | after 4 and 5 |
+
+## Running it
+
+Dispatch **build-fabricjs** with the workspace repo and commit. `client_id` and `mc_version`
+label the result; `publish` puts the HTML and `names.json` on a release, which is the only form
+the launcher can read without a token. Adding the result to `versions-data.js` is a one-line
+catalogue entry once there is a build to point at.
+
+TeaVM 0.13.1 is the version both `build-client.yml` builds use; the patcher refuses a class it
+does not recognise rather than guessing, so a toolchain bump stops the build in the first
+minute instead of an hour in.
