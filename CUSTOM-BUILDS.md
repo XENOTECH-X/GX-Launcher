@@ -37,7 +37,20 @@ target.
 4. When it finishes, a **Your Instance finished building!** dialog offers
    **Download** and **Add to Custom builds**.
 
-### The GitHub token
+### The build service (recommended)
+
+`worker/` is a Cloudflare Worker that sits between the launcher and GitHub. Paste
+its URL into the dialog's **Build service** field and the page never sees a
+credential at all — the Worker holds it (a PAT in a secret, or a GitHub App that
+mints one-hour tokens) and streams the finished file back with CORS, which is what
+makes **Add to Custom builds** one click instead of download-then-import.
+
+Deploying it is three commands; see `worker/README.md`. If you protect it with
+`LAUNCHER_KEY`, paste that into **Service key** as well.
+
+### The GitHub token (fallback)
+
+If there is no build service configured, the dialog asks for a token instead.
 
 Starting a workflow from a web page needs a credential, and a static site has
 none — so the first build asks for a token, kept in this browser only

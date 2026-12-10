@@ -3,7 +3,7 @@
   "private": true,
   "description": "Browser launcher for Eaglercraft, with a build service that compiles clients with Fabric mods.",
   "scripts": {
-    "test": "node tests/custom-builds.test.js && node tests/mod-instances.test.js && node tests/forge-modpack.test.js && node tests/mods.test.js && node tests/packs.test.js",
+    "test": "node tests/custom-builds.test.js && node tests/mod-instances.test.js && node tests/forge-modpack.test.js && node tests/mods.test.js && node tests/packs.test.js && node worker/test/worker.test.js",
     "test:ui": "node tests/ui.test.js && node tests/mod-tab.ui.test.js"
   },
   "devDependencies": {

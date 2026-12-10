@@ -339,18 +339,27 @@
           <img class="build-banner-preview" id="build-banner-preview" alt="" hidden>
         </div>
 
-        <div class="build-token-wrap" id="build-token-wrap" hidden>
-          <label class="build-label" for="build-token">GitHub token</label>
-          <input class="build-input" id="build-token" type="password" placeholder="ghp_… or github_pat_…" autocomplete="off" spellcheck="false">
-          <span class="build-hint">
-            Needed to ask your repository to build. Fine-grained token with <b>Actions: read and write</b> and
-            <b>Contents: read and write</b> on the launcher repo, or a classic token with <b>repo</b> + <b>workflow</b>.
-            It is kept in this browser only. <a class="build-token-link" href="https://github.com/settings/tokens" target="_blank" rel="noopener">Make one here</a>.
-          </span>
-        </div>
+        <label class="build-label" for="build-service">Build service <span class="build-optional">(recommended)</span></label>
+        <input class="build-input" id="build-service" type="url" placeholder="https://potato-build-service.you.workers.dev"
+               autocomplete="off" spellcheck="false">
+        <span class="build-hint">
+          Your worker holds the GitHub credential, so this page never does — and it streams the finished file
+          straight into Custom builds.
+        </span>
+
+        <label class="build-label" for="build-service-key">Service key <span class="build-optional">(only if your worker asks for one)</span></label>
+        <input class="build-input" id="build-service-key" type="password" placeholder="x-launcher-key" autocomplete="off">
+
+        <label class="build-label" for="build-token">…or a GitHub token</label>
+        <input class="build-input" id="build-token" type="password" placeholder="ghp_… or github_pat_…" autocomplete="off" spellcheck="false">
+        <span class="build-hint">
+          Used only when there is no build service. Fine-grained token with <b>Actions</b> and <b>Contents</b> read/write,
+          or a classic one with <b>repo</b> + <b>workflow</b>. <a class="build-token-link" href="https://github.com/settings/tokens" target="_blank" rel="noopener">Make one here</a>. Kept in this browser only.
+        </span>
+
         <div class="build-token-ok" id="build-token-connected" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-          GitHub connected
+          <span id="build-connect-what">Connected</span>
         </div>
 
         <ul class="build-warnings" id="build-warnings"></ul>

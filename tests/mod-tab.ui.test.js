@@ -80,6 +80,35 @@ const json = (body, status = 200) =>
         }
         // The workflow publishes client-<run>; the UI checks it before offering
         // a download link that would otherwise 404.
+        // ---- the build service ----
+        if (u.startsWith('https://build.test.dev')) {
+          const op = opts || {};
+          const hdrs = op.headers || {};
+          if (u.endsWith('/build')) {
+            w.__gh.service.dispatched.push({
+              url: u,
+              body: JSON.parse(op.body),
+              key: hdrs['x-launcher-key'] || hdrs['X-Launcher-Key'] || '',
+              auth: hdrs.authorization || hdrs.Authorization || ''
+            });
+            return Promise.resolve(json({ ok: true, runId: 77, runUrl: 'https://gh/run/77' }));
+          }
+          if (u.includes('/status/77')) {
+            const done = w.__gh.service.state === 'success';
+            return Promise.resolve(json({
+              runId: 77, runUrl: 'https://gh/run/77', runNumber: 12,
+              state: done ? 'success' : 'running',
+              percent: done ? 100 : 50,
+              downloadUrl: done ? '/download/77' : null
+            }));
+          }
+          if (u.endsWith('/download/77')) {
+            return Promise.resolve(new Response('<!doctype html><html>client</html>', {
+              status: 200,
+              headers: { 'content-type': 'text/html', 'content-length': '34', 'access-control-allow-origin': '*' }
+            }));
+          }
+        }
         if (u.includes('/releases/tags/client-')) {
           return Promise.resolve(json({ tag_name: 'client-5', assets: [{ name: 'eaglercraft-26.2-modded.html' }] }));
         }
@@ -157,10 +186,11 @@ const json = (body, status = 200) =>
   const warnText = [...warnings].map(li => li.textContent).join(' ');
   check('the warnings mention the hour', /hour/i.test(warnText));
   check('the warnings mention not closing the tab', /close this tab/i.test(warnText));
-  check('the token field is hidden when a token is saved',
-    d.getElementById('build-token-wrap').hidden === true);
-  check('the token says connected',
+  check('the connect line is showing',
     d.getElementById('build-token-connected').hidden === false);
+  check('and says which transport is saved',
+    d.getElementById('build-connect-what').textContent === 'GitHub token saved',
+    d.getElementById('build-connect-what').textContent);
 
   /* ---------- Proceed ---------- */
   d.getElementById('build-proceed').click();
@@ -254,12 +284,70 @@ const json = (body, status = 200) =>
   await wait(80);
   d.getElementById('build-proceed').click();
   await wait(120);
-  check('without a token it asks for one',
-    d.getElementById('build-token-wrap').hidden === false);
+  check('without any credential it asks for one',
+    /build service|token/i.test(d.getElementById('build-name-problem').textContent),
+    d.getElementById('build-name-problem').textContent);
   check('nothing was dispatched without a token', w.__gh.dispatched.length === 1);
   check('the reason is on screen',
     /token/i.test(d.getElementById('build-name-problem').textContent),
     d.getElementById('build-name-problem').textContent);
+
+  /* ---------- the build service (worker) transport ---------- */
+  w.localStorage.removeItem('builderGithubToken');
+  w.localStorage.setItem('builderEndpoint', 'https://build.test.dev');
+  w.localStorage.setItem('builderServiceKey', 'sekret');
+  w.__gh.service = { dispatched: [], state: 'running' };
+
+  d.querySelectorAll('#results-grid .bf-select')[0].click();
+  await wait(60);
+  d.getElementById('make-instance-btn').click();
+  await wait(80);
+  check('the modal says the service is connected',
+    d.getElementById('build-connect-what').textContent === 'Build service: build.test.dev',
+    d.getElementById('build-connect-what').textContent);
+
+  d.getElementById('build-name').value = 'Service Client';
+  d.getElementById('build-proceed').click();
+  await wait(200);
+
+  const toSvc = w.__gh.service.dispatched[0] || null;
+  check('the build went to the worker, not GitHub', !!toSvc, JSON.stringify(w.__gh.service.dispatched));
+  check('the worker got the mods',
+    toSvc && toSvc.body && toSvc.body.mods && toSvc.body.mods[0] === 'appleskin',
+    toSvc && JSON.stringify(toSvc.body));
+  check('the service key was sent', toSvc && toSvc.key === 'sekret', toSvc && toSvc.key);
+  check('and no GitHub token was sent from the page', toSvc && toSvc.auth === '');
+
+  const svcBuild = w.InstanceBuilder.builds().find(b => b.name === 'Service Client');
+  check('the worker answered with a run id', !!svcBuild && svcBuild.runId === 77,
+    svcBuild && String(svcBuild.runId));
+
+  await w.InstanceBuilder.tickNow(svcBuild.id);
+  await wait(120);
+  bell.click();
+  await wait(60);
+  check('progress comes from the worker',
+    [...d.querySelectorAll('#notif-list .notif-row')].some(r => /50%/.test(r.textContent)),
+    [...d.querySelectorAll('#notif-list .notif-row')].map(r => r.textContent).join(' | ').slice(0, 120));
+  bell.click();
+  await wait(40);
+
+  w.__gh.service.state = 'success';
+  await w.InstanceBuilder.tickNow(svcBuild.id);
+  await wait(160);
+
+  const svcBuilt = d.getElementById('built-modal');
+  check('the finished dialog opens from the worker', svcBuilt.classList.contains('is-open'));
+  const svcLink = d.getElementById('built-download').getAttribute('href');
+  check('the download points at the worker, so CORS applies',
+    svcLink === 'https://build.test.dev/download/77', svcLink);
+
+  d.getElementById('built-add').click();
+  await wait(400);
+  const stored = await w.CustomBuilds.all();
+  check('the file was fetched from the worker and stored', stored.length === 1,
+    'stored: ' + stored.length);
+  check('it is the whole client', stored.length === 1 && stored[0].size > 1);
 
   check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
 

@@ -120,11 +120,7 @@
       });
     }
 
-    var t = token();
-    var tokenWrap = $('build-token-wrap');
-    var connected = $('build-token-connected');
-    if (tokenWrap) tokenWrap.hidden = !!t;
-    if (connected) connected.hidden = !t;
+    renderConnect();
 
     var badge = $('build-count-badge');
     if (badge) badge.textContent = selection.length + (selection.length === 1 ? ' mod' : ' mods');
@@ -147,6 +143,22 @@
     if (!modal) return;
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
+  }
+
+  function renderConnect() {
+    var ep = endpoint();
+    var t = token();
+    var line = $('build-token-connected');
+    var what = $('build-connect-what');
+    if (!line) return;
+    line.hidden = !(ep || t);
+    if (what) {
+      what.textContent = ep
+        ? 'Build service: ' + String(ep).replace(/^https?:\/\//, '').replace(/\/+$/, '')
+        : 'GitHub token saved';
+    }
+    var svc = $('build-service');
+    if (svc && !svc.value) svc.placeholder = ep || 'https://potato-build-service.you.workers.dev';
   }
 
   var bannerData = '';
@@ -197,9 +209,27 @@
       return;
     }
 
+    // A service URL typed here wins over a saved token: it is the safer transport.
+    var svcInput = $('build-service');
+    var typedEndpoint = svcInput ? svcInput.value.trim() : '';
+    if (typedEndpoint) {
+      if (!M.looksLikeEndpoint(typedEndpoint)) {
+        if (problemEl) problemEl.textContent = 'That does not look like a URL.';
+        return;
+      }
+      setEndpoint(typedEndpoint);
+      svcInput.value = '';
+    }
+    var keyInput = $('build-service-key');
+    if (keyInput && keyInput.value.trim()) {
+      setServiceKey(keyInput.value.trim());
+      keyInput.value = '';
+    }
+
+    var ep = endpoint();
     var t = token();
     var typed = $('build-token');
-    if (!t && typed && typed.value.trim()) {
+    if (!ep && !t && typed && typed.value.trim()) {
       var candidate = typed.value.trim();
       if (!M.looksLikeToken(candidate)) {
         if (problemEl) problemEl.textContent = 'That does not look like a GitHub token.';
@@ -207,14 +237,13 @@
       }
       t = candidate;
       setToken(t);
-      if (typed) typed.value = '';
+      typed.value = '';
     }
-    if (!t) {
-      if (problemEl) problemEl.textContent = 'A GitHub token is needed to ask for a build.';
-      var wrap = $('build-token-wrap');
-      if (wrap) wrap.hidden = false;
+    if (!ep && !token()) {
+      if (problemEl) problemEl.textContent = 'Add your build service URL, or a GitHub token.';
       return;
     }
+    renderConnect();
 
     var btn = $('build-proceed');
     if (btn) { btn.disabled = true; btn.textContent = 'Asking GitHub…'; }
@@ -232,19 +261,13 @@
       assetUrl: ''
     };
 
-    fetch(M.dispatchUrl(M.REPO), {
-      method: 'POST',
-      headers: M.headers(t),
-      body: JSON.stringify(M.dispatchBody(selection, M.DEFAULT_REF))
-    }).then(function (res) {
-      if (res.status === 204 || res.ok) return true;
-      if (res.status === 401) throw new Error('The token was rejected (401). It may have expired.');
-      if (res.status === 403) throw new Error('The token is not allowed to start workflows (403). It needs Actions: read and write.');
-      if (res.status === 404) throw new Error('Workflow not found (404). The build workflow has to be on the main branch.');
-      return res.text().then(function (body) {
-        throw new Error('GitHub said ' + res.status + '. ' + String(body || '').slice(0, 160));
-      });
-    }).then(function () {
+    var asked = ep
+      ? startOnService(ep, selection.slice())
+      : startOnGitHub(token(), selection.slice());
+
+    asked.then(function (started) {
+      if (started && started.runId) build.runId = started.runId;
+      if (started && started.runUrl) build.runUrl = started.runUrl;
       builds.unshift(build);
       save(M.BUILDS_KEY, builds);
       closeBuildModal();
@@ -262,11 +285,86 @@
     });
   }
 
-  /* ================= polling ================= */
+  /* ================= transports =================
+     Two ways to ask for a build, same shape of answer:
+       worker/  the build service holds the GitHub credential, and can hand
+                the finished file back with CORS
+       direct   this page talks to GitHub with the user's own token
+     Everything downstream only sees {state, percent, runNumber, runUrl, assetUrl}.
+     ============================================= */
 
-  function findBuild(id) {
-    return builds.find(function (b) { return b.id === id; }) || null;
+  function endpoint() {
+    try { return (localStorage.getItem(M.ENDPOINT_KEY) || '').trim(); } catch (e) { return ''; }
   }
+  function setEndpoint(v) {
+    try {
+      if (v) localStorage.setItem(M.ENDPOINT_KEY, String(v).trim());
+      else localStorage.removeItem(M.ENDPOINT_KEY);
+    } catch (e) { /* private mode */ }
+  }
+  function serviceKey() {
+    try { return localStorage.getItem(M.SERVICE_KEY_KEY) || ''; } catch (e) { return ''; }
+  }
+  function setServiceKey(v) {
+    try {
+      if (v) localStorage.setItem(M.SERVICE_KEY_KEY, String(v).trim());
+      else localStorage.removeItem(M.SERVICE_KEY_KEY);
+    } catch (e) { /* private mode */ }
+  }
+  function hasCredential() { return !!endpoint() || !!token(); }
+
+  function svc(base, path, init) {
+    var headers = Object.assign({ accept: 'application/json' }, (init && init.headers) || {});
+    var k = serviceKey();
+    if (k) headers['x-launcher-key'] = k;
+    return fetch(M.serviceUrl(base, path), Object.assign({}, init, { headers: headers }))
+      .then(function (res) {
+        return res.json().catch(function () { return {}; })
+          .then(function (body) {
+            if (!res.ok) throw new Error(body.error || ('The build service said ' + res.status));
+            return body;
+          });
+      });
+  }
+
+  function api(path) {
+    var t = token();
+    if (!t) return Promise.reject(new Error('No GitHub token saved.'));
+    return fetch('https://api.github.com' + path, { headers: M.headers(t) }).then(function (res) {
+      if (!res.ok) throw new Error('GitHub said ' + res.status);
+      return res.json();
+    });
+  }
+
+  /* ---------------- asking for a build ---------------- */
+
+  function startOnService(ep, mods) {
+    return svc(ep, '/build', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mods: mods, ref: M.DEFAULT_REF })
+    }).then(function (r) {
+      return { runId: r.runId || null, runUrl: r.runUrl || '' };
+    });
+  }
+
+  function startOnGitHub(t, mods) {
+    return fetch(M.dispatchUrl(M.REPO), {
+      method: 'POST',
+      headers: M.headers(t),
+      body: JSON.stringify(M.dispatchBody(mods, M.DEFAULT_REF))
+    }).then(function (res) {
+      if (res.status === 204 || res.ok) return { runId: null, runUrl: '' };
+      if (res.status === 401) throw new Error('The token was rejected (401). It may have expired.');
+      if (res.status === 403) throw new Error('The token is not allowed to start workflows (403). It needs Actions: read and write.');
+      if (res.status === 404) throw new Error('Workflow not found (404). The build workflow has to be on the main branch.');
+      return res.text().then(function (body) {
+        throw new Error('GitHub said ' + res.status + '. ' + String(body || '').slice(0, 160));
+      });
+    });
+  }
+
+  /* ---------------- progress ---------------- */
 
   function poll(id, immediate) {
     if (timers[id]) return;
@@ -279,26 +377,40 @@
     if (timers[id]) { clearInterval(timers[id]); delete timers[id]; }
   }
 
-  function api(path) {
-    var t = token();
-    if (!t) return Promise.reject(new Error('No GitHub token saved.'));
-    return fetch('https://api.github.com' + path, { headers: M.headers(t) }).then(function (res) {
-      if (!res.ok) throw new Error('GitHub said ' + res.status);
-      return res.json();
+  function findBuild(id) {
+    return builds.find(function (b) { return b.id === id; }) || null;
+  }
+
+  function statusFromService(ep, build) {
+    var idCall = build.runId
+      ? Promise.resolve(build.runId)
+      : svc(ep, '/latest').then(function (r) {
+          if (!r || !r.runId) throw new Error('not yet');
+          return r.runId;
+        });
+
+    return idCall.then(function (runId) {
+      build.runId = runId;
+      return svc(ep, '/status/' + runId).then(function (st) {
+        return {
+          runId: runId,
+          runUrl: st.runUrl,
+          state: st.state,
+          percent: st.percent || 0,
+          runNumber: st.runNumber,
+          assetUrl: (st.state === 'success' && st.downloadUrl)
+            ? M.serviceUrl(ep, st.downloadUrl)
+            : ''
+        };
+      });
     });
   }
 
-  function tick(id) {
-    var build = findBuild(id);
-    if (!build) { stopPolling(id); return Promise.resolve(); }
-    if (Date.now() - build.createdAt > STALE_MS) { stopPolling(id); return Promise.resolve(); }
-
+  function statusFromGitHub(build) {
     var findRun;
     if (build.runId) {
       findRun = api('/repos/' + M.REPO + '/actions/runs/' + build.runId);
     } else {
-      // The dispatch API returns no id, so the run is found by asking for the
-      // newest dispatch run of this workflow and checking it is newer than us.
       findRun = api('/repos/' + M.REPO + '/actions/workflows/' + M.WORKFLOW_FILE + '/runs?event=workflow_dispatch&per_page=5')
         .then(function (data) {
           var runs = (data && data.workflow_runs) || [];
@@ -312,61 +424,79 @@
 
     return findRun.then(function (run) {
       build.runId = run.id;
-      build.runUrl = M.runUrl(M.REPO, run.id);
-      build.state = M.stateOf(run);
-
-      if (build.state === 'queued') {
-        build.percent = 0;
-        save(M.BUILDS_KEY, builds);
-        pushNotification(build, 'queued', 0);
-        return null;
-      }
-      if (build.state === 'running') {
+      var state = M.stateOf(run);
+      var out = {
+        runId: run.id,
+        runUrl: M.runUrl(M.REPO, run.id),
+        state: state,
+        percent: 0,
+        runNumber: run.run_number,
+        assetUrl: ''
+      };
+      if (state === 'queued') return out;
+      if (state === 'running') {
         return api('/repos/' + M.REPO + '/actions/runs/' + run.id + '/jobs').then(function (data) {
           var steps = [];
           ((data && data.jobs) || []).forEach(function (j) { steps = steps.concat(j.steps || []); });
-          build.percent = M.progressPercent(steps);
-          build.state = 'running';
-          save(M.BUILDS_KEY, builds);
-          pushNotification(build, 'running', build.percent);
-          return null;
+          out.percent = M.progressPercent(steps);
+          return out;
         });
       }
+      out.percent = 100;
+      if (state !== 'success') return out;
+      // Publishing is what makes the file reachable; if it was refused there is
+      // no link to offer, so say so instead of handing over a 404.
+      var tag = M.releaseTag(run.run_number);
+      return api('/repos/' + M.REPO + '/releases/tags/' + tag)
+        .then(function () { out.assetUrl = M.assetUrl(M.REPO, run.run_number); out.tag = tag; return out; })
+        .catch(function () { out.releaseMissing = true; return out; });
+    });
+  }
 
-      // completed
-      stopPolling(id);
-      build.percent = 100;
-      build.finishedAt = Date.now();
+  function tick(id) {
+    var build = findBuild(id);
+    if (!build) { stopPolling(id); return Promise.resolve(); }
+    if (Date.now() - build.createdAt > STALE_MS) { stopPolling(id); return Promise.resolve(); }
 
-      if (build.state !== 'success') {
-        save(M.BUILDS_KEY, builds);
-        pushNotification(build, build.state, 100);
-        toast(build.name + ': ' + M.labelOf(build.state, 100), true, 9000);
-        return null;
-      }
+    var ep = endpoint();
+    var work = ep ? statusFromService(ep, build) : statusFromGitHub(build);
 
-      // The workflow publishes client-<run>; if that step was refused the file is
-      // only on the run page, so check before offering a link that would 404.
-      build.tag = M.releaseTag(run.run_number);
-      build.assetUrl = M.assetUrl(M.REPO, run.run_number);
-      return api('/repos/' + M.REPO + '/releases/tags/' + build.tag)
-        .catch(function () {
-          build.assetUrl = '';
-          build.releaseMissing = true;
-          return null;
-        })
-        .then(function () {
-          save(M.BUILDS_KEY, builds);
-          pushNotification(build, 'success', 100);
-          showBuiltModal(build);
-          return null;
-        });
+    return work.then(function (st) {
+      if (!st) return null;
+      applyStatus(build, st);
+      return null;
     }).catch(function (err) {
-      if (err && err.message === 'not yet') return null;
+      var message = String((err && err.message) || err);
       // A 404 while hunting for the run just means it has not registered yet.
-      if (/404/.test(String(err && err.message))) return null;
+      if (message === 'not yet' || /404/.test(message)) return null;
       throw err;
     });
+  }
+
+  function applyStatus(build, st) {
+    build.runId = st.runId || build.runId;
+    build.runUrl = st.runUrl || build.runUrl;
+    build.state = st.state;
+    build.percent = st.percent || 0;
+    if (st.runNumber) build.runNumber = st.runNumber;
+    if (st.assetUrl) build.assetUrl = st.assetUrl;
+    if (st.releaseMissing) build.releaseMissing = true;
+
+    save(M.BUILDS_KEY, builds);
+    pushNotification(build, build.state, build.percent);
+
+    if (build.state === 'queued' || build.state === 'running') return;
+
+    stopPolling(build.id);
+    build.finishedAt = Date.now();
+    save(M.BUILDS_KEY, builds);
+
+    if (build.state === 'success') {
+      pushNotification(build, 'success', 100);
+      showBuiltModal(build);
+    } else {
+      toast(build.name + ': ' + M.labelOf(build.state, 100), true, 9000);
+    }
   }
 
   /* ================= finished ================= */
@@ -619,6 +749,9 @@
     clearNotifications: clearNotifications,
     builds: function () { return builds.slice(); },
     tickNow: function (id) { return tick(id); },
+    endpoint: endpoint,
+    setEndpoint: setEndpoint,
+    renderConnect: renderConnect,
     notifications: function () { return notifs.slice(); }
   };
 })(typeof self !== 'undefined' ? self : this);

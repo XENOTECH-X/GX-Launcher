@@ -275,6 +275,21 @@ const M = load();
   check('the UI offers the download as a link', ui.includes('link.href = build.assetUrl'));
   check('the UI imports into Custom builds when it can', ui.includes('addCustomBuild'));
 
+  // the build service is the preferred transport: no credential in the page
+  check('a service endpoint is recognised', M.looksLikeEndpoint('https://x.workers.dev') === true);
+  check('a token is not a service endpoint', M.looksLikeEndpoint(M.TOKEN_KEY ? 'ghp_' + 'a'.repeat(36) : '') === false);
+  check('a bare host is not accepted', M.looksLikeEndpoint('x.workers.dev') === false);
+  check('service urls are joined without double slashes',
+    M.serviceUrl('https://x.workers.dev/', '/build') === 'https://x.workers.dev/build');
+  check('the UI talks to the worker for builds', /function startOnService/.test(ui) && /\/build'/.test(ui));
+  check('the UI reads progress from the worker', /\/status\//.test(ui));
+  check('the UI sends the service key when there is one', /x-launcher-key/.test(ui));
+  check('the modal offers both transports', index.includes('id="build-service"') && index.includes('id="build-token"'));
+  check('the modal explains which one is in use', index.includes('id="build-connect-what"'));
+  check('the worker lives in the repo, not in a gist',
+    fs.existsSync(path.join(ROOT, 'worker/src/index.js')) &&
+    fs.existsSync(path.join(ROOT, 'worker/wrangler.toml')));
+
   check('the workflow accepts a mods input', /^\s+mods:$/m.test(wf));
   check('the workflow writes the requested list', wf.includes('mods/modrinth.txt') && wf.includes('$MODS'));
   check('an empty input keeps the committed list', /no mods input/.test(wf));

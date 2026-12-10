@@ -30,6 +30,8 @@
   var RESULT_FILE   = 'eaglercraft-26.2-modded.html';
 
   var TOKEN_KEY       = 'builderGithubToken';
+  var ENDPOINT_KEY    = 'builderEndpoint';
+  var SERVICE_KEY_KEY = 'builderServiceKey';
   var BUILDS_KEY      = 'potatoModBuilds';
   var NOTIFS_KEY      = 'potatoNotifications';
   var SELECTION_KEY   = 'potatoModSelection';
@@ -63,6 +65,22 @@
 
   function has(list, slug) {
     return (list || []).indexOf(slug) !== -1;
+  }
+
+  /**
+   * The build service (worker/) is the preferred transport: it holds the GitHub
+   * credential, so this page never does, and it can hand the finished file back
+   * with CORS instead of a download-and-import dance.
+   */
+  function looksLikeEndpoint(value) {
+    var v = String(value || '').trim();
+    if (!v || /\s/.test(v)) return false;
+    return /^https?:\/\/[^/]+/i.test(v);
+  }
+
+  function serviceUrl(base, path) {
+    var b = String(base || '').trim().replace(/\/+$/, '');
+    return b + path;
   }
 
   /* ---------------- the request ---------------- */
@@ -273,6 +291,8 @@
     LOADER: LOADER,
     RESULT_FILE: RESULT_FILE,
     TOKEN_KEY: TOKEN_KEY,
+    ENDPOINT_KEY: ENDPOINT_KEY,
+    SERVICE_KEY_KEY: SERVICE_KEY_KEY,
     BUILDS_KEY: BUILDS_KEY,
     NOTIFS_KEY: NOTIFS_KEY,
     SELECTION_KEY: SELECTION_KEY,
@@ -287,6 +307,8 @@
     dispatchBody: dispatchBody,
     headers: headers,
     looksLikeToken: looksLikeToken,
+    looksLikeEndpoint: looksLikeEndpoint,
+    serviceUrl: serviceUrl,
 
     progressPercent: progressPercent,
     stateOf: stateOf,

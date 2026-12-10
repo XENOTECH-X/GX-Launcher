@@ -1,0 +1,6 @@
+{
+  "name": "potato-build-service",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js"
+}
