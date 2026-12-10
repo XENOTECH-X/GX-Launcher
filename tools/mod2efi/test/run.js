@@ -308,7 +308,8 @@ check('it requires the player proxy when the mod touches it', /ModAPI\.require\(
 check('the mixin body is translated instead of left as a TODO',
   a.mixins[0].injections[0].body && a.mixins[0].injections[0].body.ok === true,
   a.mixins[0].injections[0].body && (a.mixins[0].injections[0].body.reason || 'ok'));
-check('the translated body is called from its event handler', /M0\(ev\);/.test(modJs));
+check('the translated body is called from its event handler, with the event shim',
+  /M0\(ForgeEvent\(ev\)\);/.test(modJs), (modJs.match(/M0\([^)]*\);/g) || []).join(' | '));
 check('the calls it makes into Minecraft are in the wiring table',
   /"net\.minecraft\.client\.Minecraft#getMinecraft": null/.test(modJs),
   (modJs.match(/.*getMinecraft.*/g) || []).slice(0, 2).join(' | '));
@@ -1101,6 +1102,58 @@ const runBody = (insns, desc) => {
 }
 
 
+
+
+/* ---- the client dispatches frame listeners from inside runTick with no
+   try/catch of its own, so a throw out of one freezes the game (the loading
+   screen never finishes). The listener has to be enclosed, not just the
+   bodies. ---- */
+{
+  const res = analyze(new Map([
+    ['mcmod.info', Buffer.from(JSON.stringify([{ modid: 'f', name: 'F', version: '1' }]))],
+    ['demo/F.class', writeClass({
+      name: 'demo/F',
+      methods: [{
+        name: 'onPre', desc: '(Lnet/minecraftforge/client/event/RenderGameOverlayEvent$Pre;)V',
+        static: true,
+        annotations: [{ type: 'net/minecraftforge/fml/common/eventhandler/SubscribeEvent', values: {} }],
+        insns: [{ op: 'return' }]
+      }]
+    })]
+  ]));
+  const js = emit.modJs(res, 'f.jar');
+  const warnings = [];
+  const listeners = {};
+  /* a canvas whose getContext throws: this is the "our own code throws before
+     the body guard" case, and it must not reach the client */
+  const angry = {
+    style: {}, width: 854, height: 480, offsetWidth: 854, offsetHeight: 480, offsetLeft: 0,
+    offsetTop: 0, parentNode: null,
+    getContext() { throw new Error('2d context unavailable'); }
+  };
+  const sb = {
+    ModAPI: {
+      meta: { title() {}, version() {}, description() {}, credits() {} },
+      require() {}, addEventListener(name, fn) { (listeners[name] = listeners[name] || []).push(fn); },
+      reflect: { getClassById() { throw new Error('none'); }, getClassByName() { throw new Error('none'); } }
+    },
+    document: {
+      getElementById() { return angry; }, querySelector() { return angry; },
+      createElement() { return angry; }, body: { appendChild() {} }
+    },
+    console: { log() {}, warn(m) { warnings.push(String(m)); }, error() {} }
+  };
+  vm.createContext(sb);
+  vm.runInContext(js, sb);
+  let escaped = '';
+  try {
+    (listeners.frame || []).forEach(fn => fn({}));
+  } catch (e) { escaped = e.message; }
+  check('a frame listener never throws out into the client tick', !escaped, escaped);
+  check('…it reports once and keeps the console readable',
+    warnings.filter(w => /frame listener/.test(w)).length === 1,
+    JSON.stringify(warnings.slice(0, 3)));
+}
 
 /* ---- AppleSkin's call list, taken from a real port report ----
    Every one of these appeared in the "Calls into the game" table of a

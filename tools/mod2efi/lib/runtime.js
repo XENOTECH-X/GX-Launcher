@@ -30,6 +30,35 @@ function warn(what) { if (!WARNED[what]) { WARNED[what] = 1; console.warn("[mod]
 /* A body that throws is reported once and then quietly skipped. Retrying it
    every frame both floods the console and stalls the frame loop, and a stalled
    frame loop is what makes this client report a stuck world load. */
+/* The client calls frame listeners from inside Minecraft.runTick with no
+   try/catch of its own, so anything thrown out of one stops the tick — the game
+   stops advancing and the loading screen never finishes. Bodies are guarded
+   individually; this guards what is left. */
+function frameFailed(err, where) {
+    if (!WARNED["frame:" + where]) {
+        WARNED["frame:" + where] = 1;
+        console.warn("[mod] frame listener (" + where + ") failed and was skipped: "
+            + (err && err.message ? err.message : err));
+    }
+}
+
+/* How long the overlay may spend inside one frame's listener. The client runs
+   these before its own tick, so an overlay that takes too long is felt as a
+   frozen game rather than a slow HUD. */
+var FRAME_BUDGET_MS = 8;
+function nowMs() {
+    return (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+}
+function Overdue(start) {
+    if (nowMs() - start < FRAME_BUDGET_MS) return false;
+    if (!WARNED["overdue"]) {
+        WARNED["overdue"] = 1;
+        console.warn("[mod] the overlay took longer than " + FRAME_BUDGET_MS
+            + "ms in one client frame — the rest of that frame was skipped");
+    }
+    return true;
+}
+
 function failed(where, err) {
     if (!WARNED["fail:" + where]) {
         WARNED["fail:" + where] = 1;
@@ -311,6 +340,20 @@ var HOST = {
 var GL_STATE_CLASSES = { GlStateManager: 1, RenderHelper: 1, RenderSystem: 1, OpenGlHelper: 1 };
 
 /* --- resolution ---------------------------------------------------------- */
+/* A field declared as an interface (Map, List, Set) holds the concrete shim,
+   but the bytecode names the interface, so the interface needs to resolve to
+   the same methods. Without this, holder.get(k) on a HashMap returns undefined
+   because java.util.Map is not a class this runtime knows. */
+function aliasJava(name, target) {
+    var t = JAVA[target];
+    def(name, t.ctor, t.methods, t.statics);
+}
+aliasJava("java.util.Map", "java.util.HashMap");
+aliasJava("java.util.Set", "java.util.HashMap");
+aliasJava("java.util.List", "java.util.ArrayList");
+aliasJava("java.util.Collection", "java.util.ArrayList");
+aliasJava("java.util.AbstractMap", "java.util.HashMap");
+aliasJava("java.util.AbstractList", "java.util.ArrayList");
 function JAVA_CLASS(name) {
     var j = JAVA[name];
     if (!j) return null;
@@ -399,16 +442,32 @@ function CALL(id, args, isStatic) {
     var host = HOST[owner.replace(/\//g, ".")];
     if (host && typeof host[readable] === "function") return host[readable].apply(null, rest);
 
-    var c = CLASS(owner);
-    var fn = METHOD(c, name, rest.length);
-    if (!fn && readable !== name) fn = METHOD(c, readable, rest.length);
-    if (fn) return fn.apply(recv, rest);
-
-    /* a GL state call nobody mapped: it has nothing to do on a canvas */
+    /* a GL state call nobody mapped: it has nothing to do on a canvas, and this
+       client has no such class either — both reasons to stay quiet */
     var simpleOwner = owner.slice(Math.max(owner.lastIndexOf("."), owner.lastIndexOf("$"), owner.lastIndexOf("/")) + 1);
     if (GL_STATE_CLASSES[simpleOwner]) return undefined;
 
-    warn("unresolved: " + id);
+    var c = CLASS(owner);
+    if (!c) {
+        /* the useful half of the message: the client has no such class, so no
+           amount of wiring in this file can supply it */
+        warn("unresolved: " + id + " — this client exposes no class " + owner);
+        return undefined;
+    }
+    var fn = METHOD(c, name, rest.length);
+    if (!fn && readable !== name) fn = METHOD(c, readable, rest.length);
+    if (fn) {
+        /* calling an instance method on a field that was never set: Java would
+           throw, but throwing here loses the rest of the body. Report once and
+           let the body continue with undefined, the way a null guard would. */
+        if (!isStatic && recv == null) {
+            warn("null receiver: " + id + " (a field it was read from is unset)");
+            return undefined;
+        }
+        return fn.apply(recv, rest);
+    }
+
+    warn("unresolved: " + id + " — " + owner + " has no method " + readable + " taking " + rest.length + " argument(s)");
     return undefined;
 }
 function NEWMARK(owner) { return { __new: owner }; }
@@ -499,6 +558,15 @@ function ST(id) {
 }
 function SETSTATIC(id, v) { STATICS[id] = v; }
 
+/* the player, from whichever hook the client offers */
+function hostPlayer() {
+    try {
+        if (typeof ModAPI !== "undefined" && ModAPI.player) return ModAPI.player;
+        if (typeof ModAPI !== "undefined" && ModAPI.mcinstance && ModAPI.mcinstance.$thePlayer) return ModAPI.mcinstance.$thePlayer;
+    } catch (e) { }
+    return null;
+}
+
 /* a Forge event, as far as a body can tell */
 function ForgeEvent(ev, type) {
     ev = ev || {};
@@ -519,7 +587,23 @@ function ForgeEvent(ev, type) {
             };
         },
         getLeft: function () { return { a: [] }; },
-        getRight: function () { return { a: [] }; }
+        getRight: function () { return { a: [] }; },
+        /* present whether or not a player exists: a body that reads
+           event.getEntity() and gets undefined throws, and the whole body is
+           skipped — better to hand it null and let its own null guard run */
+        getEntity: function () { return hostPlayer(); },
+        getPlayer: function () { return hostPlayer(); },
+        getEntityPlayerSP: function () { return hostPlayer(); },
+        /* tooltip events */
+        getStack: function () { return null; },
+        getItemStack: function () { return null; },
+        getX: function () { return 0; },
+        getY: function () { return 0; },
+        getWidth: function () { return 0; },
+        getHeight: function () { return 0; },
+        getLines: function () { return []; },
+        getPartialTicks: function () { return 1; },
+        isCancelable_: function () { return true; }
     };
     if (typeof ModAPI !== "undefined" && ModAPI.player) {
         stub.player = ModAPI.player;
