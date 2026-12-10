@@ -5,14 +5,20 @@
    The scaffold is deliberately conservative: it never invents game logic, it
    leaves a TODO where the Java did something. */
 
+const client = require('./client');
+
 const EVENT_HINTS = {
-  bootstrap: 'runs once when the client finishes loading — the place for Forge preInit/init work',
-  update: 'runs once per client tick — the EFI equivalent of tick()/onUpdate()/ClientTickEvent',
-  frame: 'runs once per rendered frame — closest thing to RenderWorldLastEvent',
-  drawhud: 'runs while the HUD draws — the equivalent of RenderGameOverlayEvent',
-  key: 'ev.key is the key code (e.g. 45 = X)',
-  sendchatmessage: 'fires when the player sends chat — good for commands',
-  packet: 'packet observation; the ModAPI exposes network helpers through ModAPI.network',
+  bootstrap: 'fires inside Bootstrap.register — ModAPI.items / .blocks / .materials are up',
+  update: 'once per client tick — the EFI equivalent of tick()/onUpdate()/ClientTickEvent',
+  frame: 'once per frame, before runTick — the nearest thing to RenderWorldLastEvent',
+  drawhud: 'no drawhud event in this client — draw a DOM overlay instead',
+  key: 'no key event in this client — hook or poll the keyboard',
+  sendchatmessage: 'the local player is about to send chat — good for commands',
+  receivechatmessage: 'a chat line arrived',
+  processcommand: 'a chat line was submitted (commands)',
+  packet: 'no packet event in this client — ModAPI.network sends, chat events observe',
+  load: 'fires after every mod script has run',
+  render: 'only fires if a patcher dispatches it',
   settings: 'ModAPI.settings holds GameSettings; call ModAPI.settings.reload() after changing it',
   player: 'ModAPI.player is EntityPlayerSP'
 };
@@ -67,6 +73,49 @@ function patchComment(mixin, indent) {
   (mixin.shadowFields || []).slice(0, 4).forEach(f => lines.push(pad + '   shadows field ' + f));
   lines.push(pad + '   TODO: port the body — the Java is not translated automatically */');
   return lines.join('\n');
+}
+
+/** The drawing helper. Only emitted when the original touched org.lwjgl. */
+function drawHelper() {
+  return [
+    '/* --- drawing helper ------------------------------------------------------',
+    '   Minecraft keeps its own copy of the GL state inside GlStateManager. A raw',
+    '   GL draw that does not put the colour and blending back leaves the client',
+    '   believing the state is white-and-unblended while the driver has it',
+    '   black-and-blended — and then the vanilla HUD (food bar, health bar,',
+    '   inventory icons) draws black. Every draw goes through Draw.overlay(). */',
+    'var Draw = (function () {',
+    '    function statics(name) {',
+    '        try { return ModAPI.reflect.getClassById(name).staticMethods; } catch (e) { return null; }',
+    '    }',
+    '    var GL = statics("org.lwjgl.opengl.GL11");',
+    '    var GS = statics("net.minecraft.client.renderer.GlStateManager");',
+    '    var ALL_ATTRIB_BITS = 0xfffff;',
+    '',
+    '    function reset() {',
+    '        if (!GS) return;',
+    '        GS.color.method(1.0, 1.0, 1.0, 1.0);',
+    '        GS.enableTexture2D.method();',
+    '        GS.disableBlend.method();',
+    '    }',
+    '',
+    '    return {',
+    '        /* wrap every GL draw in this */',
+    '        overlay: function (fn) {',
+    '            if (GL) GL.glPushAttrib.method(ALL_ATTRIB_BITS);',
+    '            try { fn(); } finally {',
+    '                if (GL) GL.glPopAttrib.method();',
+    '                reset();',
+    '            }',
+    '        },',
+    '        /* white before any textured draw, or the sprite comes out black */',
+    '        white: function () {',
+    '            if (GS) GS.color.method(1.0, 1.0, 1.0, 1.0);',
+    '        }',
+    '    };',
+    '})();',
+    ''
+  ].join('\n');
 }
 
 /** Splits mixins and Forge handlers into "which EFI event" buckets. */
@@ -163,7 +212,11 @@ function modJs(a, sourceName) {
   if (wantsPlayer) out.push('ModAPI.require("player");');
   if (a.events.indexOf('settings') !== -1) out.push('ModAPI.require("settings");');
   if (a.events.indexOf('packet') !== -1) out.push('ModAPI.require("network");');
-  if (a.glRefs.length) out.push('ModAPI.require("reflect");  // the old drawing code went through org.lwjgl');
+  if (a.glRefs.length) {
+    out.push('ModAPI.require("reflect");  // the old drawing code went through org.lwjgl');
+    out.push('');
+    out.push(drawHelper().replace(/\n$/, ''));
+  }
   out.push('');
 
   const { byEvent, unmapped } = splitPatches(a);
@@ -179,19 +232,47 @@ function modJs(a, sourceName) {
     out.push('');
   }
 
-  const events = a.events.filter(e => e !== 'player' && e !== 'settings' && !(e === 'bootstrap' && inits.length));
+  let events = a.events.filter(e => e !== 'player' && e !== 'settings' && !(e === 'bootstrap' && inits.length));
   Object.keys(byEvent).forEach(ev => { if (events.indexOf(ev) === -1) events.push(ev); });
   if (!events.length && !inits.length) events.push('update');
 
-  events.forEach(ev => {
+  /* addEventListener() throws on a name the client does not register, and that
+     kills the rest of the mod — so only real events become listeners */
+  const listeners = events.filter(e => client.isEvent(e));
+  const hooked = events.filter(e => !client.isEvent(e));
+  if (!listeners.length && !inits.length) hooked.forEach(() => {});
+  if (!listeners.length && !inits.length && !hooked.length) listeners.push('update');
+
+  listeners.forEach(ev => {
     out.push('ModAPI.addEventListener(' + js(ev) + ', function (ev) {');
     out.push('    /* ' + (EVENT_HINTS[ev] || '') + ' */');
     (byEvent[ev] || []).forEach(item => patchLines(item).forEach(l => out.push(l)));
-    if (KEY_EVENTS.indexOf(ev) !== -1) out.push('    // if (ev.key === 0) { … }');
+    if (ev === 'frame' && a.glRefs.length) out.push('    // Draw.overlay(function () { … in-world drawing … });');
     out.push('    // TODO');
     out.push('});');
     out.push('');
   });
+
+  if (hooked.length) {
+    out.push('/* --- things this client has no event for --------------------------------');
+    out.push('   EFI registers exactly: ' + client.CLIENT_EVENTS.join(', ') + '.');
+    out.push('   (plus "render", which only a patcher dispatches). addEventListener()');
+    out.push('   throws on any other name, so these are hooks, not listeners. */');
+    hooked.forEach(ev => {
+      const info = client.hook(ev);
+      out.push('');
+      out.push('/* ' + info.title + ' — no "' + ev + '" event in this client');
+      (byEvent[ev] || []).forEach(item => patchLines(item).forEach(l => out.push(' ' + l.trim())));
+      info.lines.forEach(l => out.push('   ' + l));
+      if (ev === 'drawhud' && a.glRefs.length) {
+        out.push('   if it does have to draw in GL, do it through the Draw helper above,');
+        out.push('   inside a "render" listener: Draw.overlay(function () { … }). A draw');
+        out.push('   that skips the reset leaves the vanilla HUD black.');
+      }
+      out.push('   TODO: port the body */');
+    });
+    out.push('');
+  }
 
   if (unmapped.length) {
     out.push('/* Patches that do not line up with a single event — each of these still');
@@ -305,7 +386,23 @@ function reportMd(a, sourceName) {
   out.push('## Suggested EFI events');
   out.push('');
   if (!a.events.length) out.push('_none detected_');
-  a.events.forEach(e => out.push('- `' + e + '` — ' + (EVENT_HINTS[e] || '')));
+  else {
+    out.push('| event | how |');
+    out.push('|---|---|');
+    a.events.forEach(e => {
+      if (e === 'player' || e === 'settings') {
+        out.push('| `ModAPI.require("' + e + '")` | proxy — ' + (EVENT_HINTS[e] || '') + ' |');
+      } else if (client.isEvent(e)) {
+        out.push('| `addEventListener("' + e + '")` | ' + (EVENT_HINTS[e] || '') + ' |');
+      } else {
+        out.push('| `' + e + '` | **no such event in this client** — ' + client.hook(e).lines[0].trim() + ' |');
+      }
+    });
+  }
+  out.push('');
+  out.push('The EFI clients in this repo register exactly: '
+    + client.CLIENT_EVENTS.map(e => '`' + e + '`').join(', ')
+    + ', plus `render` (patcher-dispatched). Anything else throws in `addEventListener`.');
   out.push('');
 
   out.push('## Minecraft surface (top 25)');
@@ -341,7 +438,9 @@ function briefMd(a, sourceName) {
   out.push('```js');
   out.push('ModAPI.require("player" | "settings" | "network" | "items" | "blocks" | "util" | "reflect");');
   out.push('ModAPI.meta.title("…"); ModAPI.meta.version("…"); ModAPI.meta.description("…"); ModAPI.meta.credits("…");');
-  out.push('ModAPI.addEventListener("update" | "frame" | "drawhud" | "key" | "sendchatmessage" | "processcommand" | "packetsoundeffect", fn);');
+  out.push('// real events only — anything else throws "[ModAPI] This event does not exist!"');
+  out.push('ModAPI.addEventListener("update" | "frame" | "bootstrap" | "sendchatmessage" | "receivechatmessage"');
+  out.push('    | "processcommand" | "load" | "serverstart" | "serverstop" | "tick", fn);');
   out.push('ModAPI.player            // EntityPlayerSP-ish proxy');
   out.push('ModAPI.mc / ModAPI.mcinstance');
   out.push('ModAPI.settings          // GameSettings; ModAPI.settings.reload() after a change');
@@ -381,12 +480,16 @@ function briefMd(a, sourceName) {
   out.push('');
   out.push('- Never assume the game state is where the Java assumed it was: guard everything.');
   out.push('- A mixin that patched a method by name becomes an event handler that runs at the nearest of');
-  out.push('  `update` (per tick), `frame` (per rendered frame), `drawhud` (HUD pass), `key` (input).');
+  out.push('  `update` (per tick) or `frame` (per rendered frame). There is no HUD-draw and no key event');
+  out.push('  in this client: HUD overlays are DOM, and keys are hooked or polled.');
   out.push('- Fields the Java read directly (`shadow`) become the matching `ModAPI.player.*` / `ModAPI.mc.*` access.');
   out.push('- A Forge `@SubscribeEvent` method is already an event handler: keep its name and body shape,');
   out.push('  swap the event object for the ModAPI `ev`, and replace `event.player`/`Minecraft.getMinecraft()`');
   out.push('  with `ModAPI.player` / `ModAPI.mcinstance`.');
   out.push('- If the original used raw OpenGL, it does not port as GL: redraw it as a DOM/canvas overlay instead.');
+  out.push('- If it does have to draw in GL, everything goes through `Draw.overlay(...)`: push/pop attrib plus a');
+  out.push('  GlStateManager reset. Skip that and the vanilla HUD renders black — that is the single most');
+  out.push('  common way a ported overlay mod breaks the game.');
   out.push('');
   return out.join('\n');
 }

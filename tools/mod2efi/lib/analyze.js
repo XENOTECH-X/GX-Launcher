@@ -265,6 +265,11 @@ function verdictOf(analysis) {
       detail: analysis.glRefs.length + ' reference(s) to org.lwjgl — the drawing code has to be rewritten'
         + ' (a HUD can be drawn as a DOM/canvas overlay instead of GL calls)'
     });
+    cautions.push({
+      kind: 'gl-state',
+      detail: 'a raw GL draw that does not restore the colour/blend makes everything drawn after it'
+        + ' black (food bar, health bar, inventory icons) — see HUD-DRAWING.md, and wrap draws in Draw.overlay()'
+    });
   }
   const textures = analysis.assets.filter(a => /\.png$/i.test(a));
   if (textures.length) {

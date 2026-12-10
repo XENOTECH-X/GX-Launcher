@@ -9,6 +9,7 @@ const zip = require('../lib/zip');
 const { analyze } = require('../lib/analyze');
 const emit = require('../lib/emit');
 const { writeClass } = require('./make-class');
+const client = require('../lib/client');
 
 let ok = true;
 const check = (label, cond, extra) => {
@@ -260,12 +261,21 @@ check('it names the original injection inside its event', /inject tick @ HEAD/.t
 check('the mixin is attached to the update handler',
   /addEventListener\("update"[\s\S]*MinecraftMixin/.test(modJs));
 
+const emittedEvents = [];
+modJs.replace(/addEventListener\("([^"]+)"/g, (m, name) => { emittedEvents.push(name); return m; });
+check('every listener in the scaffold is an event the client registers',
+  emittedEvents.every(e => client.CLIENT_EVENTS.indexOf(e) !== -1),
+  emittedEvents.join(','));
+check('a key port is written out as a hook, not as addEventListener("key")',
+  !/addEventListener\("key"/.test(modJs) && /key input/.test(modJs));
+
 const report = emit.reportMd(a, 'example-mod.jar');
 check('the report has a mixin table naming the target', /MinecraftMixin.*net\.minecraft\.client\.Minecraft/.test(report.replace(/\n/g, ' ')));
 check('the report states the verdict', /\*\*assisted\*\*/.test(report));
 
 const brief = emit.briefMd(a, 'example-mod.jar');
 check('the brief carries the ModAPI cheatsheet', /ModAPI\.addEventListener\("update"/.test(brief));
+
 
 /* ---- a jar that cannot be ported as-is ---- */
 const badJar = path.join(tmp, 'gl-mod.jar');
@@ -276,6 +286,20 @@ check('raw OpenGL is a caution, not a hard blocker', b.cautions.some(x => x.kind
   b.cautions.map(x => x.kind).join(','));
 check('that jar is a manual port', b.verdict === 'manual', b.verdict);
 const badJs = emit.modJs(b, 'gl-mod.jar');
+check('a jar that drew with GL gets the state-safe draw helper',
+  /glPushAttrib/.test(badJs) && /glPopAttrib/.test(badJs) && /overlay: function \(fn\)/.test(badJs));
+check('the helper resets GlStateManager, not just the driver',
+  /GS\.color\.method\(1\.0, 1\.0, 1\.0, 1\.0\)/.test(badJs) && /GS\.disableBlend\.method\(\)/.test(badJs));
+check('the draw helper is valid JavaScript on its own',
+  (() => { try { execFileSync(process.execPath, ['--check', path.join(tmp, 'mod.js')], { stdio: 'pipe' }); return true; } catch (e) { return false; } })());
+check('a GL jar carries the gl-state caution',
+  b.cautions.some(c => c.kind === 'gl-state'), b.cautions.map(c => c.kind).join(','));
+const glReport = emit.reportMd(b, 'gl-mod.jar');
+check('the report explains the black-HUD failure mode',
+  /gl-state/.test(glReport) && /HUD-DRAWING\.md/.test(glReport));
+const glBrief = emit.briefMd(b, 'gl-mod.jar');
+check('the brief tells the porter to restore GL state', /Draw\.overlay\(\.\.\.\)/.test(glBrief),
+  (glBrief.match(/.*Draw\.overlay.*/) || [''])[0]);
 check('a patch that maps to no event is written out as a TODO block',
   /TODO: port the body/.test(badJs) && /OVERWRITE drawScreen/.test(badJs),
   (badJs.match(/.*OVERWRITE.*/) || [''])[0]);
@@ -318,8 +342,9 @@ fs.writeFileSync(forgePath, forgeJs);
 let forgeSyntax = true;
 try { execFileSync(process.execPath, ['--check', forgePath], { stdio: 'pipe' }); } catch (e) { forgeSyntax = false; }
 check('the Forge scaffold is valid JavaScript', forgeSyntax, forgeJs.split('\n')[0]);
-check('it wires the HUD handler to drawhud',
-  /addEventListener\("drawhud"[\s\S]*RenderGameOverlayEvent\$Pre/.test(forgeJs));
+check('the HUD handler is written out as a hook, not an invented event',
+  /RenderGameOverlayEvent\$Pre/.test(forgeJs) && !/addEventListener\("drawhud"/.test(forgeJs),
+  (forgeJs.match(/.*HUD drawing.*/) || [''])[0]);
 check('it wires the tick handler to update', /addEventListener\("update"[\s\S]*ClientTickEvent/.test(forgeJs));
 check('Forge preInit/init land in the bootstrap handler',
   /addEventListener\("bootstrap"[\s\S]*preInit[\s\S]*init/.test(forgeJs));
