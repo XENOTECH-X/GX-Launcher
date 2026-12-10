@@ -241,6 +241,28 @@ call-site mixin. `tests/fabricjs-spans.test.js` proves the splice on real JavaSc
 `this` intact, arguments evaluated once, mixin free to skip or repeat the call, and a
 handler with no matching span reported rather than skipped.
 
+## Reading the code the jar runs
+
+`loader/bytecode.js` decodes a class file down to instructions with their operands
+resolved — a call carries `{ owner, name, desc }`, not a constant pool index — and
+`verify()` re-walks every stream to check it consumed exactly `code_length` and that every
+branch lands on an instruction start. Measured on the jars in this repo: **193 classes,
+1753 methods, 31,582 instructions, no failures, no problems.**
+
+`loader/census.js` says what translating them would cost, which is the only honest way to
+pick the emitter's next milestone:
+
+| corpus | opcodes |
+|---|---|
+| Mod Menu's title-screen mixin | **41** |
+| Mod Menu's pause-screen mixin | 24 |
+| every jar in `mods/` | **152** |
+
+The gap is the tail — long/double arithmetic, switch tables, string/array juggling — and
+none of it is needed to run the thing we actually want to run first. `invokedynamic` *is*
+in the 41, because Mod Menu uses lambdas, so lambda metafactory has to be in the first cut
+rather than a later one.
+
 ## Running it
 
 Dispatch **build-fabricjs** with the workspace repo and commit. `client_id` and `mc_version`
