@@ -6,7 +6,8 @@
     "core": "node packs.test.js",
     "ui": "node ui.test.js",
     "mod2efi": "node ../tools/mod2efi/test/run.js",
-    "mods": "node mods.test.js"
+    "mods": "node mods.test.js",
+    "forgejs": "node ../tools/forgejs/test/run.js"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.0.0",
