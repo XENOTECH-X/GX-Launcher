@@ -27,6 +27,15 @@ var CLINIT = [];         // static initialisers, run once at bootstrap
 var WIRING = {};         // the override table
 
 function warn(what) { if (!WARNED[what]) { WARNED[what] = 1; console.warn("[mod] " + what); } }
+/* A body that throws is reported once and then quietly skipped. Retrying it
+   every frame both floods the console and stalls the frame loop, and a stalled
+   frame loop is what makes this client report a stuck world load. */
+function failed(where, err) {
+    if (!WARNED["fail:" + where]) {
+        WARNED["fail:" + where] = 1;
+        console.warn("[mod] " + where + " threw and will be skipped: " + (err && err.message ? err.message : err));
+    }
+}
 function U(v) { return (v && typeof v === "object" && "__init" in v) ? v.__init : v; }
 
 /* --- the Java standard library the bytecode expects ---------------------- */

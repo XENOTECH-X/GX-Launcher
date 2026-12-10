@@ -10,7 +10,7 @@ const zip = require('../lib/zip');
 const { analyze } = require('../lib/analyze');
 const emit = require('../lib/emit');
 const { writeClass } = require('./make-class');
-const { translate } = require('../lib/translate');
+const { translate, MAX_STEPS } = require('../lib/translate');
 const { parse } = require('../lib/classfile');
 const client = require('../lib/client');
 
@@ -623,6 +623,34 @@ check('the two handlers on the same event both ran',
 
 
 
+
+
+/* ---- a body that never terminates must not freeze the client ---- */
+{
+  const cls = writeClass({
+    name: 'demo/Spin',
+    methods: [{
+      name: 'spin',
+      desc: '(I)V',
+      static: true,
+      insns: [
+        { op: 'label', name: 'top' },
+        { op: 'goto', to: 'top' }          // a loop with no exit, like a stuck counter
+      ]
+    }]
+  });
+  const t = translate(parse(cls).methods[0], { isStatic: true, args: ['v'], selfParam: 'null' });
+  check('every translated body carries a step budget', t.ok && t.js.indexOf('$steps > ' + MAX_STEPS) !== -1,
+    t.ok ? 'no budget in the generated loop' : t.reason);
+
+  /* run it with the budget lowered, so a missing guard would hang this test */
+  let err = null;
+  try {
+    new Function('v', t.js.replace('$steps > ' + MAX_STEPS, '$steps > 500'))(0);
+  } catch (e) { err = e; }
+  check('a runaway loop throws instead of hanging', !!err && /did not terminate/.test(err.message),
+    err ? err.message : 'returned normally — the loop exited when it should not have');
+}
 
 /* ---- iinc reads a slot, not a packed pair ---- */
 {

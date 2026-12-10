@@ -14,6 +14,10 @@
  * guesses scattered through the logic.
  */
 
+/** How many bytecode steps one body may take in a single call. A HUD or tick
+    handler that needs this many is looping forever, not drawing. */
+const MAX_STEPS = 2000000;
+
 const OP = {
   NOP: 0x00, ACONST_NULL: 0x01,
   ICONST_M1: 0x02, ICONST_0: 0x03, ICONST_5: 0x08,
@@ -360,7 +364,13 @@ function translate(method, opts) {
   body.push('var s = [], pc = 0;');
   body.push('/* pops n operands and hands them back in source order */');
   body.push('function POPN(n) { var out = new Array(n); for (var i = n - 1; i >= 0; i--) out[i] = s.pop(); return out; }');
-  body.push('for (;;) {');
+  /* A translated body runs inside the client's frame loop, so a body that
+     never terminates freezes the game rather than failing — and a frozen frame
+     loop is what makes the integrated server report a stuck WORLD_LOADING
+     state. Count steps and throw instead: the listener catches it, the client
+     lives, and the mod logs what it was doing. */
+  body.push('for (var $steps = 0; ; ) {');
+  body.push('    if (++$steps > ' + MAX_STEPS + ') throw new Error("mod2efi: a loop in this body did not terminate");');
   body.push('    switch (pc) {');
   cases.forEach(([pc, lines]) => {
     body.push('    case ' + pc + ':');
@@ -379,4 +389,4 @@ function translate(method, opts) {
   };
 }
 
-module.exports = { translate, opName, argCount, returnKind, OP };
+module.exports = { translate, opName, argCount, returnKind, OP, MAX_STEPS };
