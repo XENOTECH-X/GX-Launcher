@@ -186,6 +186,9 @@ function decode(codeBuf, pool) {
         const nt = pool[entry.b];
         insn.refName = utf8(pool, nt.a);
         insn.refDesc = utf8(pool, nt.b);
+        // the bootstrap methods live in a class attribute, which comes after the methods:
+        // the index is all that can be known here, and parse() resolves it afterwards
+        insn.bootstrapIndex = entry.a;
         r.skip(2);
       } else if (op === 0xbb || op === 0xbd || op === 0xc0 || op === 0xc1) {
         insn.className = className(pool, r.u2());
@@ -260,6 +263,50 @@ function codeAttribute(body, pool) {
   return code;
 }
 
+/**
+ * BootstrapMethods: the recipe for each invokedynamic. The one that matters here is
+ * LambdaMetafactory.metafactory, whose arguments name the real method the lambda calls —
+ * so a lambda is not a mystery, it is a captured-argument call to a named method.
+ */
+function parseBootstrapMethods(body, pool) {
+  const r = new Reader(body);
+  const count = r.u2();
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const handle = handleOf(pool, r.u2());
+    const argCount = r.u2();
+    const args = [];
+    for (let k = 0; k < argCount; k++) {
+      const index = r.u2();
+      const entry = pool[index];
+      if (entry.tag === 15) args.push(handleOf(pool, index));
+      else if (entry.tag === 16) args.push({ kind: 'type', desc: utf8(pool, entry.value) });
+      else if (entry.tag === 8) args.push({ kind: 'value', value: utf8(pool, entry.value) });  // String
+      else args.push({ kind: 'value', value: entry.value });
+    }
+    // exactly one entry per bootstrap, so index === bootstrap_method_attr_index
+    out.push({ handle, args });
+  }
+  return out;
+}
+
+/** a MethodHandle constant: what it does, and to which member */
+function handleOf(pool, index) {
+  const entry = pool[index];
+  if (!entry || entry.tag !== 15) return null;
+  const kinds = { 1: 'getfield', 2: 'getstatic', 3: 'putfield', 4: 'putstatic', 5: 'invokevirtual',
+    6: 'invokestatic', 7: 'invokespecial', 8: 'newinvokespecial', 9: 'invokeinterface' };
+  const ref = pool[entry.b];
+  const nt = pool[ref.b];
+  return {
+    kind: 'handle',
+    call: kinds[entry.a] || `kind${entry.a}`,
+    owner: className(pool, ref.a),
+    name: utf8(pool, nt.a),
+    desc: utf8(pool, nt.b)
+  };
+}
+
 /** parse a class file: `parse(bytes)` */
 function parse(buf) {
   const r = new Reader(buf);
@@ -300,7 +347,19 @@ function parse(buf) {
     });
   }
 
-  return { minor, major, access, name, superName, interfaces, pool, fields, methods };
+  const classAttrs = attributes(r, pool);
+  const bootstrap = classAttrs.find(a => a.name === 'BootstrapMethods');
+  const bootstraps = bootstrap ? parseBootstrapMethods(bootstrap.body, pool) : [];
+
+  for (const method of methods) {
+    if (!method.code) continue;
+    for (const insn of method.code.insns) {
+      if (insn.bootstrapIndex === undefined) continue;
+      insn.bootstrap = bootstraps[insn.bootstrapIndex] || null;
+    }
+  }
+
+  return { minor, major, access, name, superName, interfaces, pool, fields, methods, bootstraps };
 }
 
 /**

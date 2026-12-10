@@ -241,6 +241,38 @@ call-site mixin. `tests/fabricjs-spans.test.js` proves the splice on real JavaSc
 `this` intact, arguments evaluated once, mixin free to skip or repeat the call, and a
 handler with no matching span reported rather than skipped.
 
+## Emitting the code
+
+`loader/emit.js` translates a method into JavaScript, and it is deliberately
+client-agnostic: emitted code never names a Minecraft symbol. It calls site functions and
+the class carries a table saying what each site is (`{kind, owner, name, desc}`), so a jar
+is compiled once and bound to the client it loads against through `names.json`.
+
+```
+function () { var L = …, S = []; for (;;) switch (p) {
+  case 0: S.push(L[0]); S.push(L[1]); { var b = S.pop(), a = S.pop(); S.push(a + b); } return S.pop();
+} }
+```
+
+A value stack in an array is not the fastest translation and is not meant to be — it is
+the one that is provably the same program. Anything untranslatable throws `EmitRefused`
+with the opcode and pc; there are no silent fallbacks.
+
+Measured on Mod Menu 20.0.3: **497 of 532 methods (93%) translate**, and both mixin
+classes translate **completely** — 8 of 8 and 7 of 7. The 35 refusals are the long/double
+tail (17) and record accessors bootstrapped by `ObjectMethods` (9).
+
+Two things in that 93% are worth naming, because they are not obvious:
+
+- **`invokedynamic` is handled.** A lambda is a captured-argument call to a named method
+  and `LambdaMetafactory` says which, so it becomes a site like any other call.
+- **String concatenation is handled.** javac does not concatenate; it calls
+  `StringConcatFactory` with a recipe. The emitter rebuilds the expression from the recipe,
+  which is why `"a" + x` in a mod is not an instant refusal.
+
+Fixtures for the tests are assembled rather than compiled (`loader/assemble.js` builds real
+class files), so every emit test also round-trips the decoder.
+
 ## Reading the code the jar runs
 
 `loader/bytecode.js` decodes a class file down to instructions with their operands
