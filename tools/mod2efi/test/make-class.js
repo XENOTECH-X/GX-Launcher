@@ -283,6 +283,7 @@ function assemble(pool, insns) {
         break;
       }
       case 'lushr': out.push(Buffer.from([0x7d])); break;
+      case 'multianewarray': out.push(Buffer.from([0xc5]), u2(pool.cls(i.className)), Buffer.from([i.dims])); break;
       case 'd2i': out.push(Buffer.from([0x8e])); break;
       case 'dup2': out.push(Buffer.from([0x5c])); break;
       case 'dup_x2': out.push(Buffer.from([0x5b])); break;
@@ -335,6 +336,7 @@ function insnSize(i) {
     case 'if_icmplt': case 'if_icmpge': case 'if_icmpgt': case 'if_icmple': return 3;
     case 'ldc': return 2;
     case 'ldc2_w': case 'goto_w': return 5;
+    case 'multianewarray': return 4;
     case 'lushr': case 'd2i': case 'dup2': case 'dup_x2':
     case 'monitorenter': case 'monitorexit': return 1;
     case 'tableswitch': case 'lookupswitch': case 'wide':

@@ -628,6 +628,32 @@ check('the two handlers on the same event both ran',
 
 
 
+
+
+/* ---- a switch whose range starts below zero ----
+   `{-2: 159}` is a syntax error, so a jar with a negative case range produced a
+   mod.js that did not even parse. */
+{
+  const r = (() => {
+    const cls = writeClass({
+      name: 'demo/NegSwitch',
+      methods: [{ name: 'f', desc: '(I)I', static: true, insns: [
+        { op: 'iload', n: 0 },
+        { op: 'tableswitch', low: -2, high: 0, default: 'd', targets: ['m2', 'm1', 'z'] },
+        { op: 'label', name: 'm2' }, { op: 'iconst', value: 2 }, { op: 'ireturn' },
+        { op: 'label', name: 'm1' }, { op: 'iconst', value: 1 }, { op: 'ireturn' },
+        { op: 'label', name: 'z' }, { op: 'iconst', value: 0 }, { op: 'ireturn' },
+        { op: 'label', name: 'd' }, { op: 'sipush', value: 404 }, { op: 'ireturn' }
+      ] }]
+    });
+    return parse(cls);
+  })();
+  const t = translate(r.methods[0], { isStatic: true, args: ['arguments[0]'], selfParam: 'null' });
+  let parses = true, err = '';
+  try { new Function('arguments', t.js); } catch (e) { parses = false; err = e.message; }
+  check('a switch with negative case keys emits valid JavaScript', parses, err || 'ok');
+}
+
 /* ---- the rest of the opcode surface that real jars use ----
    Found by decoding 9,552 real javac classes and tallying what failed. */
 const runBody = (insns, desc) => {
@@ -691,6 +717,53 @@ const runBody = (insns, desc) => {
   check('synchronized blocks translate instead of failing the body', r.got === 7, r.threw || r.err || String(r.got));
 }
 
+/* multi-dimensional arrays: new int[a][b] is a nested array, not a TODO.
+   Runs through the emitted mod, because the helper lives in the runtime. */
+{
+  const jar = new Map([
+    ['mcmod.info', Buffer.from(JSON.stringify([{ modid: 'md', name: 'MD', version: '1' }]))],
+    ['demo/MD.class', writeClass({
+      name: 'demo/MD',
+      methods: [
+        { name: 'inner', desc: '()I', static: true, insns: [
+          { op: 'iconst', value: 2 }, { op: 'iconst', value: 3 },
+          { op: 'multianewarray', className: '[[I', dims: 2 },
+          { op: 'iconst', value: 1 }, { op: 'aaload' }, { op: 'arraylength' }, { op: 'ireturn' }
+        ] },
+        { name: 'onBoot', desc: '()V', static: true,
+          annotations: [{ type: 'net/minecraftforge/fml/common/Mod$EventHandler', values: {} }],
+          insns: [
+            { op: 'invokestatic', owner: 'demo/MD', name: 'inner', desc: '()I' },
+            { op: 'putstatic', owner: 'demo/MD', name: 'got', desc: 'I' },
+            { op: 'return' }
+          ] }
+      ]
+    })]
+  ]);
+  const res = analyze(jar);
+  const emitted = emit.modJs(res, 'md.jar');
+  const mdListeners = {};
+  const mdSandbox = {
+    ModAPI: {
+      meta: { title() {}, version() {}, description() {}, credits() {} },
+      require() {}, addEventListener(name, fn) { (mdListeners[name] = mdListeners[name] || []).push(fn); },
+      reflect: { getClassById() { throw new Error('no reflect'); } }
+    },
+    console: { log() {}, warn() {}, error() {} },
+    document: { body: { appendChild() {} } }
+  };
+  vm.createContext(mdSandbox);
+  let mdErr = '';
+  try {
+    vm.runInContext(emitted, mdSandbox);
+    (mdListeners.bootstrap || []).forEach(fn => fn({}));
+  } catch (e) { mdErr = e.message; }
+  check('multianewarray builds nested arrays with the right inner length',
+    !mdErr && mdSandbox.STATICS['demo.MD.got'] === 3,
+    mdErr || ('got=' + mdSandbox.STATICS['demo.MD.got']));
+}
+
+
 /* ---- switches and wide locals ----
    These were never exercised before because the length table stored -1/-2 in a
    Uint8Array, which turned every tableswitch/wide into a 255-byte "instruction".
@@ -721,7 +794,7 @@ const runBody = (insns, desc) => {
 
   const t = translate(parsed.methods[0], { isStatic: true, args: ['arguments[0]'], selfParam: 'null' });
   check('a switch body translates', t.ok === true, t.reason);
-  check('a switch body translates to a jump table', /pc = \(\{0: \d+, 1: \d+, 2: \d+\}\)\[\$k\]/.test(t.js),
+  check('a switch body translates to a jump table', /pc = \(\{"0": \d+, "1": \d+, "2": \d+\}\)\[\$k\]/.test(t.js),
     t.ok ? t.js.split('\n').find(l => /\$k/.test(l)) : t.reason);
 }
 

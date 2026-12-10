@@ -103,6 +103,19 @@ Current corpus coverage: **86.8% of methods translate**; what is left is
 `athrow`/try-catch (10.6%), `invokedynamic` (1.8%, lambdas and string concat),
 and `jsr` (39 methods, pre-Java-6 subroutines).
 
+On the WorldEdit jar in this repo (`worldedit-forge-mc1.12.2-6.1.10-dist.jar`):
+975 classes, 5,482 methods, decode clean, **92.4% of methods translated**, and
+the only reason left is `athrow`. Run the same measurement on any jar with:
+
+```
+node tools/mod2efi/audit.js <jar>
+```
+
+It exits non-zero when the *tool* has a bug (a class that will not parse, a walk
+that desyncs, a translator crash) as opposed to a feature the jar uses that is
+not implemented yet. Those are two different problems and the audit keeps them
+apart: the first is something to fix here, the second is on the roadmap below.
+
 ### When something does desync
 
 The decoder now checks its own invariants — every branch and switch target has
@@ -117,6 +130,7 @@ roadmap item.
 
 - `tableswitch` / `lookupswitch`, `wide` loads, stores and `iinc` (16-bit slots)
 - `ldc2_w`, the whole `dup*` family, `lushr`, `goto_w`
+- multi-dimensional `new int[a][b]` — nested arrays, built by `MULTINEWARRAY`
 - `monitorenter` / `monitorexit` are no-ops: every body runs on the client's one
   game thread, so a monitor can never be contended.
 

@@ -375,6 +375,19 @@ function CALL(id, args, isStatic) {
 }
 function NEWMARK(owner) { return { __new: owner }; }
 /* Java arrays are fixed-size and pre-filled; holes would read as undefined */
+/* new int[3][4][5] — the sizes arrive on the stack, outermost first.
+   (No backticks in this file: it is a template literal.) */
+function MULTINEWARRAY(sizes) {
+    function build(d) {
+        var n = sizes[d] | 0;
+        if (n <= 0) return [];
+        var a = new Array(n);
+        for (var i = 0; i < n; i++) a[i] = (d + 1 < sizes.length) ? build(d + 1) : 0;
+        return a;
+    }
+    return build(0);
+}
+
 function NEWARRAY(n, fill) {
     n = n | 0;
     if (!(n > 0)) return [];

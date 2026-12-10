@@ -228,6 +228,7 @@ function translate(method, opts) {
         L.push('s.push(-s.pop());', fall); break;
 
       case OP.I2L: case OP.I2F: case OP.I2D: case OP.L2F: case OP.L2D: case OP.F2D: case OP.D2F:
+      case OP.F2L: case OP.D2L:
         L.push(fall); break;                                    // JS has one number type
       case OP.L2I: case OP.F2I: case OP.D2I: case OP.I2B: case OP.I2C: case OP.I2S:
         L.push('s.push(Math.trunc(s.pop()));', fall); break;
@@ -261,7 +262,10 @@ function translate(method, opts) {
         break;
       case 0xc9: fail(i, 'a wide subroutine call'); break;    // jsr_w
       case OP.TABLESWITCH: case OP.LOOKUPSWITCH: {
-        const map = (i.cases || []).map(([k, t]) => k + ': ' + t).join(', ');
+        /* keys are quoted by hand, not with JSON.stringify: a tableswitch can
+           start at a negative value and `{-2: 159}` is not valid JavaScript.
+           Quoting the number directly keeps this independent of JSON. */
+        const map = (i.cases || []).map(([k, t]) => '"' + k + '": ' + t).join(', ');
         L.push('{ var $k = s.pop(); pc = ({' + map + '})[$k]; if (pc === undefined) pc = ' + i.defaultTarget + '; } break;');
         break;
       }
@@ -316,10 +320,14 @@ function translate(method, opts) {
       case OP.ANEWARRAY:
         L.push('s.push(NEWARRAY(s.pop(), null));', fall);        // null-filled
         break;
-      case OP.MULTIANEWARRAY:
-        if ((i.dims || 1) === 1) L.push('s.push(NEWARRAY(s.pop(), null));', fall);
-        else fail(i, 'a multi-dimensional array');
+      case OP.MULTIANEWARRAY: {
+        const dims = i.dims || 1;
+        if (dims === 1) { L.push('s.push(NEWARRAY(s.pop(), null));', fall); break; }
+        /* the outermost size is pushed first, so popping gives innermost first */
+        L.push('{ var $d = []; for (var $i = 0; $i < ' + dims + '; $i++) $d.unshift(s.pop()); '
+          + 's.push(MULTINEWARRAY($d)); }', fall);
         break;
+      }
       case OP.INSTANCEOF:
         L.push('s.push(INSTANCEOF(s.pop(), ' + JSON.stringify(i.className) + '));', fall);
         break;
