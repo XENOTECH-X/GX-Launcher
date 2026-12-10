@@ -288,7 +288,16 @@ const M = load();
   check('the modal explains which one is in use', index.includes('id="build-connect-what"'));
   check('the worker lives in the repo, not in a gist',
     fs.existsSync(path.join(ROOT, 'worker/src/index.js')) &&
-    fs.existsSync(path.join(ROOT, 'worker/wrangler.toml')));
+    fs.existsSync(path.join(ROOT, 'worker/README.md')));
+  // Deployed by pasting into the Cloudflare dashboard: the docs must open with
+  // that, and there must be no wrangler config that silently does nothing.
+  var workerDoc = fs.readFileSync(path.join(ROOT, 'worker/README.md'), 'utf8');
+  check('the docs open with the dashboard path',
+    /dashboard/i.test(workerDoc.slice(0, 600)) && !/npx wrangler/.test(workerDoc.slice(0, 3000)));
+  check('there is no wrangler config to be ignored',
+    !fs.existsSync(path.join(ROOT, 'worker/wrangler.toml')));
+  check('the docs name the secrets to paste',
+    /GITHUB_TOKEN/.test(workerDoc) && /ALLOWED_ORIGINS/.test(workerDoc) && /LAUNCHER_KEY/.test(workerDoc));
 
   check('the workflow accepts a mods input', /^\s+mods:$/m.test(wf));
   check('the workflow writes the requested list', wf.includes('mods/modrinth.txt') && wf.includes('$MODS'));

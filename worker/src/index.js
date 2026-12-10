@@ -92,7 +92,27 @@ const b64ToBytes = (b64) => {
   return out;
 };
 
-/** App JWT: RS256 over {iat, exp, iss}. */
+/** DER length bytes for a given content length. */
+function derLength(n) {
+  if (n < 0x80) return [n];
+  const bytes = [];
+  while (n > 0) { bytes.unshift(n & 0xff); n >>= 8; }
+  return [0x80 | bytes.length, ...bytes];
+}
+
+/**
+ * GitHub hands App keys out as PKCS#1 ("BEGIN RSA PRIVATE KEY"), and WebCrypto
+ * only imports PKCS#8. The difference is a fixed 22-byte header, so wrap it here
+ * instead of telling people to run openssl before they can deploy.
+ */
+function pkcs8FromPkcs1(pkcs1) {
+  const algorithm = [0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00];
+  const octet = [0x04, ...derLength(pkcs1.length)];
+  const body = [0x02, 0x01, 0x00, ...algorithm, ...octet, ...pkcs1];
+  return new Uint8Array([0x30, ...derLength(body.length), ...body]);
+}
+
+/** App JWT: RS256 over {iat, exp, iss}. Accepts either PEM flavour. */
 async function appJwt(appId, privateKeyPem) {
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(new TextEncoder().encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
@@ -101,9 +121,11 @@ async function appJwt(appId, privateKeyPem) {
   })));
   const unsigned = header + '.' + payload;
 
+  const raw = b64ToBytes(privateKeyPem);
+  const keyData = /BEGIN RSA PRIVATE KEY/.test(privateKeyPem) ? pkcs8FromPkcs1(raw) : raw;
   const key = await crypto.subtle.importKey(
     'pkcs8',
-    b64ToBytes(privateKeyPem),
+    keyData,
     { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
     false,
     ['sign']
@@ -355,4 +377,4 @@ export default {
   }
 };
 
-export { appJwt, stateOf, corsHeaders, authorized };
+export { appJwt, stateOf, corsHeaders, authorized, pkcs8FromPkcs1 };

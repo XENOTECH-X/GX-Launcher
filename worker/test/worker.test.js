@@ -241,6 +241,39 @@ const req = (path, init = {}) => new Request('https://build.example.dev' + path,
   check('the signature verifies against the public key', sigOk === true);
 }
 
+/* ---------- the key GitHub actually hands you ---------- */
+{
+  // App private keys download as PKCS#1. WebCrypto only imports PKCS#8, so the
+  // worker has to convert on the way in; this proves the conversion round-trips.
+  const pair = await subtle.generateKey({
+    name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256'
+  }, true, ['sign', 'verify']);
+
+  const pkcs8 = new Uint8Array(await subtle.exportKey('pkcs8', pair.privateKey));
+  const pkcs1 = pkcs8.slice(26); // 30 .. .. | 02 01 00 | AlgId | 04 .. .. | <pkcs1>
+  check('the pkcs1 body is an RSA key sequence',
+    pkcs1[0] === 0x30 && pkcs1[1] === 0x82, pkcs1.slice(0, 2).join(','));
+
+  const pem = '-----BEGIN RSA PRIVATE KEY-----\n' +
+    Buffer.from(pkcs1).toString('base64').replace(/(.{64})/g, '$1\n') +
+    '\n-----END RSA PRIVATE KEY-----\n';
+
+  const jwt = await worker.appJwt('777', pem);
+  const parts = jwt.split('.');
+  check('a PKCS#1 key still yields a JWT', parts.length === 3);
+
+  const sigOk = await subtle.verify(
+    'RSASSA-PKCS1-v1_5',
+    pair.publicKey,
+    Buffer.from(parts[2], 'base64url'),
+    new TextEncoder().encode(parts[0] + '.' + parts[1])
+  );
+  check('and the signature is valid, so the wrapping is correct', sigOk === true);
+  check('a PKCS#8 key still works too', (await worker.appJwt('777', '-----BEGIN PRIVATE KEY-----\n' +
+    Buffer.from(pkcs8).toString('base64') + '\n-----END PRIVATE KEY-----')).split('.').length === 3);
+}
+
 /* ---------- no credential at all ---------- */
 {
   fakeGitHub();

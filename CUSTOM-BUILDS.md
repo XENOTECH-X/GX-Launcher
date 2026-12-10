@@ -45,8 +45,9 @@ credential at all — the Worker holds it (a PAT in a secret, or a GitHub App th
 mints one-hour tokens) and streams the finished file back with CORS, which is what
 makes **Add to Custom builds** one click instead of download-then-import.
 
-Deploying it is three commands; see `worker/README.md`. If you protect it with
-`LAUNCHER_KEY`, paste that into **Service key** as well.
+Deploying it means pasting one file into the Cloudflare dashboard — no CLI, no build
+step; `worker/README.md` walks through it. If you protect it with `LAUNCHER_KEY`,
+paste that into **Service key** as well.
 
 ### The GitHub token (fallback)
 
