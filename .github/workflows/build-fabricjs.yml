@@ -139,12 +139,13 @@ jobs:
       - name: Get ASM
         run: curl -fsSL --retry 5 -o asm.jar https://repo1.maven.org/maven2/org/ow2/asm/asm/9.7/asm-9.7.jar
 
-      - name: Compile the name recorder
+      - name: Compile the recorders
         run: |
           TEAVM="$(find "$PWD/workspace" -name 'teavm-core-*.jar' | head -1)"
           test -n "$TEAVM" || { echo "no teavm-core jar in the workspace — wrong workspace?"; exit 1; }
           javac -nowarn -cp "$TEAVM:asm.jar" -d names/tools \
-            tools/fabricjs/names/Names.java tools/fabricjs/names/PatchTeaVMNames.java
+            tools/fabricjs/names/Names.java tools/fabricjs/names/PatchTeaVMNames.java \
+            tools/fabricjs/names/Spans.java tools/fabricjs/names/PatchTeaVMSpans.java
           ls -R names/tools
 
       # The recorder goes inside teavm-core so it shares the toolchain's classloader; the two
@@ -175,6 +176,36 @@ jobs:
           done
           echo "patched ${#JARS[@]} teavm-core jar(s)"
 
+      # The second recorder answers a different question: not "what is this called" but
+      # "where did the call to it end up". Same shape of patch, same jar, two classes:
+      # the one that writes a call expression and the one that knows the enclosing method.
+      - name: Patch TeaVM so it marks every call
+        run: |
+          mapfile -t JARS < <(find "$PWD/workspace" -name 'teavm-core-*.jar')
+          test ${#JARS[@]} -gt 0 || { echo "no teavm-core jar"; exit 1; }
+          for TEAVM in "${JARS[@]}"; do
+            WORK="$RUNNER_TEMP/spans-$(basename "$TEAVM")"
+            rm -rf "$WORK"; mkdir -p "$WORK"
+            cp "$TEAVM" "$WORK/core.jar"
+            cd "$WORK"
+            unzip -o -q core.jar \
+              'org/teavm/backend/javascript/rendering/StatementRenderer.class' \
+              'org/teavm/backend/javascript/rendering/MethodBodyRenderer.class'
+            java -cp "$GITHUB_WORKSPACE/names/tools:$GITHUB_WORKSPACE/asm.jar" PatchTeaVMSpans \
+              org/teavm/backend/javascript/rendering/StatementRenderer.class \
+              org/teavm/backend/javascript/rendering/MethodBodyRenderer.class
+            for c in $(find org/teavm/backend/javascript/rendering -name '*.class'); do
+              strings "$c" | grep -q 'fabricjs/Spans' || { echo "$c was not patched"; exit 1; }
+            done
+            jar uf core.jar org/teavm/backend/javascript/rendering/StatementRenderer.class \
+              org/teavm/backend/javascript/rendering/MethodBodyRenderer.class \
+              -C "$GITHUB_WORKSPACE/names/tools" fabricjs/Spans.class
+            unzip -p core.jar fabricjs/Spans.class > /dev/null || { echo "span recorder not in the jar"; exit 1; }
+            cp core.jar "$TEAVM"
+            cd "$GITHUB_WORKSPACE"
+          done
+          echo "patched ${#JARS[@]} teavm-core jar(s) for spans"
+
       - name: Free disk space and add swap
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
@@ -185,7 +216,7 @@ jobs:
       # because the build's working directory is the workspace, not this checkout.
       - name: Build the client with the recorder on
         env:
-          JAVA_TOOL_OPTIONS: '-Dfabricjs.names=${{ github.workspace }}/fabricjs-names.tsv'
+          JAVA_TOOL_OPTIONS: '-Dfabricjs.names=${{ github.workspace }}/fabricjs-names.tsv -Dfabricjs.spans=${{ github.workspace }}/fabricjs-spans.tsv'
         run: |
           mkdir -p out
           cd workspace
@@ -202,6 +233,19 @@ jobs:
           python3 tools/fabricjs/names/tsv-to-json.py fabricjs-names.tsv -o out/names.json \
             --mc "$MC_VERSION" --source "$WS_REPO@$WS_COMMIT"
           node tools/fabricjs/names/verify.js out/names.json "$HTML"
+
+          # Spans are the other half of call-site support: a build that was patched to mark
+          # calls and produced none is not a build that "did not need them" — it is a build
+          # whose markers were lost, most likely stripped by a later minifier. Fail, loudly.
+          test -s fabricjs-spans.tsv || { echo "::error::no span table: TeaVM did not run the span recorder"; exit 1; }
+          SPANS=$(grep -vc '^#' fabricjs-spans.tsv || true)
+          MARKERS=$(grep -o '/\*@s[0-9]*\*/' "$HTML" | wc -l)
+          echo "spans in the table: $SPANS, markers in the client: $MARKERS"
+          [ "$MARKERS" -ge 1000 ] || {
+            echo "::error::$MARKERS call markers survived into the client — a minifier is stripping comments, so call-site mixins cannot be spliced"
+            exit 1
+          }
+          cp fabricjs-spans.tsv out/spans.tsv
           python3 - <<'PY'
           import json
           d = json.load(open('out/names.json'))
@@ -227,6 +271,7 @@ jobs:
           path: |
             out/
             fabricjs-names.tsv
+            fabricjs-spans.tsv
           retention-days: 14
 
       - name: Publish
@@ -245,4 +290,4 @@ jobs:
             echo
             echo "This build carries no mods."
           } > notes.md
-          gh release create "$tag" out/*.html out/names.json --title "FabricJS client $CLIENT_ID" --notes-file notes.md --prerelease
+          gh release create "$tag" out/*.html out/names.json out/spans.tsv --title "FabricJS client $CLIENT_ID" --notes-file notes.md --prerelease

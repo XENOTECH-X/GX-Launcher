@@ -207,6 +207,40 @@ $ node tools/fabricjs/loader/hookpoints.js <folder-of-jars> -o hooks.json
 372 distinct hook points across 172 classes (1.06 handlers per site)
 ```
 
+## Call sites, by splicing instead of intercepting
+
+The loader cannot edit a function while it runs, so it edits the client's *text before it
+runs*. The build wraps every call expression it emits in a marker pair, and writes down
+what each one is:
+
+```
+a3.c4(/*@s123*&#47;b,c/*@e123*&#47;)          // the client
+123  net.minecraft...TitleScreen.init()V  net.minecraft...PauseScreen.createPauseMenu()V  DYNAMIC  1
+```
+
+`loader/spans.js` reads that, finds the call a mixin asked for by `@At(target=...)` and
+ordinal, and replaces the marked text with:
+
+```js
+$fj(123, a3, [b, c], $f_123)        // $f_123 = function($r,$f0,$f1){return $r.c4($f0,$f1);}
+```
+
+which is `@WrapOperation`'s contract exactly: the receiver and the arguments are handed
+over as values, evaluated **once**, and the mixin decides whether to call the original.
+The closure is hoisted to the top of the script so a hot call site allocates nothing.
+
+Two build hooks make this possible, both in TeaVM 0.13.1's AST backend:
+`StatementRenderer.visit(InvocationExpr)` says where a call's text begins and ends, and
+`MethodBodyRenderer.render(MethodNode, boolean)` says which method it belongs to
+(`names/PatchTeaVMSpans.java` + `names/Spans.java`, enabled by `-Dfabricjs.spans`). With
+the property absent neither hook does anything.
+
+The build refuses to publish a tabled client with no markers, because the only way that
+happens is a later minifier stripping the comments — which would silently break every
+call-site mixin. `tests/fabricjs-spans.test.js` proves the splice on real JavaScript:
+`this` intact, arguments evaluated once, mixin free to skip or repeat the call, and a
+handler with no matching span reported rather than skipped.
+
 ## Running it
 
 Dispatch **build-fabricjs** with the workspace repo and commit. `client_id` and `mc_version`
