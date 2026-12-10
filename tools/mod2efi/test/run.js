@@ -625,6 +625,258 @@ check('the two handlers on the same event both ran',
 
 
 
+
+
+
+/* ---- the rest of the opcode surface that real jars use ----
+   Found by decoding 9,552 real javac classes and tallying what failed. */
+const runBody = (insns, desc) => {
+  const cls = writeClass({ name: 'demo/Ops', methods: [{ name: 'f', desc: desc || '()I', static: true, insns }] });
+  const parsed = parse(cls);
+  const t = translate(parsed.methods[0], { isStatic: true, args: [], selfParam: 'null' });
+  if (!t.ok) return { err: t.reason };
+  let got = null, threw = '';
+  try { got = new Function(t.js)(); } catch (e) { threw = e.message; }
+  return { got, threw };
+};
+
+/* ldc2_w: a long/double constant, decoded from the pool (it used to be dropped) */
+{
+  const r = runBody([{ op: 'ldc2_w', value: 3.9 }, { op: 'd2i' }, { op: 'ireturn' }]);
+  check('ldc2_w pushes the pool constant', r.got === 3, r.threw || r.err || String(r.got));
+}
+
+/* dup2 / dup_x2: stack shuffles javac emits for long and wide assignments */
+{
+  /* 10, 20, dup2, iadd, iadd, iadd → 60 */
+  const r = runBody([
+    { op: 'iconst', value: 10 }, { op: 'iconst', value: 20 }, { op: 'dup2' },
+    { op: 'iadd' }, { op: 'iadd' }, { op: 'iadd' }, { op: 'ireturn' }
+  ]);
+  check('dup2 duplicates two slots in order', r.got === 60, r.threw || r.err || String(r.got));
+
+  /* 1, 2, 3, dup_x2, iadd, iadd, iadd → 9 */
+  const x2 = runBody([
+    { op: 'iconst', value: 1 }, { op: 'iconst', value: 2 }, { op: 'iconst', value: 3 },
+    { op: 'dup_x2' }, { op: 'iadd' }, { op: 'iadd' }, { op: 'iadd' }, { op: 'ireturn' }
+  ]);
+  check('dup_x2 puts one slot under two', x2.got === 9, x2.threw || x2.err || String(x2.got));
+}
+
+/* lushr: an unsigned shift the op table did not know */
+{
+  const r = runBody([
+    { op: 'iconst', value: -8 }, { op: 'iconst', value: 1 }, { op: 'lushr' }, { op: 'ireturn' }
+  ]);
+  check('lushr shifts right without sign extension', r.got === 2147483644, r.threw || r.err || String(r.got));
+}
+
+/* goto_w: a branch with a four-byte offset */
+{
+  const r = runBody([
+    { op: 'goto_w', to: 'there' },
+    { op: 'iconst', value: 1 }, { op: 'ireturn' },
+    { op: 'label', name: 'there' },
+    { op: 'iconst', value: 2 }, { op: 'ireturn' }
+  ]);
+  check('goto_w jumps to its four-byte target', r.got === 2, r.threw || r.err || String(r.got));
+}
+
+/* monitorenter/monitorexit: one game thread, so nothing to lock */
+{
+  const r = runBody([
+    { op: 'aconst_null' }, { op: 'monitorenter' }, { op: 'aconst_null' }, { op: 'monitorexit' },
+    { op: 'iconst', value: 7 }, { op: 'ireturn' }
+  ]);
+  check('synchronized blocks translate instead of failing the body', r.got === 7, r.threw || r.err || String(r.got));
+}
+
+/* ---- switches and wide locals ----
+   These were never exercised before because the length table stored -1/-2 in a
+   Uint8Array, which turned every tableswitch/wide into a 255-byte "instruction".
+   Real jars (WorldEdit, any javac output with a switch) desynced on the first
+   one and produced symbol operands pointing at random constant pool entries. */
+{
+  const cls = writeClass({
+    name: 'demo/Switcher',
+    methods: [{
+      name: 'sel', desc: '(I)I', static: true,
+      insns: [
+        { op: 'iload', n: 0 },
+        { op: 'tableswitch', low: 0, high: 2, default: 'dflt', targets: ['c0', 'c1', 'c2'] },
+        { op: 'label', name: 'c0' }, { op: 'iconst', value: 10 }, { op: 'ireturn' },
+        { op: 'label', name: 'c1' }, { op: 'iconst', value: 20 }, { op: 'ireturn' },
+        { op: 'label', name: 'c2' }, { op: 'iconst', value: 30 }, { op: 'ireturn' },
+        { op: 'label', name: 'dflt' }, { op: 'sipush', value: 999 }, { op: 'ireturn' }
+      ]
+    }]
+  });
+  const parsed = parse(cls);
+  check('a tableswitch decodes as one instruction, not 255 bytes',
+    parsed.methods[0].insns.length === 10 && !parsed.methods[0].insns.problems,
+    parsed.methods[0].insns.length + ' insns, problems ' + JSON.stringify(parsed.methods[0].insns.problems || []));
+  const sw = parsed.methods[0].insns.find(i => i.op === 0xaa);
+  check('its case table is read', sw && sw.cases.length === 3 && sw.defaultTarget > 0,
+    sw && JSON.stringify(sw.cases) + ' default ' + sw.defaultTarget);
+
+  const t = translate(parsed.methods[0], { isStatic: true, args: ['arguments[0]'], selfParam: 'null' });
+  check('a switch body translates', t.ok === true, t.reason);
+  check('a switch body translates to a jump table', /pc = \(\{0: \d+, 1: \d+, 2: \d+\}\)\[\$k\]/.test(t.js),
+    t.ok ? t.js.split('\n').find(l => /\$k/.test(l)) : t.reason);
+}
+
+/* the same switch, actually executed, through the emitter and its runtime */
+{
+  const jar = new Map([
+    ['mcmod.info', Buffer.from(JSON.stringify([{ modid: 'switchmod', name: 'Switch', version: '1' }]))],
+    ['demo/Switcher.class', writeClass({
+      name: 'demo/Switcher',
+      methods: [
+        { name: 'sel', desc: '(I)I', static: true, insns: [
+          { op: 'iload', n: 0 },
+          { op: 'lookupswitch', default: 'dflt', keys: [1, 5, 100], targets: ['a', 'b', 'c'] },
+          { op: 'label', name: 'a' }, { op: 'iconst', value: 11 }, { op: 'ireturn' },
+          { op: 'label', name: 'b' }, { op: 'iconst', value: 55 }, { op: 'ireturn' },
+          { op: 'label', name: 'c' }, { op: 'sipush', value: 1000 }, { op: 'ireturn' },
+          { op: 'label', name: 'dflt' }, { op: 'iconst', value: -1 }, { op: 'ireturn' }
+        ] },
+        { name: 'onTick', desc: '(Lnet/minecraftforge/fml/common/gameevent/TickEvent$ClientTickEvent;)V', static: true,
+          annotations: [{ type: 'net/minecraftforge/fml/common/eventhandler/SubscribeEvent', values: {} }],
+          insns: [
+            { op: 'iconst', value: 5 }, { op: 'invokestatic', owner: 'demo/Switcher', name: 'sel', desc: '(I)I' },
+            { op: 'putstatic', owner: 'demo/Switcher', name: 'seen', desc: 'I' },
+            { op: 'return' }
+          ] }
+      ]
+    })]
+  ]);
+  const res = analyze(jar);
+  const own = res.translation.own.find(o => o.name === 'sel');
+  check('a lookupswitch body is translated, not skipped', own && own.body && own.body.ok === true,
+    own && own.body && own.body.reason);
+  const emitted = emit.modJs(res, 'switch-mod.jar');
+  const swListeners = {};
+  const swSandbox = {
+    ModAPI: {
+      meta: { title() {}, version() {}, description() {}, credits() {} },
+      require() {}, addEventListener(name, fn) { (swListeners[name] = swListeners[name] || []).push(fn); },
+      reflect: { getClassById() { throw new Error('no reflect in this test'); } }
+    },
+    console: { log() {}, warn() {}, error() {} },
+    document: { body: { appendChild() {} } }
+  };
+  vm.createContext(swSandbox);
+  let swErr = '';
+  try {
+    vm.runInContext(emitted, swSandbox);
+    (swListeners.update || []).forEach(fn => fn({}));
+  } catch (e) { swErr = e.message; }
+  check('a switch body runs inside the emitted mod, picking the 55 branch for key 5',
+    !swErr && swSandbox.STATICS['demo.Switcher.seen'] === 55,
+    swErr || ('seen=' + swSandbox.STATICS['demo.Switcher.seen']));
+}
+
+/* wide locals: slot 300 only exists in methods javac compiles with `wide` */
+{
+  const cls = writeClass({
+    name: 'demo/Wide',
+    methods: [{
+      name: 'w', desc: '(I)I', static: true,
+      insns: [
+        { op: 'iload', n: 0 },
+        { op: 'wide', inner: 'istore', n: 300 },
+        { op: 'wide', inner: 'iinc', n: 300, value: 7 },
+        { op: 'wide', inner: 'iload', n: 300 },
+        { op: 'ireturn' }
+      ]
+    }]
+  });
+  const parsed = parse(cls);
+  check('wide decodes to a 6-byte instruction with a 16-bit slot',
+    parsed.methods[0].insns.some(i => i.op === 0xc4 && i.index === 300 && i.value === 7)
+    && !parsed.methods[0].insns.problems,
+    JSON.stringify((parsed.methods[0].insns || []).map(i => i.op + ':' + i.index)));
+  const t = translate(parsed.methods[0], { isStatic: true, args: ['arguments[0]'], selfParam: 'null' });
+  check('a wide body translates', t.ok === true, t.reason);
+  let got = null;
+  try {
+    const fn = new Function('arguments', t.js);
+    got = fn([35]);
+  } catch (e) { got = 'threw ' + e.message; }
+  check('wide load/store/iinc run like ordinary slots', got === 42, String(got));
+}
+
+/* ---- a symbol operand that is not a reference must not crash the tool ----
+   WorldEdit produced `TypeError: Cannot read properties of undefined
+   (reading 'owner')` here: a getstatic whose constant pool index pointed at a
+   non-Fieldref. That means the code array was decoded out of alignment, and the
+   tool has to say so for one method instead of dying on the whole jar. */
+
+/* (1) the translator refuses it, loudly and without throwing */
+{
+  let t = null, err = null;
+  try {
+    t = translate({ name: 'bad', desc: '()V', insns: [
+      { pc: 0, op: 0xb2, size: 3, index: 7, refIndex: 7, refTag: 7 },   // getstatic → a Class entry
+      { pc: 3, op: 0xb1, size: 1 }
+    ] }, { isStatic: true, args: [], selfParam: 'null' });
+  } catch (e) { err = e; }
+  check('a getstatic with no field reference does not throw', !err, err && err.message);
+  check('…it fails the method and names the pool entry',
+    t && t.ok === false && /constant pool entry 7 \(tag 7\)/.test(t.reason), t && t.reason);
+}
+
+/* (2) and one such method cannot cost the user the rest of the jar */
+{
+  const cls = writeClass({
+    name: 'demo/Weird',
+    methods: [
+      /* a well-formed handler, so there is something to keep */
+      { name: 'onTick', desc: '(Lnet/minecraftforge/fml/common/gameevent/TickEvent$ClientTickEvent;)V', static: true,
+        annotations: [{ type: 'net/minecraftforge/fml/common/eventhandler/SubscribeEvent', values: {} }],
+        insns: [{ op: 'return' }] },
+      /* the same method with a deliberately broken getstatic operand */
+      { name: 'broken', desc: '()V', static: true,
+        insns: [{ op: 'getstatic', owner: 'demo/Field', name: 'value', desc: 'I' }, { op: 'return' }] }
+    ]
+  });
+  /* point that getstatic at a Class entry instead of a Fieldref */
+  const cpTagIndex = (buf, wantTag) => {
+    let at = 10;                                   // magic + minor + major
+    const count = buf.readUInt16BE(at - 2);
+    for (let i = 1; i < count; i++) {
+      const tag = buf[at];
+      if (tag === wantTag) return i;
+      at += 1;
+      at += tag === 1 ? 2 + buf.readUInt16BE(at) : tag <= 4 ? 4
+        : tag === 5 || tag === 6 ? 8 : tag === 7 || tag === 8 || tag === 16 || tag === 19 || tag === 20 ? 2
+        : tag === 15 ? 3 : 4;
+      if (tag === 5 || tag === 6) i++;
+    }
+    return 0;
+  };
+  const patched = Buffer.from(cls);
+  const classIdx = cpTagIndex(patched, 7);
+  const at = patched.indexOf(Buffer.from([0xb2]));
+  check('the fixture really has a getstatic to break', at !== -1 && classIdx > 0, 'at ' + at + ', class entry ' + classIdx);
+  patched.writeUInt16BE(classIdx, at + 1);
+
+  const jar = new Map([
+    ['mcmod.info', Buffer.from(JSON.stringify([{ modid: 'weird', name: 'Weird', version: '1' }]))],
+    ['demo/Weird.class', patched]
+  ]);
+  let res = null, crash = null;
+  try { res = analyze(jar); } catch (e) { crash = e; }
+  check('a misaligned method does not abort the conversion', !crash, crash && crash.message);
+  check('…the good handler still converts', !!res && res.forge.handlers.some(h => h.method === 'onTick'),
+    res && res.forge.handlers.map(h => h.method).join(', '));
+  check('…the broken body is reported with its pool entry',
+    !!res && res.translation.unsupported.some(u => u.method === 'broken' && /pool entry \d+/.test(u.reason)),
+    res && JSON.stringify(res.translation.unsupported));
+  check('…and nothing reached the converter-error list',
+    !!res && res.internalErrors.length === 0, res && JSON.stringify(res.internalErrors));
+}
+
 /* ---- a body that never terminates must not freeze the client ---- */
 {
   const cls = writeClass({

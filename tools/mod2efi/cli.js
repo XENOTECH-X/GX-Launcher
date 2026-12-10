@@ -57,6 +57,17 @@ function main(argv) {
     console.log('  verdict: ' + a.verdict.toUpperCase()
       + (a.blockers.length ? '  (' + a.blockers.map(b => b.kind).join(', ') + ')' : ''));
     if (a.events.length) console.log('  events: ' + a.events.join(', '));
+    const missed = a.translation.unsupported.filter(u => !/no bytecode/.test(u.reason));
+    if (missed.length) console.log('  bodies not translated: ' + missed.length + ' (see report.md)');
+    if (a.decodeProblems && a.decodeProblems.length) {
+      console.log('  decode problems: ' + a.decodeProblems.length + ' (see report.md)');
+      a.decodeProblems.slice(0, 6).forEach(p =>
+        console.log('    ' + p.cls + '#' + p.method + ' @pc ' + p.pc + ' — ' + p.what + ' [' + p.near + ']'));
+    }
+    if (a.internalErrors && a.internalErrors.length) {
+      console.log('  converter errors: ' + a.internalErrors.length + ' — these are converter bugs:');
+      a.internalErrors.slice(0, 10).forEach(e => console.log('    ' + e.cls + '#' + e.method + ' — ' + e.message));
+    }
     if (a.cautions && a.cautions.length) {
       console.log('  cautions: ' + a.cautions.map(c => c.kind).join(', '));
     }

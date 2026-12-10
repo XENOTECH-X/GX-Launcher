@@ -79,6 +79,47 @@ A converted mod is not a scaffold with TODOs in it any more:
   `getEntity()`, `isCanceled()`, and the `ElementType`/`Phase`/`Side` enums
   compare the way the bytecode expects.
 
+## The decoder is checked against real jars, not just fixtures
+
+Fixtures only cover bytecode someone thought to write. The instruction walker is
+also run over a corpus of real javac output — 9,552 classes, 73,354 methods,
+2,081,385 instructions (`vnu.jar`, shipped on npm) — and that corpus found a bug
+fixtures could never have found:
+
+**The length table was a `Uint8Array`.** Its variable-length markers were `-1`
+(tableswitch, lookupswitch) and `-2` (wide). A `Uint8Array` stores those as
+`255` and `254`, so every switch and every wide local was decoded as a
+255-byte "instruction", the walk skipped past the real code, and the garbage it
+resumed on produced symbol operands pointing at random constant pool entries.
+The symptom was a `TypeError` deep in the translator — and, in a mod, silently
+missing behaviour. It is an `Int16Array` now. On the same corpus: **3,741
+desyncs and 125 unresolvable symbols before, zero of both after.**
+
+Two more things came out of that corpus: `lushr` and `goto_w` were missing, and
+`ldc2_w` (which carries longs and doubles) had its value thrown away at the
+constant pool. Methods that only failed on those now translate.
+
+Current corpus coverage: **86.8% of methods translate**; what is left is
+`athrow`/try-catch (10.6%), `invokedynamic` (1.8%, lambdas and string concat),
+and `jsr` (39 methods, pre-Java-6 subroutines).
+
+### When something does desync
+
+The decoder now checks its own invariants — every branch and switch target has
+to land on an instruction boundary, no reserved opcodes, the walk has to end
+exactly at the end of the code array. `report.md` gets a
+"Bytecode that did not decode cleanly" section with the class, method, pc and the
+eight bytes at that point, and `report.md` also lists converter errors
+separately from missing features: one is a bug to report, the other is a
+roadmap item.
+
+## Also covered now
+
+- `tableswitch` / `lookupswitch`, `wide` loads, stores and `iinc` (16-bit slots)
+- `ldc2_w`, the whole `dup*` family, `lushr`, `goto_w`
+- `monitorenter` / `monitorexit` are no-ops: every body runs on the client's one
+  game thread, so a monitor can never be contended.
+
 ## A bad body cannot take the client down
 
 Each body runs inside the client's frame loop, so a body that never terminates
