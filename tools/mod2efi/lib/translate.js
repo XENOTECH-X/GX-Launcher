@@ -133,10 +133,10 @@ function translate(method, opts) {
       if (!ref) { fail(i, 'call without a symbol'); return; }
       const id = ref.owner + '#' + ref.name;
       const n = argCount(ref.desc) + (isStatic ? 0 : 1);
-      const args = [];
-      for (let k = 0; k < n; k++) args.unshift('s.pop()');
       calls.set(id, ref.desc);
-      L.push('s.push(CALL(' + JSON.stringify(id) + ', [' + args.join(', ') + ']));');
+      /* the operands sit on the stack deepest-first, so they come off backwards */
+      L.push('{ var $a = POPN(' + n + '); s.push(CALL(' + JSON.stringify(id) + ', $a'
+        + (isStatic ? ', true' : '') + ')); }');
       L.push(fall);
     };
 
@@ -220,7 +220,11 @@ function translate(method, opts) {
         break;
       case OP.GOTO: L.push('pc = ' + i.target + '; break;'); break;
       case OP.JSR: case OP.RET: fail(i); break;
-      case OP.TABLESWITCH: case OP.LOOKUPSWITCH: fail(i); break;
+      case OP.TABLESWITCH: case OP.LOOKUPSWITCH: {
+        const map = (i.cases || []).map(([k, t]) => k + ': ' + t).join(', ');
+        L.push('{ var $k = s.pop(); pc = ({' + map + '})[$k]; if (pc === undefined) pc = ' + i.defaultTarget + '; } break;');
+        break;
+      }
 
       case OP.IRETURN: case OP.LRETURN: case OP.FRETURN: case OP.DRETURN: case OP.ARETURN:
         L.push('return s.pop();'); break;
@@ -234,12 +238,29 @@ function translate(method, opts) {
         break;
 
       case OP.INVOKESTATIC: call(true); break;
-      case OP.INVOKEVIRTUAL: case OP.INVOKESPECIAL: case OP.INVOKEINTERFACE: call(false); break;
+      case OP.INVOKESPECIAL:
+        if (i.ref && i.ref.name === '<init>') {
+          /* new/dup/args/<init>: the marker every reference shares gets the object */
+          const n = argCount(i.ref.desc) + 1;             // the marker is the receiver
+          L.push('{ var $a = POPN(' + n + '); var $m = $a.shift(); $m.__init = NEWINST('
+            + JSON.stringify(i.ref.owner) + ', $a); }');
+          L.push(fall);
+          break;
+        }
+        call(false);
+        break;
+      case OP.INVOKEVIRTUAL: case OP.INVOKEINTERFACE: call(false); break;
       case OP.INVOKEDYNAMIC: fail(i); break;
 
       case OP.CHECKCAST: L.push(fall); break;                   // no cast needed in JS
-      case OP.NEW: case OP.NEWARRAY: case OP.ANEWARRAY: case OP.MULTIANEWARRAY: fail(i); break;
-      case OP.ARRAYLENGTH: case OP.INSTANCEOF: case OP.ATHROW:
+      case OP.NEW:
+        L.push('s.push(NEWMARK(' + JSON.stringify(i.className) + '));', fall);
+        break;
+      case OP.NEWARRAY: case OP.ANEWARRAY: case OP.MULTIANEWARRAY: fail(i); break;
+      case OP.INSTANCEOF:
+        L.push('s.push(INSTANCEOF(s.pop(), ' + JSON.stringify(i.className) + '));', fall);
+        break;
+      case OP.ARRAYLENGTH: case OP.ATHROW:
       case OP.MONITORENTER: case OP.MONITOREXIT: fail(i); break;
 
       default:
@@ -279,6 +300,8 @@ function translate(method, opts) {
   const body = [];
   if (decls.length) body.push('var ' + decls.join(', ') + ';');
   body.push('var s = [], pc = 0;');
+  body.push('/* pops n operands and hands them back in source order */');
+  body.push('function POPN(n) { var out = new Array(n); for (var i = n - 1; i >= 0; i--) out[i] = s.pop(); return out; }');
   body.push('for (;;) {');
   body.push('    switch (pc) {');
   cases.forEach(([pc, lines]) => {

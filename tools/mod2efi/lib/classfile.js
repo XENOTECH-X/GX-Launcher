@@ -60,23 +60,24 @@ function decode(buf, start, len, pool) {
     if (size === undefined) { at++; continue; }
 
     if (size === -1) {                    // tableswitch / lookupswitch
-      at++;
-      const pad = (4 - (at % 4)) % 4;
-      at += pad;
-      let span;
+      at++;                               // opcode
+      const afterOp = at - start;
+      at += (4 - (afterOp % 4)) % 4;      // padding is relative to the code start
+      const defaultTarget = pc + buf.readInt32BE(at); at += 4;
+      const cases = [];
       if (op === 0xaa) {
-        at += 4;
         const low = buf.readInt32BE(at); at += 4;
         const high = buf.readInt32BE(at); at += 4;
-        span = 12 + (high - low + 1) * 4;
-        at += (high - low + 1) * 4;
+        for (let k = low; k <= high; k++) { cases.push([k, pc + buf.readInt32BE(at)]); at += 4; }
       } else {
-        at += 4;
         const n = buf.readInt32BE(at); at += 4;
-        span = 8 + n * 8;
-        at += n * 8;
+        for (let k = 0; k < n; k++) {
+          const key = buf.readInt32BE(at);
+          cases.push([key, pc + buf.readInt32BE(at + 4)]);
+          at += 8;
+        }
       }
-      out.push({ pc, op, size: span });
+      out.push({ pc, op, size: at - start - pc, defaultTarget, cases });
       continue;
     }
     if (size === -2) {                    // wide
