@@ -18,6 +18,7 @@ const { parse } = require('../../mod2efi/lib/classfile');
 const modjs = require('./mod');
 const mixins = require('./mixins');
 const spans = require('./spans');
+const page = require('../runtime/page');
 
 const isMc = n => /^net\.minecraft\./.test(n) || /^com\.mojang\./.test(n);
 const isFabric = n => /^net\.fabricmc\./.test(n);
@@ -116,7 +117,12 @@ function contract(files, opts = {}) {
 
   /* A call-site handler stops being out of reach when the client has a marked call that
    * matches its @At target. That is the whole point of the span sidecar: the handler is
-   * spliced into the source instead of intercepting a call that is already compiled. */
+   * spliced into the source instead of intercepting a call that is already compiled.
+   *
+   * A marked call is necessary but not enough, so the verdict comes from the page's own
+   * decision procedure (spliceVerdict) rather than from "a site matched". The difference is a
+   * handler Mixin would feed a local this mechanism does not have — counting it as honourable
+   * would make this report promise something the page refuses by name. */
   const spliced = [];
   if (spanSites) {
     for (const handler of mixinReport.handlers) {
@@ -124,9 +130,19 @@ function contract(files, opts = {}) {
       const sites = spans.findSites(spanSites, handler);
       if (!sites.length) continue;
       const wanted = Number(handler.ordinal) || 1;
-      handler.span = (sites[wanted - 1] || sites[0]).id;
+      const site = sites[wanted - 1] || sites[0];
+      handler.span = site.id;
+      const verdict = page.spliceVerdict(handler, site);
+      handler.splice = { ok: verdict.ok, why: verdict.why, mode: verdict.mode || null };
+      if (!verdict.ok) {
+        /* the page's reason, not "it matches a call site": a marked call is necessary, and the
+         * difference between the two sentences is the whole point of asking the page */
+        handler.why = verdict.why;
+        continue;
+      }
       handler.ok = true;
-      handler.why = `call site ${handler.span} is marked in the client`;
+      handler.mode = verdict.mode;
+      handler.why = verdict.why;
       spliced.push(handler.span);
     }
   }

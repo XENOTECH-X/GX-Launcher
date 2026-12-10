@@ -236,6 +236,49 @@ function spliceHandler(shape, body, site) {
 }
 
 /**
+ * Whether a handler can be installed at a site, and how.
+ *
+ * This is the single decision procedure: boot() installs by it, and the report uses it to say
+ * what a jar would get without emitting anything. Keeping one copy matters — a report that
+ * counts a handler as honourable when the page would refuse it is the same failure as a mod
+ * that loads and does nothing, one step earlier.
+ *
+ * `shape` is what spliceHandler needs to build the function; `why` is what a refusal is called.
+ */
+function spliceVerdict(handler, site, shapeOverride) {
+  if (MEMBER_ONLY.has(handler.injector)) {
+    return { ok: false, member: true, why: `@${handler.injector} is a member lookup, not a handler` };
+  }
+  if (handler.injector === 'Overwrite') {
+    return { ok: false, why: '@Overwrite replaces the whole method, and method bodies are not spliced' };
+  }
+  if (!SPLICEABLE.has(handler.injector)) {
+    return { ok: false, why: `@${handler.injector} rewrites something other than the call itself` };
+  }
+  if (!handler.callee) {
+    const at = handler.at && handler.at !== '*' ? `its injection point is ${handler.at} and names no call` : 'it names no call';
+    return { ok: false, why: `${at}, so there is no marked site to splice` };
+  }
+  if (!site) return { ok: false, why: `no marked call matches ${handler.callee}` };
+
+  const shape = shapeOverride
+    || callShape(handler.desc, countArgs(site), typesOf(site));
+  if (shape.reason) return { ok: false, why: shape.reason };
+
+  if (shape.mode === 'inject') {
+    const returnType = returnOf(site);
+    const returnable = shape.wantsCallback === 'returnable';
+    if (returnable && returnType === 'V') {
+      return { ok: false, why: 'a CallbackInfoReturnable needs a call that returns something, and this one is void' };
+    }
+    if (!returnable && returnType !== 'V') {
+      return { ok: false, why: `a CallbackInfo can only cancel a void call, and this one returns ${returnType}` };
+    }
+  }
+  return { ok: true, mode: shape.mode, shape, why: `call site ${site.id} is spliced (${shape.mode})` };
+}
+
+/**
  * Prepare a page.
  *
  * `mods` is a list of jar file maps (the same shape jar.read returns). Nothing here fetches:
@@ -285,37 +328,9 @@ function boot(options) {
     for (const handler of mixinReport.handlers) {
       /* a shadow is a member lookup, not a handler: it is not installed anywhere */
       if (MEMBER_ONLY.has(handler.injector)) continue;
-      if (!SPLICEABLE.has(handler.injector)) {
-        refused.push({
-          mod: prepared.mod.id,
-          reason: `${handler.mixin}.${handler.method || '?'}: @${handler.injector} rewrites something other than the call itself`
-        });
-        continue;
-      }
-      /* a handler whose injection point names no call cannot be spliced: there is no call site
-       * in it to splice. HEAD/RETURN/TAIL are the method itself, and a MixinExtras expression
-       * point names a value, not a callee — neither exists in the sidecar. */
-      if (!handler.callee) {
-        const what = handler.at && handler.at !== '*'
-          ? `its injection point is ${handler.at} and names no call`
-          : 'it names no call';
-        refused.push({
-          mod: prepared.mod.id,
-          reason: `${handler.mixin}.${handler.method || '?'}: ${what}, so there is no marked site to splice`
-        });
-        continue;
-      }
       const matches = spans.findSites(sites, handler);
-      if (!matches.length) {
-        refused.push({
-          mod: prepared.mod.id,
-          reason: `${handler.mixin}#${handler.method || handler.injector}: no marked call matches ${handler.callee || '(no target)'}`
-        });
-        continue;
-      }
-      const siteId = (matches[(Number(handler.ordinal) || 1) - 1] || matches[0]).id;
-      const site = sites.get(siteId);
-      const argCount = countArgs(site);
+      const siteId = matches.length ? (matches[(Number(handler.ordinal) || 1) - 1] || matches[0]).id : null;
+      const site = siteId === null ? null : sites.get(siteId);
 
       /* mixinReport names a mixin by its simple name; the package is in the config, and the
        * jar's own class list is the authority on what that adds up to */
@@ -324,27 +339,25 @@ function boot(options) {
         || prepared.classes.find(c => c.name.endsWith('/' + simple + '.class') || c.name.endsWith('/' + simple));
       const method = cls && ((handler.desc && cls.methods.find(m => m.name === handler.method && m.desc === handler.desc))
         || cls.methods.find(m => m.name === handlerMethodName(mixinReport, handler)));
-      const shape = method ? callShape(method.desc, argCount, typesOf(site)) : { reason: 'the handler method is not in the emitted class' };
-      if (!method || method.refused || !method.code || shape.reason) {
+      const verdict = spliceVerdict(handler, site);
+      if (!verdict.ok) {
+        refused.push({ mod: prepared.mod.id, reason: `${handler.mixin}.${handler.method || '?'}: ${verdict.why}` });
+        continue;
+      }
+      if (!method || method.refused || !method.code) {
         refused.push({
           mod: prepared.mod.id,
-          reason: `${handler.mixin}.${handler.method || '?'}: ${shape.reason || (method && method.refused) || (cls ? 'not translated' : 'the class is not in the jar')}`
+          reason: `${handler.mixin}.${handler.method || '?'}: ${(method && method.refused) || (method ? 'not translated' : (cls ? 'the handler method is not in the emitted class' : 'the class is not in the jar'))}`
         });
         continue;
       }
 
       const body = new Function('$c', `return (${method.code});`)(prepared.$c);
-      let splice;
-      try {
-        splice = spliceHandler(shape, body, site);
-      } catch (e) {
-        refused.push({ mod: prepared.mod.id, reason: `${handler.mixin}.${handler.method || '?'}: ${e.message}` });
-        continue;
-      }
-      hook.install(siteId, splice, { mod: prepared.mod.id, mixin: handler.mixin, injector: handler.injector });
+      hook.install(siteId, spliceHandler(verdict.shape, body, site),
+        { mod: prepared.mod.id, mixin: handler.mixin, injector: handler.injector });
       installed.push({
         mod: prepared.mod.id, site: siteId, mixin: handler.mixin, method: handler.method,
-        injector: handler.injector, mode: shape.mode, callee: site.callee
+        injector: handler.injector, mode: verdict.mode, callee: site.callee
       });
     }
 
@@ -410,5 +423,5 @@ function handlerMethodName(report, handler) {
 
 module.exports = {
   boot, callShape, typesOf, fills, paramsOf, countArgs, returnOf,
-  callbackInfo, defaultOf, spliceHandler
+  callbackInfo, defaultOf, spliceHandler, spliceVerdict, SPLICEABLE, MEMBER_ONLY
 };

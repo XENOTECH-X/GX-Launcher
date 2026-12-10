@@ -199,25 +199,42 @@ check('the sidecar covers the calls this jar asks for', nextId > 1, nextId - 1);
 check('the synthetic client is well formed', spans.check(clientText).ok === true, spans.check(clientText).spans);
 
 const after = contract.contract(modFiles, { spans: spans.fromTsv(sidecarText) });
-check('every handler that named a call is now resolved by a marked call',
-  after.spliced === withCallee && after.mixins.blocked === 3,
+
+/* A marked call is necessary and not sufficient. Of the four handlers that name a call, one
+ * has a signature the splice can fill — the @WrapOperation on I18n#get — and the rest ask for
+ * something a call site does not carry: a local (`GridLayout$RowHelper`, `LocalIntRef`), or
+ * an argument that is not the call's own. The count below is the page's verdict, not this
+ * test's opinion: contract.js asks page.spliceVerdict() the same question boot() does. */
+check('one handler of the four that name a call can be spliced, and is',
+  after.spliced === 1 && after.mixins.blocked === before.mixins.blocked - 1,
   `${after.spliced} spliced, ${after.mixins.blocked} still out of reach`);
-check('and each of them now carries the span it will be spliced at',
+check('and it is the @WrapOperation whose signature fits the call',
+  after.mixins.handlers.filter(h => h.ok && h.splice).map(h => h.method).join(',') === 'modifyModdedVersionString',
+  after.mixins.handlers.filter(h => h.ok && h.splice).map(h => h.method).join(','));
+check('every handler that named a call still carries the span it was matched to',
   after.mixins.handlers.filter(h => h.span).length === withCallee,
   after.mixins.handlers.filter(h => h.span).length);
-check('splicing rewrites exactly those spans in the client',
-  spans.rewrite(clientText, after.mixins.handlers.map(h => h.span).filter(Boolean)).rewritten.length === withCallee);
-check('the three that stay out of reach are the @Expression ones',
-  after.mixins.handlers.filter(h => !h.ok).every(h => /EXPRESSION/.test(h.at || '')),
-  after.mixins.handlers.filter(h => !h.ok).map(h => h.at).join(','));
+check('splicing rewrites the span of the one that can be spliced',
+  spans.rewrite(clientText, after.mixins.handlers.filter(h => h.ok && h.span).map(h => h.span)).rewritten.length === 1);
+check('the ones that stay out of reach say what did not line up',
+  after.mixins.handlers.filter(h => h.splice && !h.splice.ok).every(h => h.splice.why && h.splice.why.length > 20),
+  after.mixins.handlers.filter(h => h.splice && !h.splice.ok).map(h => h.splice.why).join(' | '));
+check('nothing that addresses a value rather than a call is spliced',
+  after.mixins.handlers.filter(h => h.ok && h.splice).every(h => h.callee && /WrapOperation|Redirect|Inject/.test(h.injector)),
+  after.mixins.handlers.filter(h => h.ok && h.splice).map(h => h.injector).join(','));
 check('the report says so', /by splicing a marked call/.test(contract.render(after)),
   contract.render(after).split('\n').find(l => l.startsWith('mixins:')));
 
 /* and nothing is claimed when the sidecar does not cover the jar */
-const partial = contract.contract(modFiles, { spans: spans.fromTsv(rows.slice(0, 2).join('\n')) });
-check('a sidecar that covers one call resolves one handler, and no more',
+const wrapRow = rows.filter(r => !r.startsWith('#')).pop();
+const partial = contract.contract(modFiles, { spans: spans.fromTsv(wrapRow) });
+check('a sidecar covering only the wrapper\'s call resolves only that handler',
   partial.spliced === 1 && partial.mixins.blocked === before.mixins.blocked - 1,
   `${partial.spliced} spliced`);
+const nothing = contract.contract(modFiles, { spans: spans.fromTsv(rows.slice(0, 2).join('\n')) });
+check('a sidecar covering calls whose handlers cannot be filled claims nothing',
+  nothing.spliced === 0 && nothing.mixins.blocked === before.mixins.blocked,
+  `${nothing.spliced} spliced`);
 
 console.log(ok ? `\nALL PASS (${n} checks)` : '\nFAILURES');
 process.exit(ok ? 0 : 1);

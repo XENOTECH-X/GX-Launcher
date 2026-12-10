@@ -81,21 +81,23 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
   reported before it runs, not after it half-works.
 - **Mixins are split, not refused.** There is no bytecode left to patch, so what a mixin asks
   for decides whether it can be honoured:
-  - `@Inject` at `HEAD` or `RETURN`, and `@Overwrite` — the target method is a JavaScript
-    function, so the loader can wrap it: run the handler with the same arguments, then call
-    through, or hand the computed value to a `CallbackInfoReturnable`. A JavaScript function has
-    one exit, and a `RETURN` injection has nothing left to run after the return, so wrapping is
-    equivalent to injecting at each `return`.
+  - `@WrapOperation` and `@Redirect` — the handler replaces *this call*. The build marked every
+    call it emitted, so the page splices the handler into that call's text before the client
+    runs; the receiver and the arguments are handed over as values, evaluated once.
+  - `@Inject` at an `INVOKE` with a `CallbackInfo` (or `CallbackInfoReturnable` when the call
+    returns something) — the handler runs *before* the call and `cancel()` skips it.
   - `@Shadow`, `@Accessor`, `@Invoker` — a field or method lookup through `names.json`. Nothing
-    to patch.
-  - `@Redirect`, `@ModifyArg`, `@ModifyVariable`, `@ModifyConstant`, `@WrapOperation`, and any
-    `@Inject` with `locals = true` — these address a *call site inside* a method that is already
-    compiled. Wrapping cannot reach it. A jar that needs one is refused by name, not faked.
+    to patch, and nothing to install.
+  - `@Inject` at `HEAD`/`RETURN`/`TAIL`, `@Overwrite`, `@ModifyArg`, `@ModifyVariable`,
+    `@ModifyConstant`, `@ModifyReceiver`, and a MixinExtras expression point that names no
+    callee — refused by name, because none of them addresses a call the sidecar knows about.
+    Method bodies are not spliced yet; the call inside them is.
 
   Measured on the mod this project started for, AppleSkin's `1.21.11-fabric` branch: its four
   client mixins are `@Inject` at `HEAD`/`RETURN` of `InGameHud#renderFood`,
   `InGameHud#renderHealthBar` and `ItemStack#getTooltip` — no `@Redirect`, no `locals`, no
-  call-site targets. That is the first group, not the second.
+  call-site targets. That is the group the splice does *not* cover yet, which is why the next
+  build hook is a method-level one rather than a handler-level one.
 
 ## Status
 
@@ -194,9 +196,10 @@ So the routes are:
 | **weave at build time** | `tools/eagler-modloader`: real Fabric Loader, real ASM, one client per mod set | 40-60 minutes, and the client is fixed |
 
 The second is the one worth building: it is the only route that is both general and
-free at runtime, it covers `@Redirect`, `@WrapOperation` and `@ModifyArg` because the
-handler goes where the expression is, and it reuses the same compiler-patching
-machinery `names/` already proved works. The third already exists and is the honest
+free at runtime, it reuses the same compiler-patching machinery `names/` already proved
+works, and what it covers is decided by the handler's signature rather than by wishful
+reading: a wrapper replaces the call, a `CallbackInfo` handler runs before it, and anything
+that addresses a different part of the expression is refused by name. The third already exists and is the honest
 answer for anything that must have real class transformation.
 
 `loader/hookpoints.js` produces the site list all three routes need:
@@ -229,6 +232,25 @@ which is `@WrapOperation`'s contract exactly: the receiver and the arguments are
 over as values, evaluated **once**, and the mixin decides whether to call the original.
 The closure is hoisted to the top of the script so a hot call site allocates nothing.
 
+The same splice carries the other contract. A handler whose last parameter is a
+`CallbackInfo` is an `@Inject` at that call: it runs first, and `cancel()` skips the call
+(answering the type's default, or the value a `CallbackInfoReturnable` was given). Handlers
+may ask for fewer values than the call offers — `(CallbackInfo ci)` alone is the commonest
+cancellable inject there is — so parameters are filled from the instance and then the
+arguments, in order, which is Mixin's by-type rule restricted to the values a call site
+actually has. References are compared by name except at position 0, where the handler's
+declared target class is the instance whatever the callee's declaring class says; that
+strictness is what stops `(CallbackInfo, RowHelper)` from being quietly fed a
+`LayoutElement`, and what makes the refusal say which types did not line up.
+
+`runtime/page.js` has one decision procedure, `spliceVerdict()`, and both the page and the
+report use it: `boot()` installs by it, `loader/contract.js` counts by it. A report that
+promises a site the page would refuse is the same failure as a mod that loads and does
+nothing, one step earlier. On Mod Menu with a covering sidecar that is **1 spliced of 8**
+handlers — the other call-site ones ask for a local (`GridLayout$RowHelper`,
+`LocalIntRef`), for the value a following instruction gets (a MixinExtras expression point),
+or replace an argument rather than the call.
+
 Two build hooks make this possible, both in TeaVM 0.13.1's AST backend:
 `StatementRenderer.visit(InvocationExpr)` says where a call's text begins and ends, and
 `MethodBodyRenderer.render(MethodNode, boolean)` says which method it belongs to
@@ -258,9 +280,16 @@ A value stack in an array is not the fastest translation and is not meant to be 
 the one that is provably the same program. Anything untranslatable throws `EmitRefused`
 with the opcode and pc; there are no silent fallbacks.
 
-Measured on Mod Menu 20.0.3: **497 of 532 methods (93%) translate**, and both mixin
-classes translate **completely** — 8 of 8 and 7 of 7. The 35 refusals are the long/double
-tail (17) and record accessors bootstrapped by `ObjectMethods` (9).
+Site ids are the *jar's*, not the class's, because `bind()` collects every class of a jar
+into one `$c`: two classes numbering from zero would both write `$c.s0` and one class's call
+would run the other's method. That bug lived here for a while, and only a jar with a second
+class that calls out could show it.
+
+Measured on Mod Menu 20.0.3: **526 of 532 methods (99%) translate**, and both mixin classes
+translate **completely** — 8 of 8 and 7 of 7. The 6 refusals are all 64-bit arithmetic
+(`lsub`, `i2l`, a `long` parameter), which is left out rather than truncated to 32 bits.
+Records translate too: `toString`/`hashCode`/`equals` come from the `ObjectMethods` bootstrap
+the compiler emits for them, and the printer is byte-identical to the JDK's.
 
 Two things in that 93% are worth naming, because they are not obvious:
 
