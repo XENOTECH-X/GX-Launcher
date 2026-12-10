@@ -48,14 +48,16 @@ jobs:
           git checkout -q FETCH_HEAD
           echo "workspace: $(git rev-parse --short HEAD)"
 
-      - name: Find teavm-core
+      - name: Find the Teavm jars
         run: |
           set -o pipefail
-          find "$PWD/workspace" -name 'teavm-core-*.jar' | tee /tmp/jars.txt
-          test -s /tmp/jars.txt || { echo "::error::no teavm-core jar in this workspace"; exit 1; }
+          find "$PWD/workspace" -name 'teavm-*.jar' | tee /tmp/jars.txt
+          test -s /tmp/jars.txt || { echo "::error::no teavm jars in this workspace"; exit 1; }
+          echo "teavm jars: $(wc -l < /tmp/jars.txt)"
           while read -r j; do
-            echo "--- $j"
-            unzip -l "$j" | grep -E 'AliasProvider|StatementRenderer|MethodBodyRenderer' || echo "  (none of the classes the patches need)"
+            echo "--- $(basename "$j")"
+            unzip -l "$j" | grep -E 'AliasProvider|StatementRenderer|MethodBodyRenderer|codegen/SourceWriter' \
+              | awk '{print "    " $4}' || echo "    (none of the classes the patches need)"
           done < /tmp/jars.txt
 
       - name: Get ASM
@@ -77,11 +79,12 @@ jobs:
       - name: Compile the recorders against this workspace's TeaVM
         run: |
           set -o pipefail
-          TEAVM="$(head -1 /tmp/jars.txt)"
-          if ! javac -nowarn -cp "$TEAVM:asm.jar" -d probe/tools \
+          TEAVM_CP="$(tr '\n' ':' < /tmp/jars.txt)"
+          echo "compiling against $(wc -l < /tmp/jars.txt) jars"
+          if ! javac -nowarn -cp "$TEAVM_CP:asm.jar" -d probe/tools \
               tools/fabricjs/names/Names.java tools/fabricjs/names/PatchTeaVMNames.java \
               tools/fabricjs/names/Spans.java tools/fabricjs/names/PatchTeaVMSpans.java 2>&1 | tee /tmp/javac.log; then
-            echo "::error::the recorders do not compile against $(basename "$TEAVM"): $(tail -2 /tmp/javac.log | tr '\n' ' ' | cut -c1-300)"
+            echo "::error::the recorders do not compile: $(grep -E 'error:' /tmp/javac.log | head -3 | tr '\n' ' ' | cut -c1-400)"
             exit 1
           fi
           find probe/tools -name '*.class' | sort
@@ -89,7 +92,9 @@ jobs:
       - name: Patch TeaVM in a copy of the jar
         run: |
           set -o pipefail
-          TEAVM="$(head -1 /tmp/jars.txt)"
+          TEAVM="$(while read -r j; do unzip -l "$j" | grep -q 'codegen/DefaultAliasProvider.class' && echo "$j" && break; done < /tmp/jars.txt)"
+          test -n "$TEAVM" || { echo "::error::no teavm jar carries the alias provider"; exit 1; }
+          echo "patching $(basename "$TEAVM")"
           cp "$TEAVM" /tmp/core.jar
           mkdir -p /tmp/work && cd /tmp/work
           unzip -o -q /tmp/core.jar 'org/teavm/backend/javascript/codegen/*AliasProvider.class' \

@@ -159,11 +159,18 @@ jobs:
 
       - name: Compile the recorders
         run: |
-          TEAVM="$(find "$PWD/workspace" -name 'teavm-core-*.jar' | head -1)"
-          test -n "$TEAVM" || { echo "no teavm-core jar in the workspace — wrong workspace?"; exit 1; }
-          javac -nowarn -cp "$TEAVM:asm.jar" -d names/tools \
-            tools/fabricjs/names/Names.java tools/fabricjs/names/PatchTeaVMNames.java \
-            tools/fabricjs/names/Spans.java tools/fabricjs/names/PatchTeaVMSpans.java
+          set -o pipefail
+          # every teavm jar, not just teavm-core: SourceWriter lives somewhere the compiler
+          # resolves and a -cp of one jar does not cover
+          TEAVM_CP="$(find "$PWD/workspace" -name 'teavm-*.jar' | tr '\n' ':')"
+          test -n "$TEAVM_CP" || { echo "::error::no teavm jars in the workspace — wrong workspace?"; exit 1; }
+          echo "classpath: $(echo "$TEAVM_CP" | tr ':' '\n' | wc -l) jars"
+          if ! javac -nowarn -cp "$TEAVM_CP:asm.jar" -d names/tools \
+              tools/fabricjs/names/Names.java tools/fabricjs/names/PatchTeaVMNames.java \
+              tools/fabricjs/names/Spans.java tools/fabricjs/names/PatchTeaVMSpans.java 2>&1 | tee /tmp/javac.log; then
+            echo "::error::the recorders do not compile: $(grep -E 'error:' /tmp/javac.log | head -3 | tr '\n' ' ' | cut -c1-400)"
+            exit 1
+          fi
           ls -R names/tools
 
       # The recorder goes inside teavm-core so it shares the toolchain's classloader; the two
@@ -171,9 +178,13 @@ jobs:
       # patched, because a workspace can carry more than one copy.
       - name: Patch TeaVM so it records names
         run: |
-          mapfile -t JARS < <(find "$PWD/workspace" -name 'teavm-core-*.jar')
-          test ${#JARS[@]} -gt 0 || { echo "no teavm-core jar"; exit 1; }
+          mapfile -t JARS < <(find "$PWD/workspace" -name 'teavm-*.jar')
+          test ${#JARS[@]} -gt 0 || { echo "no teavm jar"; exit 1; }
           for TEAVM in "${JARS[@]}"; do
+            if ! unzip -l "$TEAVM" | grep -q 'codegen/DefaultAliasProvider.class'; then
+              echo "$(basename "$TEAVM"): no alias provider, nothing to do"
+              continue
+            fi
             WORK="$RUNNER_TEMP/patch-$(basename "$TEAVM")"
             rm -rf "$WORK"; mkdir -p "$WORK"
             cp "$TEAVM" "$WORK/core.jar"
@@ -199,9 +210,13 @@ jobs:
       # the one that writes a call expression and the one that knows the enclosing method.
       - name: Patch TeaVM so it marks every call
         run: |
-          mapfile -t JARS < <(find "$PWD/workspace" -name 'teavm-core-*.jar')
-          test ${#JARS[@]} -gt 0 || { echo "no teavm-core jar"; exit 1; }
+          mapfile -t JARS < <(find "$PWD/workspace" -name 'teavm-*.jar')
+          test ${#JARS[@]} -gt 0 || { echo "no teavm jar"; exit 1; }
           for TEAVM in "${JARS[@]}"; do
+            if ! unzip -l "$TEAVM" | grep -q 'rendering/StatementRenderer.class'; then
+              echo "$(basename "$TEAVM"): no StatementRenderer, nothing to do"
+              continue
+            fi
             WORK="$RUNNER_TEMP/spans-$(basename "$TEAVM")"
             rm -rf "$WORK"; mkdir -p "$WORK"
             cp "$TEAVM" "$WORK/core.jar"

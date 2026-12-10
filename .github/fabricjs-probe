@@ -1,2 +1,4 @@
 
 Probe: 2026-12-10 — validate the patches without compiling the client.
+
+Probe 2: 2026-12-10 — the recorders compile against every teavm jar.

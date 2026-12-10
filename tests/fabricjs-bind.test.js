@@ -1,0 +1,173 @@
+/* Binding: an emitted jar's sites, joined to a client through names.json.
+ *
+ * The emitter emits `$c.s7(self, [a, b])` and a table saying s7 is
+ * `ItemStack.getCount()I`. These tests prove the join: the right method is called with the
+ * right arguments, and — the part that matters more — a symbol that cannot be bound is a
+ * named failure, never an `undefined` that a mod would call.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { Assembler, classFile } = require('../tools/fabricjs/loader/assemble');
+const bytecode = require('../tools/fabricjs/loader/bytecode');
+const emit = require('../tools/fabricjs/loader/emit');
+const jar = require('../tools/fabricjs/loader/jar');
+const bind = require('../tools/fabricjs/runtime/bind');
+
+let ok = true;
+let n = 0;
+function check(name, pass, detail) {
+  n++;
+  if (!pass) ok = false;
+  console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : '  [' + detail + ']'}`);
+}
+
+/* ---------------- a fixture that calls out twice ---------------- */
+
+const a = new Assembler({ maxLocals: 1, maxStack: 3 });
+a.newOp('demo/Item'); a.dup();
+a.iconst(1);
+a.op('invokespecial', { owner: 'demo/Item', name: '<init>', desc: '(I)V' });
+a.invokevirtual('demo/Item', 'getCount', '()I');
+a.invokestatic('demo/Util', 'twice', '(I)I');
+a.returnInt();
+const cls = bytecode.parse(classFile({ name: 'demo/Caller', methods: [{ name: 'call', desc: '()I', code: a }] }));
+const emitted = emit.emitClass(cls);
+
+const sitesOf = emitted.sites.map(s => `${s.kind} ${s.owner}.${s.name}${s.desc}`);
+
+/* a name table the way the build writes one, and a client that answers every alias */
+const names = {
+  classes: { 'demo.Item': 'a1', 'demo.Util': 'a2' },
+  staticMethods: { 'a2#twice(I)I': 'b7' },
+  instanceMethods: { 'getCount()I': 'c3' }
+};
+const calls = [];
+const client = {
+  staticMethod: (alias, name) => (alias === 'a2' && name === 'twice' ? x => { calls.push(['static', x]); return x * 2; } : null),
+  instanceMethod: (alias, name) => {
+    if (alias !== 'a1') return null;
+    if (name === 'getCount') return self => { calls.push(['getCount', self.n]); return self.n; };
+    if (name === '<init>') return (self, v) => { calls.push(['init', v]); self.n = v; };
+    return null;
+  },
+  newObject: alias => ({ $type: alias, n: 0 }),
+  isInstance: (value, alias) => value && value.$type === alias,
+  classRef: alias => alias
+};
+
+const bound = bind.bind({ classes: [emitted] }, { names, client, strict: false });
+check('every site in this fixture binds', bound.unbound.length === 0, JSON.stringify(bound.unbound[0] || null));
+
+/* the constructor is a site too, so it is bound by the same machinery */
+const initSite = emitted.sites.find(s => s.name === '<init>');
+check('a constructor is bound as an instance method',
+  initSite && Boolean(bound.$c[initSite.id]), initSite && initSite.kind);
+
+const fn = new Function('$c', `return (${emitted.methods[0].code});`)(bound.$c);
+const value = fn();
+check('the constructor is called with its argument, on the object alloc made',
+  calls[0] && calls[0][0] === 'init' && calls[0][1] === 1, JSON.stringify(calls[0]));
+check('the instance call sees the object the constructor filled in',
+  calls[1] && calls[1][0] === 'getCount' && calls[1][1] === 1, JSON.stringify(calls[1]));
+check('and the static call gets what the instance call returned', calls[2] && calls[2][0] === 'static' && calls[2][1] === 1,
+  JSON.stringify(calls[2]));
+check('the whole chain returns what the client computed', value === 2, value);
+
+/* ---------------- what a missing symbol looks like ---------------- */
+
+const emptyTable = { classes: {}, staticMethods: {}, instanceMethods: {} };
+let thrown = null;
+try {
+  bind.bind({ classes: [emitted] }, { names: emptyTable, client, strict: true });
+} catch (e) { thrown = e.message; }
+check('strict binding refuses, and names the symbol it could not bind',
+  thrown && /demo\/Item|<init>|demo.Item/.test(thrown) && /not in the name table/.test(thrown),
+  thrown && thrown.slice(0, 90));
+
+const soft = bind.bind({ classes: [emitted] }, { names: emptyTable, client, strict: false });
+check('lenient binding still lists every unbound site', soft.unbound.length === emitted.sites.length,
+  `${soft.unbound.length} of ${emitted.sites.length}`);
+let atCall = null;
+try { soft.$c[emitted.sites[0].id](null, []); } catch (e) { atCall = e.message; }
+check('and calling one fails with the symbol in the message, not "undefined is not a function"',
+  atCall && atCall.includes('demo/Item') && atCall.includes('not in the name table'), atCall && atCall.slice(0, 80));
+
+/* ---------------- fields ---------------- */
+
+const f = new Assembler({ maxLocals: 0, maxStack: 1 });
+f.getstatic('demo/Counters', 'hits', 'I');
+f.returnInt();
+const reader = emit.emitClass(bytecode.parse(classFile({
+  name: 'demo/Reader',
+  fields: [{ name: 'hits', desc: 'I', access: 0x0008 }],
+  methods: [{ name: 'hits', desc: '()I', code: f }]
+})));
+const fieldBound = bind.bind({ classes: [reader] }, {
+  names: { classes: { 'demo.Counters': 'a9' } },
+  client: { fieldGet: (alias, name) => (alias === 'a9' && name === 'hits' ? () => 5 : null) },
+  strict: true
+});
+const readHits = new Function('$c', `return (${reader.methods[0].code});`)(fieldBound.$c);
+check('a static field read goes through the binding', readHits() === 5, readHits());
+
+let fieldRefusal = null;
+try {
+  bind.bind({ classes: [reader] }, { names: { classes: {} }, client: {}, strict: true });
+} catch (e) { fieldRefusal = e.message; }
+check('an unreachable field is refused by name', fieldRefusal && /hits/.test(fieldRefusal), fieldRefusal && fieldRefusal.slice(0, 80));
+
+/* ---------------- the TeaVM adapter shape ---------------- */
+
+const namesForAdapter = {
+  classes: { 'demo.Thing': 'x1' },
+  staticMethods: { 'x1#make(I)I': 'y2' },
+  instanceMethods: { 'size()I': 'z3' },
+  staticFields: {},
+  instanceFields: {}
+};
+function X1() {}
+X1.y2 = function (n) { return n + 1; };
+X1.prototype.z3 = function () { return 7; };
+const global = { x1: X1 };
+const adapter = bind.teavm(global, namesForAdapter);
+check('the TeaVM adapter finds a static method by its alias', adapter.staticMethod('x1', 'make', '(I)I')(1) === 2);
+check('and an instance method on the prototype', adapter.instanceMethod('x1', 'size', '()I')(new X1()) === 7);
+check('and says null, not undefined, when a method is not there',
+  adapter.staticMethod('x1', 'nope', '()V') === null && adapter.instanceMethod('x1', 'nope', '()V') === null);
+
+/* ---------------- a real jar against a made-up client ---------------- */
+
+const files = jar.read(fs.readFileSync(path.join(__dirname, '../tools/eagler-modloader/mods/modmenu-20.0.3.jar')));
+const real = emit.emitJar(files);
+/** a client that answers every alias, and a table that names every symbol: the shape a
+ *  working build produces, so the check is about the join and not about the stub */
+const answering = {
+  staticMethod: () => () => null,
+  instanceMethod: () => () => null,
+  fieldGet: () => () => 0,
+  fieldSet: () => () => 0,
+  newObject: () => ({}),
+  isInstance: () => false,
+  classRef: a => a
+};
+const permissiveNames = new Proxy({}, {
+  get(target, key) {
+    if (key === 'format' || key === 'mc' || key === 'teavm' || key === 'source') return 1;
+    return new Proxy({}, { get: () => 'alias' });
+  }
+});
+const realBound = bind.bind(real, { names: permissiveNames, client: answering, strict: false });
+const siteCount = real.classes.reduce((k, c) => k + (c.sites || []).length + (c.fieldSites || []).length, 0);
+check('every site of a real jar binds when the client and the table both answer',
+  siteCount > 3000 && realBound.unbound.length === 0,
+  `${siteCount} sites, ${realBound.unbound.length} unbound`);
+
+const mixinTitle = real.classes.find(c => c.name.endsWith('mixin/MixinTitleScreen'));
+const mixinBound = bind.bind({ classes: [mixinTitle] }, { names: permissiveNames, client: answering, strict: true });
+check('and the mixin class binds every one of its sites',
+  mixinBound.unbound.length === 0 && Object.keys(mixinBound.$c).length > 20,
+  `${Object.keys(mixinBound.$c).length} bound`);
+
+console.log(ok ? `\nALL PASS (${n} checks)` : '\nFAILURES');
+process.exit(ok ? 0 : 1);
