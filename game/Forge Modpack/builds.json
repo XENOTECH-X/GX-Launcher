@@ -1,0 +1,41 @@
+{
+  "comment": [
+    "Builds the Forge Modpack client can boot, and the mods each one is known to ship.",
+    "The client's own list cannot be discovered from the build: Eaglercraft compiles the",
+    "modloader to WASM with class and mod names stripped (grepping EaglerCreate's EPW for",
+    "'cpw.mods.fml' or 'net.minecraftforge' returns nothing), so the list is declared here",
+    "and anything not in it can still be typed in by hand.",
+    "Mods are NOT loaded at runtime: a build only contains what it was compiled with.",
+    "The mod ids below come from EaglerModpack's README, which documents the same",
+    "window.eaglercraftXOpts.mods contract this client uses."
+  ],
+  "builds": [
+    {
+      "id": "eaglercreate-1.12.2",
+      "name": "EaglerCreate 1.12.2 (WASM)",
+      "note": "Forge 1.12.2 with the modloader ported in. Remote build, fetched once per launch.",
+      "local": ["../Forge 1.12.2/index.html"],
+      "remote": "https://raw.githubusercontent.com/radmanplays/EaglerCreate-BETA/main/Eaglercraft_1.12.2_WASM_Offline_Download.html",
+      "mods": [
+        { "id": "melonlib", "why": "library Create needs" },
+        { "id": "create",   "why": "Create" },
+        { "id": "jei",      "why": "Just Enough Items" },
+        { "id": "waila",    "why": "HWYLA" }
+      ]
+    },
+    {
+      "id": "forge-1.6.4",
+      "name": "Forge 1.6.4 (in this repo)",
+      "note": "Eagler Modpack WASM-GC. Its opt block has no mods key, so it loads all of its own.",
+      "local": ["../Forge 1.6.4/index.html"],
+      "mods": []
+    },
+    {
+      "id": "forge-1.0.0",
+      "name": "Forge 1.0.0 (in this repo)",
+      "note": "Eaglercraft 1.0 Forge WASM-GC.",
+      "local": ["../Forge 1.0.0/index.html"],
+      "mods": []
+    }
+  ]
+}

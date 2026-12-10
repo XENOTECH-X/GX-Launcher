@@ -7,88 +7,117 @@
 <style>
   html, body { margin: 0; height: 100%; background: #0d0f12; color: #e8e8ea;
                font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-  #menu { max-width: 640px; margin: 0 auto; padding: 32px 20px 40px; }
-  h1 { font-size: 24px; margin: 0 0 4px; }
-  .sub { color: #9aa0a6; font-size: 13px; margin-bottom: 22px; line-height: 1.5; }
-  .mods { display: grid; gap: 8px; margin: 0 0 18px; }
+  #menu { max-width: 660px; margin: 0 auto; padding: 30px 20px 44px; }
+  h1 { font-size: 23px; margin: 0 0 4px; }
+  .sub { color: #9aa0a6; font-size: 13px; margin-bottom: 20px; line-height: 1.55; }
+  label.head { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase;
+                color: #7d848c; margin: 20px 0 8px; }
+  select { width: 100%; padding: 10px 11px; background: #16191e; color: #e8e8ea;
+           border: 1px solid #23272e; border-radius: 8px; font-size: 13px; }
+  .modes { display: flex; gap: 8px; }
+  .mode { flex: 1; padding: 10px 12px; background: #16191e; border: 1px solid #23272e;
+          border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .mode.on { border-color: #4caf50; background: #17231a; }
+  .mode input { margin-right: 7px; accent-color: #4caf50; }
+  .mode small { display: block; color: #7d848c; margin-top: 4px; font-size: 11px; line-height: 1.4; }
+  .mods { display: grid; gap: 8px; margin-top: 8px; }
   .mod { display: flex; align-items: center; gap: 10px; padding: 10px 12px;
          background: #16191e; border: 1px solid #23272e; border-radius: 8px; }
   .mod input { width: 16px; height: 16px; accent-color: #4caf50; }
   .mod code { color: #9be39b; font-size: 12px; }
   .mod .why { color: #7d848c; font-size: 12px; margin-left: auto; }
-  .row { display: flex; gap: 8px; margin-bottom: 16px; }
+  .mods.off { opacity: .38; pointer-events: none; }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
   .row input { flex: 1; padding: 9px 11px; background: #16191e; color: #e8e8ea;
                border: 1px solid #23272e; border-radius: 8px; font-size: 13px; }
-  .row button, #play { padding: 9px 14px; border: 0; border-radius: 8px;
-                       background: #262b33; color: #e8e8ea; font-size: 13px; cursor: pointer; }
-  #play { background: #4caf50; color: #06120a; font-weight: 700; font-size: 15px;
-          padding: 13px 26px; width: 100%; }
+  .row button, #play { border: 0; border-radius: 8px; cursor: pointer; }
+  .row button { padding: 9px 14px; background: #262b33; color: #e8e8ea; font-size: 13px; }
+  #play { width: 100%; margin-top: 20px; padding: 13px 26px; background: #4caf50;
+          color: #06120a; font-weight: 700; font-size: 15px; }
   #play:disabled { background: #2a2f36; color: #6b7178; cursor: not-allowed; }
   #status { margin-top: 14px; font-size: 13px; color: #ffcc66; white-space: pre-wrap;
             line-height: 1.5; min-height: 20px; }
   #status.bad { color: #ff8a80; }
   #status.good { color: #9be39b; }
-  .hint { color: #7d848c; font-size: 12px; margin-top: 18px; line-height: 1.6; }
-  #host { position: fixed; inset: 0; display: none; }
-  #host iframe { border: 0; width: 100%; height: 100%; }
+  .hint { color: #6f767d; font-size: 12px; margin-top: 18px; line-height: 1.6; }
+  code { color: #9be39b; }
 </style>
 </head>
 <body>
 <div id="menu">
   <h1>Forge Modpack</h1>
   <div class="sub">
-    Pick the Forge mods, then Play. The list is handed to the build as
-    <code>window.eaglercraftXOpts.mods</code> before it boots — the same contract
-    EaglerModpack documents and the launcher hands over as <code>#mods=</code>.
+    The build is a Forge <em>client</em> — the modloader is compiled into it. Pick which of
+    its mods to load; the choice is handed over as <code>window.eaglercraftXOpts.mods</code>
+    before it boots.
+  </div>
+
+  <label class="head" for="build">Build</label>
+  <select id="build"></select>
+
+  <label class="head">Mods</label>
+  <div class="modes">
+    <label class="mode" data-mode="all">
+      <input type="radio" name="mode" value="all">All mods
+      <small>the build's default: no <code>mods</code> key at all</small>
+    </label>
+    <label class="mode" data-mode="subset">
+      <input type="radio" name="mode" value="subset">Only selected
+      <small>exactly the boxes below</small>
+    </label>
+    <label class="mode" data-mode="none">
+      <input type="radio" name="mode" value="none">None
+      <small><code>mods: []</code> — the modloader boots empty</small>
+    </label>
   </div>
 
   <div class="mods" id="mods"></div>
 
   <div class="row">
-    <input id="extra" placeholder="add a mod id (e.g. journeymap) and press Enter">
+    <input id="extra" placeholder="add a mod id and press Enter">
     <button id="add">Add</button>
   </div>
 
   <button id="play">Play</button>
   <div id="status"></div>
 
-  <div class="hint">
-    The build is looked up in this order: <code>?build=</code> in the URL, then
-    <code>game/Forge 1.12.2/index.html</code>, then <code>game/Forge 1.6.4/index.html</code>.
-    Nothing is uploaded anywhere: the build is fetched from this site and the mod
-    list is injected in the page.
+  <div class="hint" id="hint">
+    Mods cannot be added at runtime: a build only contains what it was compiled with.
+    An id the build does not ship is ignored by it.
   </div>
 </div>
-<div id="host"><iframe id="frame" allow="autoplay; fullscreen; gamepad"></iframe></div>
 
 <script src="./forge-modpack.js"></script>
 <script>
 (function () {
   'use strict';
-  var MODS = window.ForgeModpack;
+  var MP = window.ForgeModpack;
 
-  /* mods shipped by EaglerModpack 1.12.2 (its README lists these by id) plus the
-     few this loader has been told about */
-  var KNOWN = [
-    { id: 'melonlib', why: 'library Create needs' },
-    { id: 'create',   why: 'Create Legacy' },
-    { id: 'jei',      why: 'Just Enough Items' },
-    { id: 'waila',    why: "Here's What You're Looking At" }
-  ];
+  var BUILDS = [];
+  var chosen = {};
+  var mode = 'all';
+  var buildId = null;
+  var extraIds = [];
 
-  var CANDIDATES = ['../Forge 1.12.2/index.html', '../Forge 1.6.4/index.html',
-                    '../Forge 1.0.0/index.html'];
+  try {
+    var saved = JSON.parse(localStorage.getItem('potato_forge_state') || 'null');
+    if (saved) {
+      chosen = saved.chosen || {};
+      mode = saved.mode || 'all';
+      buildId = saved.buildId || null;
+      extraIds = saved.extraIds || [];
+    }
+  } catch (e) { }
 
   var params = new URLSearchParams(location.search);
-  var buildParam = params.get('build');
+  var buildOverride = params.get('build');
+  var hashSel = MP.modsFromHash(location.hash);
+  if (hashSel.mode !== 'all' || hashSel.mods.length) {
+    mode = hashSel.mode;
+    hashSel.mods.forEach(function (id) { chosen[id] = true; });
+  }
 
-  var chosen = {};
-  try {
-    var saved = JSON.parse(localStorage.getItem('potato_forge_mods') || 'null');
-    if (saved) saved.forEach(function (id) { chosen[id] = true; });
-  } catch (e) { }
-  MODS.modsFromHash(location.hash).forEach(function (id) { chosen[id] = true; });
-
+  var buildEl = document.getElementById('build');
   var modsEl = document.getElementById('mods');
   var statusEl = document.getElementById('status');
   var playEl = document.getElementById('play');
@@ -99,111 +128,168 @@
     try { console.log('[forge-modpack] ' + text); } catch (e) { }
   }
 
-  function render() {
+  function persist() {
+    try {
+      localStorage.setItem('potato_forge_state', JSON.stringify({
+        chosen: chosen, mode: mode, buildId: buildId, extraIds: extraIds
+      }));
+    } catch (e) { }
+  }
+
+  function currentBuild() {
+    return BUILDS.filter(function (b) { return b.id === buildId; })[0] || BUILDS[0] || null;
+  }
+
+  function knownMods() {
+    var b = currentBuild();
+    var list = (b && b.mods) || [];
+    extraIds.forEach(function (id) {
+      if (!list.some(function (m) { return m.id === id; })) list = list.concat([{ id: id, why: 'added' }]);
+    });
+    return list;
+  }
+
+  function renderBuilds() {
+    buildEl.innerHTML = '';
+    BUILDS.forEach(function (b) {
+      var o = document.createElement('option');
+      o.value = b.id;
+      o.textContent = b.name + (b.localMissing ? ' — needs download' : '');
+      if (b.id === buildId) o.selected = true;
+      buildEl.appendChild(o);
+    });
+  }
+
+  function renderModes() {
+    document.querySelectorAll('.mode').forEach(function (el) {
+      var on = el.getAttribute('data-mode') === mode;
+      el.classList.toggle('on', on);
+      var input = el.querySelector('input');
+      if (input) input.checked = on;
+    });
+    modsEl.classList.toggle('off', mode !== 'subset');
+  }
+
+  function renderMods() {
     modsEl.innerHTML = '';
-    KNOWN.forEach(function (mod) {
+    var list = knownMods();
+    if (!list.length) {
+      var p = document.createElement('div');
+      p.className = 'mod';
+      p.textContent = 'this build declares no mods — add ids by hand, or use All mods';
+      modsEl.appendChild(p);
+      return;
+    }
+    list.forEach(function (mod) {
       var label = document.createElement('label');
       label.className = 'mod';
       var box = document.createElement('input');
       box.type = 'checkbox';
       box.checked = !!chosen[mod.id];
       box.addEventListener('change', function () {
-        chosen[mod.id] = box.checked;
-        if (!box.checked) delete chosen[mod.id];
+        if (box.checked) chosen[mod.id] = true; else delete chosen[mod.id];
         persist();
       });
       var code = document.createElement('code');
       code.textContent = mod.id;
       var why = document.createElement('span');
       why.className = 'why';
-      why.textContent = mod.why;
-      label.appendChild(box);
-      label.appendChild(code);
-      label.appendChild(why);
-      modsEl.appendChild(label);
-    });
-    /* anything added by hand, or carried in by #mods= */
-    Object.keys(chosen).filter(function (id) {
-      return !KNOWN.some(function (k) { return k.id === id; });
-    }).forEach(function (id) {
-      var label = document.createElement('label');
-      label.className = 'mod';
-      var box = document.createElement('input');
-      box.type = 'checkbox';
-      box.checked = true;
-      box.addEventListener('change', function () {
-        delete chosen[id];
-        persist();
-        render();
-      });
-      var code = document.createElement('code');
-      code.textContent = id;
-      var why = document.createElement('span');
-      why.className = 'why';
-      why.textContent = 'added';
-      label.appendChild(box);
-      label.appendChild(code);
-      label.appendChild(why);
+      why.textContent = mod.why || '';
+      label.appendChild(box); label.appendChild(code); label.appendChild(why);
       modsEl.appendChild(label);
     });
   }
 
-  function persist() {
-    try { localStorage.setItem('potato_forge_mods', JSON.stringify(Object.keys(chosen))); } catch (e) { }
-  }
-
-  function selected() {
+  function selectedIds() {
     return Object.keys(chosen);
   }
 
+  document.querySelectorAll('.mode').forEach(function (el) {
+    el.addEventListener('click', function () {
+      mode = el.getAttribute('data-mode');
+      var input = el.querySelector('input');
+      if (input) input.checked = true;
+      renderModes();
+      persist();
+    });
+  });
+
+  buildEl.addEventListener('change', function () {
+    buildId = buildEl.value;
+    renderModes(); renderMods(); persist();
+    probeCurrentBuild();
+  });
+
   function addExtra() {
     var input = document.getElementById('extra');
-    var id = String(input.value || '').trim();
-    if (!id) return;
-    id.split(',').forEach(function (part) {
-      var clean = part.trim();
-      if (clean) chosen[clean] = true;
+    var raw = String(input.value || '').trim();
+    if (!raw) return;
+    raw.split(',').forEach(function (part) {
+      var id = part.trim();
+      if (!id) return;
+      chosen[id] = true;
+      if (extraIds.indexOf(id) === -1) extraIds.push(id);
     });
     input.value = '';
-    persist();
-    render();
+    if (mode === 'all') mode = 'subset';
+    renderModes(); renderMods(); persist();
   }
-
   document.getElementById('add').addEventListener('click', addExtra);
   document.getElementById('extra').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); addExtra(); }
   });
 
-  /* find the build without downloading 25 MB just to test that it is there */
-  function findBuild() {
-    if (buildParam) return Promise.resolve(buildParam);
-    var i = 0;
-    function attempt() {
-      if (i >= CANDIDATES.length) return Promise.reject(new Error('none of the builds are here'));
-      var url = CANDIDATES[i++];
-      return fetch(url, { method: 'HEAD' }).then(function (r) {
-        if (r.ok) return url;
-        return attempt();
-      }).catch(attempt);
-    }
-    return attempt();
+  /* ---------- finding the build ---------- */
+
+  function head(url) {
+    return fetch(url, { method: 'HEAD' }).then(function (r) { return r.ok ? url : null; })
+      .catch(function () { return null; });
+  }
+
+  function resolveBuild(b) {
+    if (buildOverride) return Promise.resolve(buildOverride);
+    var local = (b.local || []).slice();
+    return local.reduce(function (chain, url) {
+      return chain.then(function (found) { return found || head(url); });
+    }, Promise.resolve(null)).then(function (found) {
+      if (found) return found;
+      if (b.remote) return b.remote;
+      throw new Error('no copy of "' + b.name + '" is reachable');
+    });
+  }
+
+  function probeCurrentBuild() {
+    var b = currentBuild();
+    if (!b) { say('no builds are declared in builds.json', 'bad'); playEl.disabled = true; return; }
+    say('looking for ' + b.name + '…');
+    resolveBuild(b).then(function (url) {
+      b.resolved = url;
+      b.localMissing = !/^(\.\.?\/|\/)/.test(url) && !url.startsWith(location.origin);
+      renderBuilds();
+      say('build: ' + url, 'good');
+      playEl.disabled = false;
+    }).catch(function (err) {
+      say('cannot start: ' + err.message, 'bad');
+      playEl.disabled = true;
+    });
   }
 
   playEl.addEventListener('click', function () {
+    var b = currentBuild();
+    if (!b || !b.resolved) return;
     playEl.disabled = true;
-    say('looking for the build…');
-    findBuild().then(function (url) {
-      say('loading ' + url + ' …');
-      return fetch(url).then(function (r) {
-        if (!r.ok) throw new Error(url + ' answered ' + r.status);
-        return r.text();
-      });
+    say('downloading ' + b.resolved + '…');
+    fetch(b.resolved).then(function (r) {
+      if (!r.ok) throw new Error(b.resolved + ' answered ' + r.status);
+      return r.text();
     }).then(function (html) {
-      var mods = selected();
-      if (!mods.length) say('no mods selected — the build will use its own defaults', 'good');
-      var patched = MODS.injectMods(html, mods);
-      if (patched === html) throw new Error('the mod list was not injected (build refused?)');
-      say('booting with ' + (mods.length ? mods.join(', ') : 'defaults') + ' …', 'good');
+      var sel = mode === 'subset'
+        ? { mode: 'subset', mods: selectedIds() }
+        : { mode: mode, mods: [] };
+      var patched = MP.inject(html, sel);
+      say('booting ' + b.name + ' — ' + (sel.mode === 'subset'
+        ? (sel.mods.join(', ') || 'none')
+        : (sel.mode === 'none' ? 'no mods' : 'all mods')), 'good');
       document.open();
       document.write(patched);
       document.close();
@@ -211,17 +297,23 @@
     }).catch(function (err) {
       playEl.disabled = false;
       say('could not start: ' + err.message +
-        '\n\nDrop the modpack build in game/Forge 1.12.2/index.html ' +
-        '(EaglerModpack 1.12.2 releases as "Eaglercraft_1.12.2_WASM_Offline_Download.html"), ' +
-        'or pass ?build=<path to the html>.', 'bad');
+        '\n\nIf this is a CORS error the build is on a host that refuses cross-site fetches: ' +
+        'save the html as game/Forge 1.12.2/index.html and reload this page.', 'bad');
     });
   });
 
-  render();
-  findBuild().then(function (url) {
-    say('build: ' + url, 'good');
-  }).catch(function () {
-    say('no modpack build found yet — see the note below', 'bad');
+  /* ---------- boot ---------- */
+
+  fetch('./builds.json').then(function (r) { return r.json(); }).then(function (data) {
+    BUILDS = (data && data.builds) || [];
+    if (!BUILDS.length) throw new Error('builds.json declared nothing');
+    if (!buildId || !BUILDS.some(function (b) { return b.id === buildId; })) buildId = BUILDS[0].id;
+    renderBuilds(); renderModes(); renderMods();
+    probeCurrentBuild();
+    return null;
+  }).catch(function (err) {
+    say('could not read builds.json: ' + err.message, 'bad');
+    playEl.disabled = true;
   });
 })();
 </script>
