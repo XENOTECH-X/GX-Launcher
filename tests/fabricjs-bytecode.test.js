@@ -97,9 +97,11 @@ check('string constants are resolved to their text', strings.length > 0 && typeo
   strings[0] && strings[0].value.slice(0, 30));
 
 const wide = parsed.flatMap(c => c.methods).filter(m => m.code)
-  .flatMap(m => m.code.insns).filter(i => i.kind === 'wide');
-check('a long/double constant is marked as wide (it takes two slots)',
-  wide.length > 0 && typeof wide[0].value === 'number', wide[0] && wide[0].value);
+  .flatMap(m => m.code.insns).filter(i => i.kind === 'double' || i.kind === 'long');
+check('an eight-byte constant says which eight-byte type it is',
+  wide.length > 0 && wide.every(i => typeof i.value === 'number') &&
+    wide.some(i => i.kind === 'double') && wide.some(i => i.kind === 'long'),
+  `${wide.filter(i => i.kind === 'double').length} doubles, ${wide.filter(i => i.kind === 'long').length} longs`);
 
 /* ---------------- what the emitter has to cover, measured ---------------- */
 

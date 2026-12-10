@@ -295,6 +295,35 @@ none of it is needed to run the thing we actually want to run first. `invokedyna
 in the 41, because Mod Menu uses lambdas, so lambda metafactory has to be in the first cut
 rather than a later one.
 
+## The pipeline: a jar in, something that runs
+
+`runtime/index.js` is the spine — three jobs kept separate, in this order:
+
+```
+load(files, { client, names })   mod.js reads the mod, emit.js translates it, bind.js joins it
+run()                            the entrypoints are called, each handed an API object
+```
+
+`bind.js` is where the mod's Java meets the page's JavaScript, and the only place that
+knows about both. It takes `{kind, owner, name, desc}` from the emitter, the aliases from
+`names.json`, and a client adapter, and produces callables. Three rules hold it together:
+
+- **the jar's own classes bind to itself** — a mod's own methods and fields are JavaScript
+  properties on its own objects, not client symbols;
+- **`java.lang` is mapped, not stubbed** — `Object.<init>`, `equals`, `hashCode`,
+  `String.length`, `Integer.valueOf` and friends go to their JavaScript equivalents, because
+  otherwise no constructor could ever run;
+- **anything else that cannot be bound is a named refusal** — never an `undefined` a mod
+  would call. `strict` turns the first one into a thrown error naming the symbol.
+
+The API a mod is handed is deliberately small, and ours: `api.mod` (its own metadata),
+`api.log`, `api.events.on`, `api.client`. That is what a Fabric initialiser gets, minus the
+object model we cannot honestly provide yet.
+
+Tested end to end on an assembled mod — matching jar bytes, `fabric.mod.json` and all:
+read, translated, bound, constructed, initialised, its own field incremented, and its one
+call into the client arriving through the name table.
+
 ## Running it
 
 Dispatch **build-fabricjs** with the workspace repo and commit. `client_id` and `mc_version`

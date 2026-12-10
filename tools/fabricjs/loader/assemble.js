@@ -176,8 +176,9 @@ function assembleCode(assembler, pool) {
       case 'if_icmpeq': case 'if_icmpne': case 'if_icmplt': case 'if_icmpge': case 'if_icmpgt': case 'if_icmple':
         out.push(OP[name], ...u2(resolve(operands[0]) - pc));
         break;
-      case 'invokestatic': case 'invokevirtual': case 'invokespecial': case 'getstatic': case 'putstatic': {
-        const kind = name === 'getstatic' || name === 'putstatic' ? 'field' : 'method';
+      case 'invokestatic': case 'invokevirtual': case 'invokespecial':
+      case 'getstatic': case 'putstatic': case 'getfield': case 'putfield': {
+        const kind = name.startsWith('get') || name.startsWith('put') ? 'field' : 'method';
         out.push(OP[name], ...u2(pool.member(kind, operands[0].owner, operands[0].name, operands[0].desc)));
         break;
       }
@@ -206,7 +207,8 @@ function sizeOf(item) {
   const name = item.name;
   if (name === 'bipush' || name === 'ldc' || name === 'iload' || name === 'aload' || name === 'istore' || name === 'astore') return 2;
   if (name === 'sipush' || name === 'iinc' || name === 'new' || name === 'anewarray' || name === 'invokestatic' ||
-      name === 'invokevirtual' || name === 'invokespecial' || name === 'getstatic' || name === 'putstatic') return 3;
+      name === 'invokevirtual' || name === 'invokespecial' || name === 'getstatic' || name === 'putstatic' ||
+      name === 'getfield' || name === 'putfield') return 3;
   if (name === 'goto' || /^if/.test(name)) return 3;
   return 1;
 }

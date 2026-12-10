@@ -172,7 +172,9 @@ function decode(codeBuf, pool) {
         insn.index = index;
         if (entry.tag === 8) insn.value = utf8(pool, entry.value), insn.kind = 'string';
         else if (entry.tag === 7) insn.value = className(pool, index), insn.kind = 'class';
-        else insn.value = entry.value, insn.kind = entry.tag === 5 || entry.tag === 6 ? 'wide' : 'number';
+        else if (entry.tag === 5) insn.value = entry.value, insn.kind = 'long';
+        else if (entry.tag === 6) insn.value = entry.value, insn.kind = 'double';
+        else insn.value = entry.value, insn.kind = 'number';
         if (entry.tag === 15) insn.kind = 'handle';
       } else if (op === 0xb2 || op === 0xb3 || op === 0xb4 || op === 0xb5) {
         Object.assign(insn, memberRef(pool, r.u2()));

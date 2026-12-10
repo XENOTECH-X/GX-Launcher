@@ -173,8 +173,10 @@ function emitMethod(cls, method, ctx) {
           push(insn.name.slice(-1)); break;
         case 'fconst_0': case 'fconst_1': case 'fconst_2':
           push(insn.name.slice(-1)); break;
-        case 'lconst_0': case 'lconst_1': case 'dconst_0': case 'dconst_1':
-          failHere(`${insn.name} (long/double values)`); break;
+        case 'dconst_0': case 'dconst_1':
+          push(insn.name.slice(-1)); break;
+        case 'lconst_0': case 'lconst_1':
+          failHere(`${insn.name} — a Java long is 64 bits and a JavaScript number is not`); break;
         case 'bipush': case 'sipush': push(String(insn.value)); break;
         case 'ldc': case 'ldc_w': {
           if (insn.kind === 'string') push(JSON.stringify(insn.value));
@@ -183,23 +185,28 @@ function emitMethod(cls, method, ctx) {
           else failHere(`ldc of a ${insn.kind || 'unknown'} constant`);
           break;
         }
-        case 'ldc2_w': failHere('a long or double constant is two slots and is not translated yet'); break;
+        case 'ldc2_w':
+          if (insn.kind === 'double') push(String(insn.value));
+          else failHere('a long constant — 64 bits, and a JavaScript number is not');
+          break;
 
-        case 'iload': case 'fload': case 'aload': case 'lload': case 'dload': {
-          if (insn.name[0] === 'l' || insn.name[0] === 'd') failHere(`${insn.name} (long/double values)`);
+        case 'iload': case 'fload': case 'aload': case 'dload': {
           push(`L[${insn.index}]`);
           break;
         }
-        case 'istore': case 'fstore': case 'astore': case 'lstore': case 'dstore': {
-          if (insn.name[0] === 'l' || insn.name[0] === 'd') failHere(`${insn.name} (long/double values)`);
+        case 'lload': failHere('lload — a Java long is 64 bits and a JavaScript number is not'); break;
+        case 'istore': case 'fstore': case 'astore': case 'dstore': {
           out.push(`    L[${insn.index}] = S.pop();`);
           break;
         }
-        case 'lload_0': case 'lload_1': case 'lload_2': case 'lload_3':
+        case 'lstore': failHere('lstore — a Java long is 64 bits and a JavaScript number is not'); break;
         case 'dload_0': case 'dload_1': case 'dload_2': case 'dload_3':
-        case 'lstore_0': case 'lstore_1': case 'lstore_2': case 'lstore_3':
         case 'dstore_0': case 'dstore_1': case 'dstore_2': case 'dstore_3':
-          failHere(`${insn.name} (long/double values)`);
+          push(`L[${insn.name.slice(-1)}]`);
+          break;
+        case 'lload_0': case 'lload_1': case 'lload_2': case 'lload_3':
+        case 'lstore_0': case 'lstore_1': case 'lstore_2': case 'lstore_3':
+          failHere(`${insn.name} — a Java long is 64 bits and a JavaScript number is not`);
           break;
         default: {
           const short = /^(i|f|a)(load|store)_([0-3])$/.exec(insn.name);
@@ -216,6 +223,28 @@ function emitMethod(cls, method, ctx) {
             out.push(`    { var b = S.pop(), a = S.pop(); S.push(${bin[1] === 'div' || bin[1] === 'rem' ? `(a ${op} b) | 0` : `a ${op} b`}); }`);
             break;
           }
+          const dbin = /^d(add|sub|mul|div|rem)$/.exec(insn.name);
+          if (dbin) {
+            const op = { add: '+', sub: '-', mul: '*', div: '/', rem: '%' }[dbin[1]];
+            out.push(`    { var b = S.pop(), a = S.pop(); S.push(a ${op} b); }`);
+            break;
+          }
+          if (insn.name === 'dneg') { out.push('    S.push(-S.pop());'); break; }
+          if (insn.name === 'dcmpg' || insn.name === 'dcmpl') {
+            // NaN compares as 1 for dcmpg and -1 for dcmpl, which is the only difference
+            const nan = insn.name === 'dcmpg' ? 1 : -1;
+            out.push(`    { var b = S.pop(), a = S.pop(); S.push(a > b ? 1 : a < b ? -1 : (a === b ? 0 : ${nan})); }`);
+            break;
+          }
+          if (insn.name === 'i2d' || insn.name === 'f2d') { break; }
+          if (insn.name === 'fcmpl' || insn.name === 'fcmpg') {
+            const nan = insn.name === 'fcmpg' ? 1 : -1;
+            out.push(`    { var b = S.pop(), a = S.pop(); S.push(a > b ? 1 : a < b ? -1 : (a === b ? 0 : ${nan})); }`);
+            break;
+          }
+          if (insn.name === 'd2i') { out.push('    S.push(S.pop() | 0);'); break; }
+          if (insn.name === 'd2f') { break; }
+          if (insn.name === 'dreturn') { out.push('    return S.pop();'); break; }
           const fbin = /^f(add|sub|mul|div)$/.exec(insn.name);
           if (fbin) {
             const op = { add: '+', sub: '-', mul: '*', div: '/' }[fbin[1]];
@@ -231,7 +260,7 @@ function emitMethod(cls, method, ctx) {
           if (insn.name === 'i2s') { out.push(`    S.push((S.pop() << 16) >> 16);`); break; }
 
           if (insn.name === 'pop') { out.push('    S.pop();'); break; }
-          if (insn.name === 'pop2') { failHere('pop2 (long/double values, or a two-slot pop)'); break; }
+          if (insn.name === 'pop2') { failHere('pop2 — it pops two ints or one long, and which is a type question this emitter does not answer'); break; }
           if (insn.name === 'dup') { out.push('    S.push(S[S.length - 1]);'); break; }
           if (insn.name === 'swap') { out.push('    { var b = S.pop(), a = S.pop(); S.push(b); S.push(a); }'); break; }
           if (insn.name === 'dup_x1') {
@@ -276,7 +305,7 @@ function emitMethod(cls, method, ctx) {
             break;
           }
           if (insn.name === 'return') { out.push('    return undefined;'); break; }
-          if (insn.name === 'lreturn' || insn.name === 'dreturn') { failHere(`${insn.name} (long/double)`); break; }
+          if (insn.name === 'lreturn') { failHere('lreturn — a Java long is 64 bits and a JavaScript number is not'); break; }
           if (insn.name === 'athrow') { out.push('    throw S.pop();'); break; }
 
           if (insn.name === 'invokedynamic') {
@@ -292,7 +321,7 @@ function emitMethod(cls, method, ctx) {
               const recipe = (bs.args || []).find(a => a && a.kind === 'value' && typeof a.value === 'string');
               const constants = (bs.args || []).filter(a => a && a.kind === 'value' && typeof a.value === 'string').slice(1);
               const values = parseDesc(insn.refDesc).args;
-              if (values.some(a => a.slots === 2)) { failHere('a string concatenation of a long or a double'); break; }
+              if (values.some(a => a.text === 'J')) { failHere('a string concatenation of a Java long'); break; }
               const names = [];
               for (let i = values.length - 1; i >= 0; i--) { out.push(`    var c${i} = S.pop();`); names.unshift(`c${i}`); }
               if (!recipe) {
@@ -315,7 +344,7 @@ function emitMethod(cls, method, ctx) {
               break;
             }
             const captured = parseDesc(insn.refDesc).args;
-            if (captured.some(a => a.slots === 2)) { failHere('a lambda capturing a long or a double'); break; }
+            if (captured.some(a => a.text === 'J')) { failHere('a lambda capturing a Java long'); break; }
             const id = ctx.siteOf({
               kind: 'lambda', owner: impl.owner, name: impl.name, desc: impl.desc,
               sam: sam ? sam.desc : null, captures: captured.map(a => a.text)
@@ -328,7 +357,8 @@ function emitMethod(cls, method, ctx) {
 
           if (/^invoke/.test(insn.name)) {
             const { args } = parseDesc(insn.refDesc);
-            if (args.some(a => a.slots === 2)) { failHere(`${insn.name} ${insn.refDesc} takes a long or a double`); break; }
+            /* a double is one JavaScript value and fits; a long is 64 bits and does not */
+            if (args.some(a => a.text === 'J')) { failHere(`${insn.name} ${insn.refDesc} takes a Java long`); break; }
             const id = site(insn.name.replace('invoke', ''));
             const values = [];
             for (let i = args.length - 1; i >= 0; i--) { out.push(`    var a${i} = S.pop();`); values.unshift(`a${i}`); }

@@ -24,6 +24,36 @@
  * never gets an `undefined` where a method should be.
  */
 
+/**
+ * The handful of java.lang methods every class uses and no client needs to provide.
+ *
+ * A constructor's first instruction is `super.<init>()`; if that cannot bind, no object can
+ * ever be made. These are not stubs standing in for the client — they are the parts of Java
+ * that map onto JavaScript itself, and they are listed here so the mapping is visible.
+ */
+const JAVA = {
+  'java.lang.Object.<init>()V': { call: () => undefined },
+  'java.lang.Object.equals(Ljava/lang/Object;)Z': { call: (self, other) => self === other },
+  'java.lang.Object.hashCode()I': { call: self => (self && self.__hash) || 0 },
+  'java.lang.Object.toString()Ljava/lang/String;': { call: self => String(self) },
+  'java.lang.Object.getClass()Ljava/lang/Class;': { call: self => self && self.$class },
+  'java.lang.String.length()I': { call: self => String(self).length },
+  'java.lang.String.equals(Ljava/lang/Object;)Z': { call: (self, other) => String(self) === String(other) },
+  'java.lang.String.hashCode()I': { call: self => { let h = 0; const t = String(self); for (let i = 0; i < t.length; i++) h = (31 * h + t.charCodeAt(i)) | 0; return h; } },
+  'java.lang.String.toString()Ljava/lang/String;': { call: self => String(self) },
+  'java.lang.String.charAt(I)C': { call: (self, i) => String(self).charCodeAt(i) },
+  'java.lang.String.isEmpty()Z': { call: self => String(self).length === 0 },
+  'java.lang.Integer.valueOf(I)Ljava/lang/Integer;': { call: (self, n) => n | 0 },
+  'java.lang.Integer.intValue()I': { call: self => self | 0 },
+  'java.lang.Double.valueOf(D)Ljava/lang/Double;': { call: (self, d) => d },
+  'java.lang.Double.intValue()I': { call: self => self | 0 },
+  'java.lang.Boolean.valueOf(Z)Ljava/lang/Boolean;': { call: (self, b) => Boolean(b) },
+  'java.lang.Boolean.booleanValue()Z': { call: self => Boolean(self) },
+  'java.lang.Math.max(II)I': { call: (self, a, b) => Math.max(a, b) },
+  'java.lang.Math.min(II)I': { call: (self, a, b) => Math.min(a, b) },
+  'java.lang.Math.abs(I)I': { call: (self, a) => Math.abs(a) }
+};
+
 /** the tables names.json provides, with the key shapes the build writes */
 function lookupKeys(site) {
   const owner = String(site.owner || '').replace(/\//g, '.');
@@ -41,8 +71,20 @@ function lookupKeys(site) {
  * Resolve one site against a name table and an adapter. Returns {call, reason} — a callable
  * or a named reason it could not be built. Never returns undefined silently.
  */
-function resolveSite(site, { names, client }) {
+function resolveSite(site, { names, client, own }) {
   const keys = lookupKeys(site);
+  const java = JAVA[`${keys.owner}.${keys.method}`];
+  if (java) return java;
+  if (own && own.has(keys.owner)) {
+    // the jar's own classes are JavaScript objects, so their calls are property lookups
+    // emitted methods take the receiver as the first argument (it lands in local 0), so it
+    // is passed both ways: as `this` and as arguments[0]
+    return { call: (self, args) => {
+      const fn = self && self[site.name];
+      if (typeof fn !== 'function') throw new Error(`fabricjs: ${keys.owner}.${site.name} is not a method on the object`);
+      return fn.call(self, self, ...(args || []));
+    } };
+  }
   const alias = names.classes && names.classes[keys.owner];
   if (!alias) return { reason: `class ${keys.owner} is not in the name table` };
 
@@ -68,8 +110,15 @@ function resolveSite(site, { names, client }) {
   return { reason: `unknown call kind ${site.kind}` };
 }
 
-function resolveField(site, { names, client }) {
+function resolveField(site, { names, client, own }) {
   const keys = lookupKeys(site);
+  const java = JAVA[`${keys.owner}.${keys.method}`];
+  if (java) return java;
+  if (own && own.has(keys.owner)) {
+    return { call: (self, ...values) => (values.length
+      ? (self[site.name] = values[0], values[0])
+      : self[site.name]) };
+  }
   const alias = names.classes && names.classes[keys.owner];
   if (!alias) return { reason: `class ${keys.owner} is not in the name table` };
 
@@ -97,6 +146,8 @@ function resolveField(site, { names, client }) {
 function bind(emitted, { names, client, strict = true }) {
   const unbound = [];
   const bound = {};
+  // the jar's own classes are ours: their calls and fields are JavaScript properties
+  const own = new Set((emitted.classes || [emitted]).map(c => String(c.name).replace(/\//g, '.')));
 
   const take = (site, resolved) => {
     if (resolved.reason) {
@@ -109,8 +160,8 @@ function bind(emitted, { names, client, strict = true }) {
   };
 
   for (const cls of emitted.classes || [emitted]) {
-    (cls.sites || []).forEach(site => take(site, resolveSite(site, { names, client })));
-    (cls.fieldSites || []).forEach(site => take(site, resolveField(site, { names, client })));
+    (cls.sites || []).forEach(site => take(site, resolveSite(site, { names, client, own })));
+    (cls.fieldSites || []).forEach(site => take(site, resolveField(site, { names, client, own })));
   }
 
   if (strict && unbound.length) {
