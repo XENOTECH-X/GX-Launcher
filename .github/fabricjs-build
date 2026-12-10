@@ -6,3 +6,5 @@ same reason build-client.yml starts on a push. A push that touches this file run
 build-fabricjs.yml with every input at its default (pinned 26.2 workspace, client 26.2-fabricjs).
 
 First run: 2026-12-10
+
+Spans: 2026-12-10 — build a client whose calls are marked.
