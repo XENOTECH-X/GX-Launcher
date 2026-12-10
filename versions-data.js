@@ -138,6 +138,7 @@ const CLIENT_CATALOG = [
   { id: 'Larp Client 1.12.2',        name: 'Larp Client',             tag: '1.12.2-u2',         wasm: true , group: 'clients' },
   { id: 'Eaglerforge',               name: 'Eaglerforge',             tag: '1.8.8-u31',         wasm: false, group: 'clients' },
   { id: 'The Broken Script 1.8.8',   name: 'The Broken Script',       tag: '1.8.8-u53',         wasm: false, group: 'clients' },
+  { id: 'Forge Modpack',             name: 'Forge Modpack',           tag: 'mods',              wasm: true , group: 'clients' },
   { id: 'Forge 1.6.4',               name: 'Forge 1.6.4',             tag: '',                  wasm: false, group: 'clients' },
   { id: 'Forge 1.0.0',               name: 'Forge 1.0.0',             tag: '',                  wasm: true , group: 'clients' },
   { id: 'Modern Client',             name: 'Modern Client (1.12.2-u2) WASM', tag: '',                  wasm: true , group: 'clients' },
