@@ -125,5 +125,17 @@ check('nothing in this folder is refused', survey.summary(rows).refused === 0);
 check('the rendered survey states the handler split', /1 honourable \(13%\)/.test(survey.render(rows)),
   survey.render(rows).split('\n').pop());
 
+/* ---------------- hook points: what a build would have to instrument ---------------- */
+const hooks = require('../tools/fabricjs/loader/hookpoints');
+const siteList = hooks.sitesOf(MODMENU);
+check('every handler that cannot be honoured becomes a hook point', siteList.length === mix.blocked, siteList.length);
+check('a hook point names the method and the callee it patches',
+  siteList.every(s => s.owner && s.method) && siteList.some(s => /^(L|net\/)/.test(s.callee) || s.callee === ''),
+  siteList[0] && `${siteList[0].method} <- ${siteList[0].callee.slice(0, 40)}`);
+check('honourable handlers are not hook points', !siteList.some(s => s.injector === 'Shadow'));
+const built = hooks.build([MODMENU]);
+check('the set is deduplicated by site', built.summary.handlers === mix.blocked && built.summary.sites <= mix.blocked,
+  JSON.stringify(built.summary));
+
 console.log(ok ? '\nALL PASS' : '\nFAILURES');
 process.exit(ok ? 0 : 1);

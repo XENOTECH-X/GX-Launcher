@@ -31,6 +31,24 @@ function ann(list, name) {
   return (list || []).find(a => simple(a.type) === name) || null;
 }
 
+/** which method of the target class the handler patches: `method = "render"` or `method = {"a","b"}` */
+function methodName(annotation) {
+  const v = annotation.values && annotation.values.method;
+  const first = Array.isArray(v) ? v[0] : v;
+  return first ? String(first).split('(')[0].split(';')[0].trim() : '';
+}
+
+/** the callee an @At points at: `target = "Lfoo;bar()V"`, or '' for HEAD/RETURN */
+function calleeOf(annotation) {
+  const at = annotation.values && annotation.values.at;
+  const list = Array.isArray(at) ? at : at ? [at] : [];
+  for (const entry of list) {
+    const v = (entry && entry.annotation && entry.annotation.values) || {};
+    if (v.target) return String(v.target);
+  }
+  return '';
+}
+
 /** `@At` sits in an array (a mixin may declare several), each an {annotation:{values}} wrapper. */
 function pointOf(inject) {
   const at = inject.values && inject.values.at;
@@ -55,6 +73,7 @@ function classifyMethod(method) {
       const ok = name === 'Overwrite' || (OK_POINTS.has(at) && !locals && !printable);
       found.push({
         injector: name, at: at || '*', ok,
+        target: methodName(a), callee: calleeOf(a),
         why: ok ? (name === 'Overwrite' ? 'body is replaced' : `wraps at ${at}`)
           : locals ? 'asks for the target method\'s locals, which do not exist once compiled'
             : printable ? 'asks to print the target method\'s bytecode'
@@ -64,7 +83,11 @@ function classifyMethod(method) {
     } else if (MEMBER.has(name)) {
       found.push({ injector: name, at: '', ok: true, why: 'member lookup through the name table' });
     } else if (CALLSITE.has(name)) {
-      found.push({ injector: name, at: '', ok: false, why: 'rewrites a call site inside a compiled method' });
+      found.push({
+        injector: name, at: '', ok: false,
+        target: methodName(a), callee: calleeOf(a),
+        why: 'rewrites a call site inside a compiled method'
+      });
     }
   });
   return found;
@@ -138,4 +161,4 @@ function read(files, configs) {
   return report;
 }
 
-module.exports = { read, classifyMethod, OK_POINTS };
+module.exports = { read, classifyMethod, OK_POINTS, methodName, calleeOf };

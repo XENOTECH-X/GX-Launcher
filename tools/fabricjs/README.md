@@ -174,6 +174,39 @@ MixinExtras expressions are the idiomatic choice now, which is worse for us than
 `@ModifyArg` can sink a jar that is otherwise fully wrappable, which is why the per-jar
 verdict is the number that matters and a percentage of the catalogue is not.
 
+## Three ways around a call site
+
+A call-site mixin asks for something a wrapper cannot reach: *this* invocation, inside
+a method that is already compiled. There is no clever shortcut, and it is worth having
+the numbers that say so, because the obvious idea — pre-hook the targets mods use —
+does not survive measurement:
+
+- **The tail dominates.** 345 handlers name 288 distinct targets; the top 20 cover 16%.
+- **A hook point is one handler.** Across 45 jars: 393 call-site handlers, 372 distinct
+  hook points, 1.06 handlers per site. A hook set is a catalogue of mods, not a shortcut.
+
+So the routes are:
+
+| route | how | cost |
+|---|---|---|
+| **blanket trampolines** | compile every invocation in the game through a dispatcher that can be patched | a dispatch on hot paths — measurable in FPS, likely too much |
+| **rewrite before it runs** | build emits instruction spans (`/*@1234*/`); the page splices the handler into the JavaScript text, then evaluates it | bundle size + about a second of parse; no runtime cost, and it is exact |
+| **weave at build time** | `tools/eagler-modloader`: real Fabric Loader, real ASM, one client per mod set | 40-60 minutes, and the client is fixed |
+
+The second is the one worth building: it is the only route that is both general and
+free at runtime, it covers `@Redirect`, `@WrapOperation` and `@ModifyArg` because the
+handler goes where the expression is, and it reuses the same compiler-patching
+machinery `names/` already proved works. The third already exists and is the honest
+answer for anything that must have real class transformation.
+
+`loader/hookpoints.js` produces the site list all three routes need:
+
+```
+$ node tools/fabricjs/loader/hookpoints.js <folder-of-jars> -o hooks.json
+45 jars -> 393 handlers a compiled client cannot honour
+372 distinct hook points across 172 classes (1.06 handlers per site)
+```
+
 ## Running it
 
 Dispatch **build-fabricjs** with the workspace repo and commit. `client_id` and `mc_version`
