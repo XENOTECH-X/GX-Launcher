@@ -45,6 +45,10 @@ const OP = {
   INVOKEVIRTUAL: 0xb6, INVOKESPECIAL: 0xb7, INVOKESTATIC: 0xb8, INVOKEINTERFACE: 0xb9,
   INVOKEDYNAMIC: 0xba, NEW: 0xbb, NEWARRAY: 0xbc, ANEWARRAY: 0xbd, ARRAYLENGTH: 0xbe,
   ATHROW: 0xbf, CHECKCAST: 0xc0, INSTANCEOF: 0xc1,
+  IALOAD: 0x2e, LALOAD: 0x2f, FALOAD: 0x30, DALOAD: 0x31, AALOAD: 0x32,
+  BALOAD: 0x33, CALOAD: 0x34, SALOAD: 0x35,
+  IASTORE: 0x4f, LASTORE: 0x50, FASTORE: 0x51, DASTORE: 0x52, AASTORE: 0x53,
+  BASTORE: 0x54, CASTORE: 0x55, SASTORE: 0x56,
   MONITORENTER: 0xc2, MONITOREXIT: 0xc3, MULTIANEWARRAY: 0xc5,
   IFNULL: 0xc6, IFNONNULL: 0xc7
 };
@@ -258,14 +262,52 @@ function translate(method, opts) {
       case OP.NEW:
         L.push('s.push(NEWMARK(' + JSON.stringify(i.className) + '));', fall);
         break;
-      case OP.NEWARRAY: case OP.ANEWARRAY: case OP.MULTIANEWARRAY: fail(i); break;
+      case OP.NEWARRAY:
+        L.push('s.push(NEWARRAY(s.pop()));', fall);              // zero-filled, like Java
+        break;
+      case OP.ANEWARRAY:
+        L.push('s.push(NEWARRAY(s.pop(), null));', fall);        // null-filled
+        break;
+      case OP.MULTIANEWARRAY:
+        if ((i.dims || 1) === 1) L.push('s.push(NEWARRAY(s.pop(), null));', fall);
+        else fail(i, 'a multi-dimensional array');
+        break;
       case OP.INSTANCEOF:
         L.push('s.push(INSTANCEOF(s.pop(), ' + JSON.stringify(i.className) + '));', fall);
         break;
-      case OP.ARRAYLENGTH: case OP.ATHROW:
+      case OP.ARRAYLENGTH: L.push('s.push(s.pop().length | 0);', fall); break;
+      /* array element loads: [array, index] on the stack, index on top */
+      case OP.IALOAD: case OP.LALOAD: case OP.FALOAD: case OP.DALOAD: case OP.AALOAD:
+        L.push('{ var $i = s.pop(), $a = s.pop(); s.push($a[$i | 0]); }', fall); break;
+      case OP.BALOAD:                                        // byte, sign-extended
+        L.push('{ var $i = s.pop(), $a = s.pop(); s.push((($a[$i | 0] << 24) >> 24) | 0); }', fall); break;
+      case OP.CALOAD:
+        L.push('{ var $i = s.pop(), $a = s.pop(); s.push($a[$i | 0] & 0xffff); }', fall); break;
+      case OP.SALOAD:
+        L.push('{ var $i = s.pop(), $a = s.pop(); s.push(($a[$i | 0] << 16) >> 16); }', fall); break;
+      case OP.IASTORE: case OP.LASTORE: case OP.FASTORE: case OP.DASTORE: case OP.AASTORE:
+        L.push('{ var $v = s.pop(), $i = s.pop(), $a = s.pop(); $a[$i | 0] = $v; }', fall); break;
+      case OP.BASTORE:
+        L.push('{ var $v = s.pop(), $i = s.pop(), $a = s.pop(); $a[$i | 0] = ($v << 24) >> 24; }', fall); break;
+      case OP.CASTORE:
+        L.push('{ var $v = s.pop(), $i = s.pop(), $a = s.pop(); $a[$i | 0] = $v & 0xffff; }', fall); break;
+      case OP.SASTORE:
+        L.push('{ var $v = s.pop(), $i = s.pop(), $a = s.pop(); $a[$i | 0] = ($v << 16) >> 16; }', fall); break;
+
+      case OP.ATHROW:
       case OP.MONITORENTER: case OP.MONITOREXIT: fail(i); break;
 
       default:
+        if (op === 0xc4) {                                    // wide <op> <u2 slot>
+          const inner = i.next;
+          const slot = 'l' + i.index;
+          if (inner === 0x84) { L.push(slot + ' = (' + slot + ' | 0) + ' + Number(i.value || 0) + ';', fall); break; }
+          if (inner >= 0x15 && inner <= 0x19) { L.push('s.push(' + slot + ');', fall); break; }
+          if (inner >= 0x36 && inner <= 0x3a) { L.push(slot + ' = s.pop();', fall); break; }
+          if (inner === 0xa9) { fail(i, 'a subroutine return'); break; }
+          fail(i);
+          break;
+        }
         /* the short forms of the load/store family */
         if (op >= OP.ILOAD_0 && op < OP.ILOAD_0 + 4) { L.push('s.push(' + local(op - OP.ILOAD_0) + ');', fall); break; }
         if (op >= OP.LLOAD_0 && op < OP.LLOAD_0 + 4) { L.push('s.push(' + local(op - OP.LLOAD_0) + ');', fall); break; }

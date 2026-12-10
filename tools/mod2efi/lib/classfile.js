@@ -83,7 +83,9 @@ function decode(buf, start, len, pool) {
     if (size === -2) {                    // wide
       const next = buf[at + 1];
       const span = next === 0x84 ? 6 : 4;
-      out.push({ pc, op, size: span, next });
+      const insn = { pc, op, size: span, next, index: buf.readUInt16BE(at + 2) };
+      if (next === 0x84) insn.value = buf.readInt16BE(at + 4);
+      out.push(insn);
       at += span;
       continue;
     }
@@ -99,12 +101,17 @@ function decode(buf, start, len, pool) {
 
     if (op === 0x10) insn.value = buf.readInt8(at + 1);          // bipush
     else if (op === 0x11) insn.value = buf.readInt16BE(at + 1);   // sipush
-    else if (op === 0x84) insn.value = buf.readInt8(at + 2);      // iinc constant
+    else if (op === 0x84) {                                       // iinc: u1 slot, s1 delta
+      insn.index = buf[at + 1];
+      insn.value = buf.readInt8(at + 2);
+    }
     else if (op === 0x12) insn.value = constant(buf[at + 1]);
     else if (op === 0x13 || op === 0x14) insn.value = constant(insn.index);
     else if (op >= 0xb2 && op <= 0xb5) insn.ref = memberRef(insn.index);
     else if (op >= 0xb6 && op <= 0xb9) insn.ref = memberRef(insn.index);
     else if (op === 0xbb || op === 0xbd || op === 0xc0 || op === 0xc1) insn.className = className(insn.index);
+    else if (op === 0xbc) insn.atype = buf[at + 1];                // newarray element type
+    else if (op === 0xc5) { insn.className = className(buf.readUInt16BE(at + 1)); insn.dims = buf[at + 3]; }
     else if ((op >= 0x99 && op <= 0xa8) || op === 0xc6 || op === 0xc7) {
       insn.target = pc + buf.readInt16BE(at + 1);      // if*/goto/jsr and ifnull/ifnonnull
     }

@@ -151,7 +151,9 @@ function writeClass(spec) {
 /* Turns a tiny instruction list into real bytecode, adding pool entries as it
    goes. Two passes so labels and branches get real offsets. */
 const LABEL_OPS = { goto: 0xa7, ifeq: 0x99, ifne: 0x9a, iflt: 0x9b, ifge: 0x9c, ifgt: 0x9d,
-  ifle: 0x9e, ifnull: 0xc6, ifnonnull: 0xc7 };
+  ifle: 0x9e, ifnull: 0xc6, ifnonnull: 0xc7,
+  if_icmpeq: 0x9f, if_icmpne: 0xa0, if_icmplt: 0xa1, if_icmpge: 0xa2,
+  if_icmpgt: 0xa3, if_icmple: 0xa4 };
 
 function assemble(pool, insns) {
   /* pass 1: sizes; labels take no space but remember their pc */
@@ -196,6 +198,13 @@ function assemble(pool, insns) {
         break;
       }
       case 'aconst_null': out.push(Buffer.from([0x01])); break;
+      case 'newarray': out.push(Buffer.from([0xbc, i.atype === undefined ? 10 : i.atype])); break;
+      case 'arraylength': out.push(Buffer.from([0xbe])); break;
+      case 'iaload': out.push(Buffer.from([0x2e])); break;
+      case 'iastore': out.push(Buffer.from([0x4f])); break;
+      case 'aaload': out.push(Buffer.from([0x32])); break;
+      case 'aastore': out.push(Buffer.from([0x53])); break;
+      case 'iinc': out.push(Buffer.from([0x84, i.n & 0xff, i.value & 0xff])); break;
       case 'bipush': out.push(Buffer.from([0x10, i.value & 0xff])); break;
       case 'sipush': {
         out.push(Buffer.from([0x11]));
@@ -220,7 +229,8 @@ function assemble(pool, insns) {
       case 'iinc': out.push(Buffer.from([0x84, i.n, i.value & 0xff])); break;
       case 'goto': jump(0xa7, i.to); break;
       case 'ifeq': case 'ifne': case 'iflt': case 'ifge': case 'ifgt': case 'ifle':
-      case 'ifnull': case 'ifnonnull':
+      case 'ifnull': case 'ifnonnull': case 'if_icmpeq': case 'if_icmpne':
+      case 'if_icmplt': case 'if_icmpge': case 'if_icmpgt': case 'if_icmple':
         jump(LABEL_OPS[i.op], i.to); break;
       case 'iadd': out.push(Buffer.from([0x60])); break;
       case 'isub': out.push(Buffer.from([0x64])); break;
@@ -251,13 +261,17 @@ function insnSize(i) {
     case 'new': return 3;
     case 'iconst': return (i.value >= -1 && i.value <= 5) ? 1 : 2;
     case 'aconst_null': return 1;
+    case 'newarray': return 2;
+    case 'arraylength': case 'iaload': case 'iastore': case 'aaload': case 'aastore': return 1;
+    case 'iinc': return 3;
     case 'bipush': return 2;
     case 'sipush': return 3;
     case 'iload': case 'aload': case 'fload':
     case 'istore': case 'astore': case 'fstore': return i.n <= 3 ? 1 : 2;
     case 'iinc': return 3;
     case 'goto': case 'ifeq': case 'ifne': case 'iflt': case 'ifge': case 'ifgt': case 'ifle':
-    case 'ifnull': case 'ifnonnull': return 3;
+    case 'ifnull': case 'ifnonnull': case 'if_icmpeq': case 'if_icmpne':
+    case 'if_icmplt': case 'if_icmpge': case 'if_icmpgt': case 'if_icmple': return 3;
     case 'ldc': return 2;
     default: return 1;
   }

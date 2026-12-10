@@ -211,6 +211,45 @@ var Overlay = (function () {
     };
 })();
 
+/* --- compiled Minecraft names -------------------------------------------
+   1.12.2 mods are compiled against srg names: func_73729_b, not
+   drawTexturedModalRect. Every resolved name is mapped through here first, so
+   a jar built against obfuscated names still finds its way to the overlay and
+   to readable reflect members. */
+var ALIAS = {
+    /* drawing */
+    "func_73729_b": "drawTexturedModalRect", "func_175174_a": "drawTexturedModalRect",
+    "func_175185_a": "drawTexturedModalRect", "func_73732_a": "drawCenteredString",
+    "func_73731_b": "drawString", "func_78276_b": "drawString",
+    "func_73733_a": "drawGradientRect", "func_78329_b": "drawGradientRect",
+    /* GL state */
+    "func_179131_c": "color", "func_179124_c": "color", "func_179147_l": "enableBlend",
+    "func_179084_k": "disableBlend", "func_179112_b": "tryBlendFuncSeparate",
+    "func_179090_x": "disableTexture2D", "func_179091_c": "enableTexture2D",
+    "func_179097_i": "disableDepth", "func_179098_w": "enableTexture2D",
+    /* textures */
+    "func_110434_K": "getTextureManager", "func_110577_a": "bindTexture",
+    /* the client and the player */
+    "func_71410_x": "getMinecraft", "func_175178_u": "getItem",
+    "func_71024_bL": "getFoodStats", "func_184614_ca": "getHeldItemMainhand",
+    "func_184592_cb": "getHeldItemOffhand", "func_110124_au": "getUniqueID",
+    "func_70093_af": "isSneaking", "func_70644_a": "isPotionActive",
+    /* food */
+    "func_75115_e": "getSaturationLevel", "func_75116_a": "getFoodLevel",
+    "func_75119_b": "setSaturationLevel", "func_75120_b": "setFoodSaturationLevel",
+    /* screens and items */
+    "func_78326_a": "getScaledWidth", "func_78328_b": "getScaledHeight",
+    "func_190926_b": "isEmpty", "func_77973_b": "getItem",
+    "func_150905_g": "getHealAmount", "func_150906_h": "getSaturationModifier",
+    "func_76220_a": "getIconIndex", "func_77952_i": "getMetadata",
+    "func_76143_f": "ceil",
+    /* events */
+    "func_110670_b": "getPhase", "func_110670_a": "getPhase"
+};
+function READABLE(name) {
+    return Object.prototype.hasOwnProperty.call(ALIAS, name) ? ALIAS[name] : name;
+}
+
 /* which raw GL / Gui call in the bytecode means which overlay operation */
 var DRAW = {
     "drawTexturedModalRect": function (g, x, y, u, v, w, h) { Overlay.fill(x, y, w, h); },
@@ -303,10 +342,13 @@ function CALL(id, args, isStatic) {
     }
 
     /* a draw call: Eaglercraft has no GL, the overlay does.
+       The name is mapped first, so a jar compiled against srg names
+       (func_73729_b) draws just like one compiled against readable ones.
        own properties only — Object.prototype.toString lives on every object
        literal, and a method named toString would otherwise hit it */
-    if (Object.prototype.hasOwnProperty.call(DRAW, name)) {
-        return DRAW[name].apply(null, [recv].concat(rest));
+    var readable = READABLE(name);
+    if (Object.prototype.hasOwnProperty.call(DRAW, readable)) {
+        return DRAW[readable].apply(null, [recv].concat(rest));
     }
 
     /* a method the object carries itself — an event shim, a message, a list.
@@ -317,11 +359,20 @@ function CALL(id, args, isStatic) {
 
     var c = CLASS(owner);
     var fn = METHOD(c, name, rest.length);
+    if (!fn && readable !== name) fn = METHOD(c, readable, rest.length);
     if (fn) return fn.apply(recv, rest);
     warn("unresolved: " + id);
     return undefined;
 }
 function NEWMARK(owner) { return { __new: owner }; }
+/* Java arrays are fixed-size and pre-filled; holes would read as undefined */
+function NEWARRAY(n, fill) {
+    n = n | 0;
+    if (!(n > 0)) return [];
+    var a = new Array(n);
+    for (var i = 0; i < n; i++) a[i] = fill === undefined ? 0 : fill;
+    return a;
+}
 function NEWINST(owner, args) {
     var mine = OWN_PICK(OWN[owner + "#<init>"], args.length);
     if (mine) { var obj = {}; mine.fn.apply(null, [obj].concat(args.map(U))); return obj; }
@@ -366,8 +417,15 @@ function SET(o, f, v) { o = U(o); if (o != null) o["$" + f] = v; }
 /* Forge enums (ElementType, Phase, Side) compare by identity; without them the
    guards that read event.getType() == ElementType.FOOD would never match */
 var ENUM_OWNERS = { ElementType: 1, Phase: 1, Side: 1, RenderType: 1, Type: 1 };
+/* statics that are really game state, not mod state: without a number the HUD
+   arithmetic comes out NaN and nothing is drawn */
+var STATIC_DEFAULTS = {
+    "net.minecraftforge.client.GuiIngameForge.right_height": 39,
+    "net.minecraftforge.client.GuiIngameForge.left_height": 39
+};
 function ST(id) {
     if (id in STATICS) return STATICS[id];
+    if (Object.prototype.hasOwnProperty.call(STATIC_DEFAULTS, id)) return STATIC_DEFAULTS[id];
     var dot = id.lastIndexOf(".");
     if (dot < 0) return undefined;
     var owner = id.slice(id.lastIndexOf(".", dot - 1) + 1, dot);
