@@ -8,3 +8,5 @@ build-fabricjs.yml with every input at its default (pinned 26.2 workspace, clien
 First run: 2026-12-10
 
 Spans: 2026-12-10 — build a client whose calls are marked.
+
+Build 3: 2026-12-10 — patches verified by the probe, build the marked client.
