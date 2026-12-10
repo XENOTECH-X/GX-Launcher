@@ -1100,6 +1100,146 @@ const runBody = (insns, desc) => {
     /func_73729_b/.test(hudJs) && /"drawTexturedModalRect"/.test(hudJs));
 }
 
+
+
+/* ---- AppleSkin's call list, taken from a real port report ----
+   Every one of these appeared in the "Calls into the game" table of a
+   generated report; eleven of them resolved to nothing, which for a HUD means
+   undefined sizes and colours rather than a visible error. */
+{
+  const res = analyze(new Map([
+    ['mcmod.info', Buffer.from(JSON.stringify([{ modid: 'calls', name: 'Calls', version: '1' }]))],
+    ['demo/Calls.class', writeClass({
+      name: 'demo/Calls',
+      methods: [{ name: 'nop', desc: '()V', static: true, insns: [{ op: 'return' }] }]
+    })]
+  ]));
+  const js = emit.modJs(res, 'calls.jar');
+  const warnings = [];
+  const sb = {
+    ModAPI: {
+      meta: { title() {}, version() {}, description() {}, credits() {} },
+      require() {}, addEventListener() {},
+      reflect: { getClassById() { throw new Error('none'); }, getClassByName() { throw new Error('none'); } }
+    },
+    document: { getElementById() { return null; }, querySelector() { return null; },
+      createElement() { return { style: {}, getContext() { return null; }, appendChild() {} }; },
+      body: { appendChild() {} } },
+    console: { log() {}, warn(m) { warnings.push(String(m)); }, error() {} }
+  };
+  vm.createContext(sb);
+  vm.runInContext(js, sb);
+
+  /* [id, args, isStatic] — the receivers are stand-ins; what matters is that
+     each call finds *something* instead of falling through to the warning */
+  const calls = [
+    ['net.minecraft.client.gui.FontRenderer#func_175063_a', [{}, 'x', 1, 2, 3], false],
+    ['net.minecraft.client.gui.FontRenderer#func_78256_a', [{}, 'x'], false],
+    ['net.minecraft.client.gui.Gui#func_73734_a', [{}, 1, 2, 3, 4, 5], false],
+    ['net.minecraft.client.Minecraft#func_152344_a', [{}, function () {}], false],
+    ['net.minecraft.client.renderer.GlStateManager#func_179094_E', [{}], true],
+    ['net.minecraft.client.renderer.GlStateManager#func_179101_C', [{}], true],
+    ['net.minecraft.client.renderer.GlStateManager#func_179121_F', [{}], true],
+    ['net.minecraft.client.renderer.GlStateManager#func_179140_f', [{}], true],
+    ['net.minecraft.client.renderer.GlStateManager#func_179152_a', [{}, 1, 1, 1], true],
+    ['net.minecraft.client.renderer.RenderHelper#func_74518_a', [{}], true],
+    ['org.lwjgl.input.Keyboard#isKeyDown', [42], true]
+  ];
+  const results = calls.map(([id, args, isStatic]) => sb.CALL(id, args, isStatic));
+  const unresolved = warnings.filter(w => /unresolved/.test(w));
+  check('every call from the AppleSkin report resolves (11 used to resolve to nothing)',
+    unresolved.length === 0, unresolved.join(' | '));
+  check('a key probe answers false rather than undefined',
+    results[results.length - 1] === false, String(results[results.length - 1]));
+  check('a GL state call is a silent no-op, not a warning',
+    results[4] === undefined && !warnings.some(w => /func_179101_C/.test(w)),
+    warnings.filter(w => /179101_C/.test(w)).join(' | '));
+}
+
+/* ---- AppleSkin's shape: a HUD body that early-returns unless the event type
+   matches an enum constant -------------------------------------------------
+   `if (event.getType() == ElementType.FOOD)` compiles to a static of
+   RenderGameOverlayEvent$ElementType.FOOD compared against getType(). The
+   runtime resolved the enum owner as "RenderGameOverlayEvent$ElementType",
+   which is not in ENUM_OWNERS, so the static was undefined, the comparison was
+   always false, and every drawing body returned without drawing — the mod
+   loaded, the world joined, and nothing appeared. */
+{
+  const cls = writeClass({
+    name: 'demo/Food',
+    methods: [
+      {
+        name: 'drawFood', desc: '()V', static: true,
+        insns: [
+          { op: 'aconst_null' },
+          { op: 'iconst', value: 10 }, { op: 'bipush', value: 20 },
+          { op: 'iconst', value: 0 }, { op: 'iconst', value: 0 },
+          { op: 'bipush', value: 81 }, { op: 'iconst', value: 5 },
+          { op: 'invokevirtual', owner: 'net/minecraft/client/gui/GuiIngame',
+            name: 'func_73729_b', desc: '(IIIIII)V' },
+          { op: 'return' }
+        ]
+      },
+      {
+        name: 'onPre',
+        desc: '(Lnet/minecraftforge/client/event/RenderGameOverlayEvent$Pre;)V',
+        static: true,
+        annotations: [{ type: 'net/minecraftforge/fml/common/eventhandler/SubscribeEvent', values: {} }],
+        insns: [
+          { op: 'aload', n: 0 },
+          { op: 'invokevirtual',
+            owner: 'net/minecraftforge/client/event/RenderGameOverlayEvent$Pre',
+            name: 'getType', desc: '()Lnet/minecraftforge/client/event/RenderGameOverlayEvent$ElementType;' },
+          { op: 'getstatic',
+            owner: 'net/minecraftforge/client/event/RenderGameOverlayEvent$ElementType',
+            name: 'FOOD', desc: 'Lnet/minecraftforge/client/event/RenderGameOverlayEvent$ElementType;' },
+          { op: 'if_acmpne', to: 'done' },
+          { op: 'invokestatic', owner: 'demo/Food', name: 'drawFood', desc: '()V' },
+          { op: 'label', name: 'done' },
+          { op: 'return' }
+        ]
+      }
+    ]
+  });
+  const res = analyze(new Map([
+    ['mcmod.info', Buffer.from(JSON.stringify([{ modid: 'food', name: 'Food', version: '1' }]))],
+    ['demo/Food.class', cls]
+  ]));
+  const js = emit.modJs(res, 'food.jar');
+
+  const drawn = [];
+  const ctx = {
+    clearRect() {}, fillRect(x, y, w, h) { drawn.push([x, y, w, h]); },
+    fillText() {}, measureText() { return { width: 6 }; }, set font(v) {}, set fillStyle(v) {}
+  };
+  const canvas = { width: 854, height: 480, offsetWidth: 854, offsetHeight: 480, offsetLeft: 0,
+    offsetTop: 0, parentNode: null, style: {}, getContext() { return ctx; } };
+  const listeners = {};
+  const sb = {
+    ModAPI: {
+      meta: { title() {}, version() {}, description() {}, credits() {} },
+      require() {},
+      addEventListener(name, fn) { (listeners[name] = listeners[name] || []).push(fn); },
+      reflect: { getClassById() { throw new Error('none'); }, getClassByName() { throw new Error('none'); } }
+    },
+    document: {
+      getElementById() { return canvas; }, querySelector() { return canvas; },
+      createElement() { return canvas; }, body: { appendChild() {} }
+    },
+    console: { log() {}, warn() {}, error() {} }
+  };
+  vm.createContext(sb);
+  let err = '';
+  try {
+    vm.runInContext(js, sb);
+    (listeners.bootstrap || []).forEach(fn => fn({}));
+    (listeners.frame || []).forEach(fn => fn({}));
+  } catch (e) { err = e.message; }
+  check('an event-type guard (getType() == ElementType.FOOD) passes, so the HUD draws',
+    !err && drawn.length === 1 && drawn[0][2] === 81 && drawn[0][3] === 5,
+    err || JSON.stringify(drawn));
+}
+
 /* ---- Forge coremods ---- */
 const coreJar = path.join(tmp, 'core-mod.jar');
 fs.writeFileSync(coreJar, zip.writeAll(coremodJar()));
