@@ -17,6 +17,7 @@
 const { parse } = require('../../mod2efi/lib/classfile');
 const modjs = require('./mod');
 const mixins = require('./mixins');
+const spans = require('./spans');
 
 const isMc = n => /^net\.minecraft\./.test(n) || /^com\.mojang\./.test(n);
 const isFabric = n => /^net\.fabricmc\./.test(n);
@@ -47,6 +48,7 @@ function contract(files, opts = {}) {
   const names = opts.names || null;
   const table = names || EMPTY_NAMES;
   const remap = opts.remap || (n => n);
+  const spanSites = opts.spans && opts.spans.sites ? opts.spans.sites : null;
 
   const modRead = modjs.read(files);
   const mixinReport = mixins.read(files, modRead.mod ? modRead.mod.mixins : []);
@@ -112,6 +114,25 @@ function contract(files, opts = {}) {
   const counts = Object.fromEntries(Object.entries(symbols).map(([k, v]) => [k, v.size]));
   const dedupe = list => [...new Set(list)].sort();
 
+  /* A call-site handler stops being out of reach when the client has a marked call that
+   * matches its @At target. That is the whole point of the span sidecar: the handler is
+   * spliced into the source instead of intercepting a call that is already compiled. */
+  const spliced = [];
+  if (spanSites) {
+    for (const handler of mixinReport.handlers) {
+      if (handler.ok) continue;
+      const sites = spans.findSites(spanSites, handler);
+      if (!sites.length) continue;
+      const wanted = Number(handler.ordinal) || 1;
+      handler.span = (sites[wanted - 1] || sites[0]).id;
+      handler.ok = true;
+      handler.why = `call site ${handler.span} is marked in the client`;
+      spliced.push(handler.span);
+    }
+  }
+  mixinReport.wrappable = mixinReport.handlers.filter(h => h.ok).length;
+  mixinReport.blocked = mixinReport.handlers.length - mixinReport.wrappable;
+
   const blocked = mixinReport.handlers.filter(h => !h.ok);
   const refused = !modRead.ok;
   const missing = dedupe(unresolved.classes).length + dedupe(unresolved.methods).length + dedupe(unresolved.fields).length;
@@ -132,6 +153,7 @@ function contract(files, opts = {}) {
     refusals: broken,
     classes,
     mixins: mixinReport,
+    spliced: spliced.length,
     blocked: blocked.map(h => `${h.mixin}#${h.method} ${h.injector}: ${h.why}`),
     symbols: Object.fromEntries(Object.entries(symbols).map(([k, v]) => [k, dedupe([...v])])),
     counts,
@@ -173,7 +195,8 @@ function render(report) {
     `jdk ${c.jdk}, other ${c.other}  (${report.refsTotal} references)`);
 
   if (report.mixins.handlers.length) {
-    out.push(`mixins: ${report.mixins.wrappable} honourable, ${report.mixins.blocked} out of reach`);
+    out.push(`mixins: ${report.mixins.wrappable} honourable, ${report.mixins.blocked} out of reach` +
+      (report.spliced ? `  (${report.spliced} by splicing a marked call)` : ''));
     report.mixins.handlers.forEach(h => {
       out.push(`  ${h.ok ? 'ok  ' : 'NO  '} ${h.mixin}#${h.method} ${h.injector}${h.at && h.at !== '*' ? ' @' + h.at : ''}` +
         ` -> ${h.targets.join(',') || '(target not declared in class)'}  [${h.why}]`);

@@ -154,5 +154,70 @@ check('a mixin for a different method finds nothing',
 check('an @At with no target (HEAD/RETURN) is not treated as a call site',
   spans.findSites(sidecar.sites, { ...handler, callee: '' }).length === 0);
 
+/* ---------------- a real jar: does the verdict actually move? ---------------- */
+
+const fs = require('fs');
+const path2 = require('path');
+const jar = require('../tools/fabricjs/loader/jar');
+const contract = require('../tools/fabricjs/loader/contract');
+const MODMENU = path2.join(__dirname, '../tools/eagler-modloader/mods/modmenu-20.0.3.jar');
+
+const modFiles = jar.read(fs.readFileSync(MODMENU));
+const before = contract.contract(modFiles);
+check('without a table the contract only states, and 7 handlers are out of reach',
+  before.verdict === 'states-only' && before.mixins.blocked === 7,
+  `${before.verdict} / ${before.mixins.blocked} blocked`);
+
+/* three of them name no callee at all: they are MixinExtras @Expression targets, which
+ * need the @Expression annotation read before they can be resolved. Splicing does not
+ * claim them, and the count below is what says so. */
+const withCallee = before.mixins.handlers.filter(h => !h.ok && h.callee).length;
+check('splicing only claims the handlers that name a call',
+  withCallee === 4 && before.mixins.blocked - withCallee === 3, `${withCallee} named, ${before.mixins.blocked - withCallee} not`);
+
+/* a sidecar and a client shaped the way the build would write them, for the calls this
+ * jar actually asks for — the @At targets are real, only the ids are made up here */
+const rows = ['# fabricjs spans 1: id, method, callee, call type, ordinal'];
+const clientParts = [];
+let nextId = 1;
+const ordinals = new Map();
+before.mixins.handlers.filter(h => !h.ok).forEach(h => {
+  if (!h.callee) return;
+  const callee = spans.targetOf(h.callee);
+  const key = (h.target || 'unknown') + '|' + callee;
+  const ordinal = (ordinals.get(key) || 0) + 1;
+  ordinals.set(key, ordinal);
+  const id = nextId++;
+  const owner = ((h.targets || [])[0] || 'net.minecraft.client.Minecraft').replace(/\./g, '.');
+  rows.push(`${id}\t${owner}.${h.target}()V\t${callee}\tDYNAMIC\t${ordinal}`);
+  clientParts.push(`/*@s${id}*/a3.c4(${id})/*@e${id}*/`);
+});
+const sidecarText = rows.join('\n') + '\n';
+const clientText = `<script>var x=${clientParts.join('+')};</script>`;
+
+check('the sidecar covers the calls this jar asks for', nextId > 1, nextId - 1);
+check('the synthetic client is well formed', spans.check(clientText).ok === true, spans.check(clientText).spans);
+
+const after = contract.contract(modFiles, { spans: spans.fromTsv(sidecarText) });
+check('every handler that named a call is now resolved by a marked call',
+  after.spliced === withCallee && after.mixins.blocked === 3,
+  `${after.spliced} spliced, ${after.mixins.blocked} still out of reach`);
+check('and each of them now carries the span it will be spliced at',
+  after.mixins.handlers.filter(h => h.span).length === withCallee,
+  after.mixins.handlers.filter(h => h.span).length);
+check('splicing rewrites exactly those spans in the client',
+  spans.rewrite(clientText, after.mixins.handlers.map(h => h.span).filter(Boolean)).rewritten.length === withCallee);
+check('the three that stay out of reach are the @Expression ones',
+  after.mixins.handlers.filter(h => !h.ok).every(h => /EXPRESSION/.test(h.at || '')),
+  after.mixins.handlers.filter(h => !h.ok).map(h => h.at).join(','));
+check('the report says so', /by splicing a marked call/.test(contract.render(after)),
+  contract.render(after).split('\n').find(l => l.startsWith('mixins:')));
+
+/* and nothing is claimed when the sidecar does not cover the jar */
+const partial = contract.contract(modFiles, { spans: spans.fromTsv(rows.slice(0, 2).join('\n')) });
+check('a sidecar that covers one call resolves one handler, and no more',
+  partial.spliced === 1 && partial.mixins.blocked === before.mixins.blocked - 1,
+  `${partial.spliced} spliced`);
+
 console.log(ok ? `\nALL PASS (${n} checks)` : '\nFAILURES');
 process.exit(ok ? 0 : 1);
