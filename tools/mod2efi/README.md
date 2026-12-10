@@ -39,6 +39,10 @@ arithmetic and conversions, comparisons and branches, `pop`/`dup`, and every
 that the constructor call fills in, so `new StringBuilder().append(…).toString()`
 works as written.
 
+`ifnull`/`ifnonnull` are branch targets like any other now (they used to fall
+through to `default`, which silently ended the handler — the reason converted
+mods "did nothing").
+
 It refuses, per method, rather than emitting half-right code: arrays,
 `invokedynamic` (lambdas, string templates), exceptions/`athrow`,
 `monitorenter`, long/double constants. A method using any of them keeps its TODO
@@ -47,6 +51,26 @@ gap.
 
 The report tells you the score — `handler bodies | 4 of 9 translated` — and lists
 exactly which calls are left to wire.
+
+## What runs, and where
+
+A converted mod is not a scaffold with TODOs in it any more:
+
+- **the mod's own methods are translated too**, not just the entry points, and
+  calls between them stay inside the mod (`OWN["class#method"]`). Config,
+  helpers and drawing code are the same translated JS as the handlers.
+- **`<clinit>` runs at bootstrap**, so static config flags and formatters are
+  initialised before the first handler.
+- **drawing events get a real listener.** There is no `drawhud` event, so the
+  HUD bodies are driven from `frame` and paint on an overlay canvas
+  (`Overlay.fill` / `.text`). Forge's `drawTexturedModalRect`, `drawString`,
+  `GlStateManager.color` and the rest are routed there by name.
+- **a Java standard library ships in the bridge**: `StringBuilder`,
+  `ArrayList`, `HashMap`, `Math`, `Float`, `Integer`, `String`, `Random`,
+  `System`, `DecimalFormat`. No reflect needed for pure-Java code.
+- **Forge event shims**: `getType()`, `getPhase()`, `getResolution()`,
+  `getEntity()`, `isCanceled()`, and the `ElementType`/`Phase`/`Side` enums
+  compare the way the bytecode expects.
 
 ## Where it is going
 

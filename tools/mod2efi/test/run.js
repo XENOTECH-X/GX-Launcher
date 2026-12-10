@@ -10,6 +10,8 @@ const zip = require('../lib/zip');
 const { analyze } = require('../lib/analyze');
 const emit = require('../lib/emit');
 const { writeClass } = require('./make-class');
+const { translate } = require('../lib/translate');
+const { parse } = require('../lib/classfile');
 const client = require('../lib/client');
 
 let ok = true;
@@ -490,6 +492,61 @@ try { (listeners.update || []).forEach(fn => fn({})); } catch (e) { throwMsg = e
 check('running the translated handler calls the wiring and computes the result',
   !throwMsg && sandbox.SELF.$lastPercent === 75, throwMsg || ('lastPercent=' + sandbox.SELF.$lastPercent));
 
+
+/* A jar with the shape that makes real mods do nothing: a static initialiser,
+   a HUD handler that a Forge overlay event drives, and a draw call into a
+   method of the mod's own class. */
+function hudModJar() {
+  const hud = writeClass({
+    name: 'demo/Hud',
+    methods: [{
+      name: '<clinit>',
+      desc: '()V',
+      static: true,
+      insns: [
+        { op: 'iconst', value: 1 },
+        { op: 'putstatic', owner: 'demo/Hud', name: 'SHOW', desc: 'Z' },
+        { op: 'return' }
+      ]
+    }, {
+      name: 'drawBar',
+      desc: '(II)V',
+      static: true,
+      insns: [
+        { op: 'aconst_null' },
+        { op: 'iload', n: 0 },
+        { op: 'iload', n: 1 },
+        { op: 'iconst', value: 0 },
+        { op: 'iconst', value: 0 },
+        { op: 'bipush', value: 81 },
+        { op: 'iconst', value: 5 },
+        { op: 'invokevirtual', owner: 'net/minecraft/client/gui/Gui',
+          name: 'drawTexturedModalRect', desc: '(IIIIII)V' },
+        { op: 'return' }
+      ]
+    }, {
+      name: 'onPre',
+      desc: '(Lnet/minecraftforge/client/event/RenderGameOverlayEvent$Pre;)V',
+      static: true,
+      annotations: [{ type: 'net/minecraftforge/fml/common/eventhandler/SubscribeEvent', values: {} }],
+      insns: [
+        { op: 'getstatic', owner: 'demo/Hud', name: 'SHOW', desc: 'Z' },
+        { op: 'ifeq', to: 'end' },
+        { op: 'iconst', value: 10 },
+        { op: 'bipush', value: 20 },
+        { op: 'invokestatic', owner: 'demo/Hud', name: 'drawBar', desc: '(II)V' },
+        { op: 'label', name: 'end' },
+        { op: 'return' }
+      ]
+    }]
+  });
+
+  return new Map([
+    ['mcmod.info', Buffer.from(JSON.stringify([{ modid: 'hudmod', name: 'Hud Mod', version: '1.0' }]))],
+    ['demo/Hud.class', hud]
+  ]);
+}
+
 /* ---- the bridge: no manual wiring, resolved against the live client ---- */
 const bridgeListeners = {};
 const player = {};
@@ -543,6 +600,99 @@ check('a new/dup/<init>/append/toString chain is translated and runs',
 check('the two handlers on the same event both ran',
   /onSecond/.test(bodyJs) || (bf.forge.handlers || []).some(h => h.method === 'onSecond'),
   (bf.forge.handlers || []).map(h => h.method).join(','));
+
+
+
+/* ---- a null check must not silently abort the handler ---- */
+{
+  const cls = writeClass({
+    name: 'demo/Nulls',
+    methods: [{
+      name: 'f',
+      desc: '(Ljava/lang/Object;)I',
+      static: true,
+      insns: [
+        { op: 'aload', n: 0 },
+        { op: 'ifnull', to: 'zero' },
+        { op: 'iconst', value: 7 },
+        { op: 'ireturn' },
+        { op: 'label', name: 'zero' },
+        { op: 'iconst', value: 0 },
+        { op: 'ireturn' }
+      ]
+    }]
+  });
+  const parsed = parse(cls);
+  const t = translate(parsed.methods[0], { isStatic: true, args: ['v'], selfParam: 'null' });
+  check('ifnull/ifnonnull translate with a real jump target',
+    t.ok && /pc = \(s\.pop\(\) == null\) \? \d+ : \d+/.test(t.js), t.ok ? t.js.split('\n')[6] : t.reason);
+  let got = null, gotNull = null;
+  try {
+    const fn = new Function('v', t.js);
+    got = fn('x');
+    gotNull = fn(null);
+  } catch (e) { got = 'threw ' + e.message; }
+  check('a non-null value takes the first branch', got === 7, String(got));
+  check('a null value takes the other branch instead of returning undefined',
+    gotNull === 0, String(gotNull));
+}
+
+/* ---- a HUD mod has to actually draw ---- */
+{
+  const jar = hudModJar();
+  const files = (() => {
+    /* read the jar the same way the CLI does */
+    const { analyze } = require('../lib/analyze');
+    return analyze(jar);
+  })();
+  check('the HUD mod initialises its statics', (files.translation.own || [])
+    .some(o => o.name === '<clinit>' && o.body && o.body.ok),
+    (files.translation.own || []).map(o => o.id).join(', '));
+  check('the HUD handler is linked to the mod\'s own drawBar',
+    (files.translation.wiring || []).every(w => w.id !== 'demo.Hud#drawBar'),
+    (files.translation.wiring || []).map(w => w.id).join(', '));
+  const hudJs = emit.modJs(files, 'hud-mod.jar');
+  check('draw calls are not left as comments — a frame listener drives them',
+    /addEventListener\("frame"/.test(hudJs) && /Overlay\.begin\(\)/.test(hudJs));
+  check('the own methods are translated into the mod',
+    /OWN\["demo\.Hud#drawBar"\]/.test(hudJs) && /CLINIT\.push/.test(hudJs));
+
+  /* run it: fake canvas, fake ModAPI, fire bootstrap then frame */
+  const drawn = [];
+  const ctx = {
+    clearRect() {}, fillRect(x, y, w, h) { drawn.push([x, y, w, h]); },
+    fillText() {}, measureText() { return { width: 6 }; }, set font(v) {}, set fillStyle(v) {}
+  };
+  const canvas = { width: 854, height: 480, offsetWidth: 854, offsetHeight: 480, offsetLeft: 0,
+    offsetTop: 0, parentNode: null, style: {}, getContext() { return ctx; } };
+  const doc = {
+    getElementById() { return canvas; }, querySelector() { return canvas; },
+    createElement() { return canvas; }, body: { appendChild() {} }
+  };
+  const listeners = {};
+  const hudSandbox = {
+    ModAPI: {
+      meta: { title() {}, version() {}, description() {}, credits() {} },
+      require() {},
+      addEventListener(name, fn) { (listeners[name] = listeners[name] || []).push(fn); },
+      reflect: { getClassById() { throw new Error('none'); }, getClassByName() { throw new Error('none'); } }
+    },
+    document: doc,
+    console: { log() {}, warn() {}, error() {} }
+  };
+  vm.createContext(hudSandbox);
+  let hudErr = '';
+  try {
+    vm.runInContext(hudJs, hudSandbox);
+    (listeners.bootstrap || []).forEach(fn => fn({}));
+    (listeners.frame || []).forEach(fn => fn({}));
+  } catch (e) { hudErr = e.message; }
+  let syntax = '';
+  try { new vm.Script(hudJs); } catch (e) { syntax = e.message; }
+  check('the generated mod is valid JavaScript', !syntax, syntax);
+  check('firing bootstrap + frame paints the bar on the overlay',
+    !hudErr && drawn.length > 0 && drawn[0][2] === 81, hudErr || JSON.stringify(drawn.slice(0, 3)));
+}
 
 /* ---- Forge coremods ---- */
 const coreJar = path.join(tmp, 'core-mod.jar');

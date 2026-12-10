@@ -361,6 +361,28 @@ function analyze(files, opts) {
   const wiring = new Map();
   const unsupportedBodies = [];
 
+  /* the mod's own methods, by "class#name desc" — calls between them are linked
+     to the translated bodies instead of going out to the client */
+  const ownMethods = new Map();
+  const ownClassNames = new Set(classByName.keys());
+
+  function isOwn(owner) {
+    return ownClassNames.has(String(owner || '').replace(/\//g, '.'));
+  }
+
+  function record(t, clsName, methodName) {
+    if (t.ok) {
+      t.calls.forEach(call => {
+        if (isOwn(call.id.split('#')[0])) return;      // linked internally, not wiring
+        const e = wiring.get(call.id) || { id: call.id, desc: call.desc, count: 0 };
+        e.count += 1;
+        wiring.set(call.id, e);
+      });
+    } else if (t.reason !== 'no bytecode') {
+      unsupportedBodies.push({ cls: clsName, method: methodName, reason: t.reason });
+    }
+  }
+
   function translateBody(clsName, methodName) {
     const c = classByName.get(clsName);
     const m = c && c.methods.find(x => x.name === methodName);
@@ -371,17 +393,47 @@ function analyze(files, opts) {
     const args = [];
     for (let i = 0; i < n; i++) args.push(i === 0 ? 'ev' : 'undefined');
     const t = translate(m, { isStatic, args, selfParam: 'SELF' });
-    if (t.ok) {
-      t.calls.forEach(call => {
-        const e = wiring.get(call.id) || { id: call.id, desc: call.desc, count: 0 };
-        e.count += 1;
-        wiring.set(call.id, e);
-      });
-    } else {
-      unsupportedBodies.push({ cls: clsName, method: methodName, reason: t.reason });
-    }
+    record(t, clsName, methodName);
     return t;
   }
+
+  /* every method the jar ships that has bytecode, so the handlers can call into
+     the mod's own helpers, config, and drawing code */
+  classes.forEach(cls => {
+    const clsName = cls.name.replace(/\//g, '.');
+    cls.methods.forEach(m => {
+      if (!m.insns || !m.insns.length) return;
+      if (m.name === '<clinit>') {
+        const t = translate(m, { isStatic: true, args: [], selfParam: 'null' });
+        record(t, clsName, '<clinit>');
+        ownMethods.set(clsName + '.<clinit>', {
+          id: clsName + '.<clinit>', cls: clsName, name: '<clinit>', desc: '()V',
+          isStatic: true, arity: 0, body: t
+        });
+        return;
+      }
+      const isStatic = (m.access & 0x0008) !== 0;
+      const n = argCount(m.desc);
+      const args = [];
+      /* a static method's slot 0 is its first argument; an instance method's
+         slot 0 is `this`, so its arguments start at slot 1 */
+      for (let i = 0; i < n; i++) args.push('arguments[' + (isStatic ? i : i + 1) + ']');
+      const t = translate(m, { isStatic, args, selfParam: 'self' });
+      const id = clsName + '#' + m.name;
+      record(t, clsName, m.name);
+      const entry = { id, cls: clsName, name: m.name, desc: m.desc, isStatic, arity: n, body: t };
+      /* overloads share an id, so keep them together and match on arity */
+      const list = ownMethods.get(id);
+      if (list && Array.isArray(list)) list.push(entry);
+      else if (list) ownMethods.set(id, [list, entry]);
+      else ownMethods.set(id, entry);
+    });
+  });
+
+  const own = [];
+  ownMethods.forEach((v, k) => {
+    (Array.isArray(v) ? v : [v]).forEach(e => own.push(e));
+  });
 
   const mixins = [];
   const serverMixins = [];
@@ -460,7 +512,10 @@ function analyze(files, opts) {
     events,
     translation: {
       wiring: [...wiring.values()].sort((x, y) => x.id.localeCompare(y.id)),
-      unsupported: unsupportedBodies
+      unsupported: unsupportedBodies,
+      own,
+      ownTranslated: own.filter(o => o.body && o.body.ok).length,
+      ownTotal: own.length
     },
     classCount: classes.length,
     skipped,

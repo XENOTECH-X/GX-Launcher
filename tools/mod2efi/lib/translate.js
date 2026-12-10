@@ -203,6 +203,7 @@ function translate(method, opts) {
         break;
 
       case OP.IFEQ: case OP.IFNE: case OP.IFLT: case OP.IFGE: case OP.IFGT: case OP.IFLE: {
+        if (i.target == null) { fail(i, 'a branch with no target'); break; }
         const cmp = ({ 0x99: '=== 0', 0x9a: '!== 0', 0x9b: '< 0', 0x9c: '>= 0', 0x9d: '> 0', 0x9e: '<= 0' })[op];
         L.push('if (s.pop() ' + cmp + ') { pc = ' + i.target + '; } else { pc = ' + next + '; } break;');
         break;
@@ -216,6 +217,7 @@ function translate(method, opts) {
         break;
       }
       case OP.IFNULL: case OP.IFNONNULL:
+        if (i.target == null) { fail(i, 'a branch with no target'); break; }
         L.push('pc = (s.pop() ' + (op === OP.IFNULL ? '==' : '!=') + ' null) ? ' + i.target + ' : ' + next + '; break;');
         break;
       case OP.GOTO: L.push('pc = ' + i.target + '; break;'); break;
@@ -296,6 +298,20 @@ function translate(method, opts) {
   let slot = 0;
   if (!options.isStatic) decls.push('l' + (slot++) + ' = ' + selfParam);
   argNames.forEach(a => decls.push('l' + (slot++) + ' = ' + a));
+
+  /* every slot the bytecode touches, so a store never creates a global */
+  let maxLocal = decls.length - 1;
+  const note = n => { if (n > maxLocal) maxLocal = n; };
+  insns.forEach(i => {
+    const op = i.op;
+    /* only the local-variable instructions carry a slot; index is the constant
+       pool index for everything else */
+    if (op === 0x84 || op === 0xa9
+      || (op >= 0x15 && op <= 0x19) || (op >= 0x36 && op <= 0x3a)) note(i.index);
+    else if (op >= 0x1a && op <= 0x2d) note((op - 0x1a) % 4);            // *load_0..3
+    else if (op >= 0x3b && op <= 0x4e) note((op - 0x3b) % 4);            // *store_0..3
+  });
+  for (let n = decls.length; n <= maxLocal; n++) decls.push('l' + n);
 
   const body = [];
   if (decls.length) body.push('var ' + decls.join(', ') + ';');

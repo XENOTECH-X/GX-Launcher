@@ -1,0 +1,433 @@
+/* The JavaScript runtime the emitted mod runs on.
+
+   The translated bodies are stack machines: they push, pop, call, and move
+   fields around. This file supplies the world they run in:
+
+     - CALL / GET / SET / NEWINST  resolve the mod's own classes first, then a
+       small Java standard library written in JS, then ModAPI.reflect.
+     - Overlay  a canvas over the game canvas, so HUD drawing has somewhere to
+       go. Forge's draw calls are routed into it by name (DRAW below).
+     - a Forge event shim, so a body that expected getType()/getPhase()/player
+       sees something sensible when it is driven from an EFI event.
+
+   Everything here is emitted into mod.js; nothing is required at runtime. */
+
+const BRIDGE = String.raw`/* --- runtime bridge -------------------------------------------------------
+   The translated bodies reach the game through CALL / GET / SET / NEWINST.
+   Resolution order: the mod's own translated methods (OWN), the Java standard
+   library below, then ModAPI.reflect by readable class name and short member
+   name. WIRING is the override table: pin a call here if it resolves to the
+   wrong thing, or if the bridge cannot see it at all. */
+var SELF = {};           // stands in for the Java object a handler was a method of
+var STATICS = {};        // static fields of the mod's own classes
+var WARNED = {};
+var CLASSES = {};
+var OWN = {};            // "class#method" -> [{ arity, isStatic, fn }]
+var CLINIT = [];         // static initialisers, run once at bootstrap
+var WIRING = {};         // the override table
+
+function warn(what) { if (!WARNED[what]) { WARNED[what] = 1; console.warn("[mod] " + what); } }
+function U(v) { return (v && typeof v === "object" && "__init" in v) ? v.__init : v; }
+
+/* --- the Java standard library the bytecode expects ---------------------- */
+var JAVA = {};
+function def(name, ctor, methods, statics) {
+    JAVA[name] = { ctor: ctor, methods: methods || {}, statics: statics || {} };
+}
+def("java.lang.StringBuilder", function () { this.b = ""; }, {
+    append: function (x) { this.b += String(U(x)); return this; },
+    toString: function () { return this.b; },
+    length: function () { return this.b.length; },
+    charAt: function (i) { return this.b.charAt(i); },
+    reverse: function () { this.b = this.b.split("").reverse().join(""); return this; },
+    setLength: function (n) { this.b = this.b.slice(0, n); }
+});
+def("java.lang.StringBuffer", JAVA["java.lang.StringBuilder"].ctor, JAVA["java.lang.StringBuilder"].methods);
+def("java.util.ArrayList", function () { this.a = []; }, {
+    add: function (x) { this.a.push(U(x)); return true; },
+    get: function (i) { return this.a[i]; },
+    set: function (i, v) { this.a[i] = U(v); return v; },
+    size: function () { return this.a.length; },
+    isEmpty: function () { return !this.a.length; },
+    remove: function (i) { return this.a.splice(i, 1)[0]; },
+    clear: function () { this.a.length = 0; },
+    contains: function (x) { return this.a.indexOf(U(x)) !== -1; }
+});
+def("java.util.HashMap", function () { this.m = {}; }, {
+    put: function (k, v) { var had = this.m[String(U(k))]; this.m[String(U(k))] = U(v); return had; },
+    get: function (k) { var v = this.m[String(U(k))]; return v === undefined ? null : v; },
+    remove: function (k) { var v = this.m[String(U(k))]; delete this.m[String(U(k))]; return v; },
+    containsKey: function (k) { return String(U(k)) in this.m; },
+    size: function () { return Object.keys(this.m).length; },
+    clear: function () { this.m = {}; },
+    keySet: function () { return Object.keys(this.m); },
+    values: function () { return Object.keys(this.m).map(function (k) { return this.m[k]; }.bind(this)); }
+});
+def("java.util.Random", function () { }, {
+    nextInt: function (n) { return n === undefined ? (Math.random() * 0x7fffffff) | 0 : (Math.random() * n) | 0; },
+    nextFloat: function () { return Math.random(); },
+    nextDouble: function () { return Math.random(); },
+    nextBoolean: function () { return Math.random() < 0.5; }
+});
+/* java.lang.Math, java.lang.Float and friends are pure functions */
+def("java.lang.Math", null, {}, {
+    abs: Math.abs, max: Math.max, min: Math.min, floor: Math.floor, ceil: Math.ceil,
+    round: function (x) { return Math.round(x); }, sqrt: Math.sqrt, pow: Math.pow,
+    sin: Math.sin, cos: Math.cos, tan: Math.tan, atan2: Math.atan2, log: Math.log,
+    exp: Math.exp, signum: function (x) { return x > 0 ? 1 : (x < 0 ? -1 : 0); },
+    random: Math.random, toRadians: function (d) { return d * Math.PI / 180; }
+});
+def("java.lang.Float", null, {
+    floatValue: function () { return Number(this.v); }, doubleValue: function () { return Number(this.v); },
+    intValue: function () { return Math.trunc(this.v); }, equals: function (o) { return U(o) && U(o).v === this.v; }
+}, { valueOf: function (x) { return { v: Number(x) }; }, parseFloat: parseFloat, isNaN: isNaN });
+def("java.lang.Integer", null, {
+    intValue: function () { return this.v | 0; }, floatValue: function () { return this.v; },
+    doubleValue: function () { return this.v; }
+}, { valueOf: function (x) { return { v: x | 0 }; }, parseInt: parseInt, toString: function (x) { return String(x); } });
+def("java.lang.Boolean", null, { booleanValue: function () { return this.v; } },
+    { valueOf: function (x) { return { v: !!x }; }, toString: function (x) { return String(x); } });
+def("java.lang.String", null, {
+    length: function () { return String(this.v).length; },
+    equals: function (o) { return String(U(o) && U(o).v !== undefined ? U(o).v : U(o)) === String(this.v); },
+    equalsIgnoreCase: function (o) { return String(U(o) && U(o).v !== undefined ? U(o).v : U(o)).toLowerCase() === String(this.v).toLowerCase(); },
+    charAt: function (i) { return String(this.v).charAt(i); },
+    substring: function (a, b) { return String(this.v).substring(a, b); },
+    isEmpty: function () { return !String(this.v).length; },
+    indexOf: function (s) { return String(this.v).indexOf(String(U(s))); },
+    contains: function (s) { return String(this.v).indexOf(String(U(s))) !== -1; },
+    toLowerCase: function () { return String(this.v).toLowerCase(); },
+    toUpperCase: function () { return String(this.v).toUpperCase(); },
+    split: function (s) { return { a: String(this.v).split(String(U(s))) }; },
+    trim: function () { return String(this.v).trim(); },
+    toString: function () { return String(this.v); }
+}, { valueOf: function (x) { return { v: String(U(x)) }; }, format: function () { return ""; } });
+def("java.lang.System", null, {}, {
+    currentTimeMillis: function () { return Date.now(); },
+    nanoTime: function () { return Date.now() * 1e6; },
+    arraycopy: function (src, a, dst, b, n) {
+        for (var i = 0; i < n; i++) dst[b + i] = src[a + i];
+    }
+});
+def("java.text.DecimalFormat", function (p) { this.p = p || "0"; }, {
+    format: function (x) {
+        x = Number(x);
+        var dec = (String(this.p).split(".")[1] || "").length;
+        return dec ? x.toFixed(dec) : String(Math.round(x));
+    }
+});
+def("java.util.Objects", null, {}, {
+    requireNonNull: function (x) { return U(x); },
+    equals: function (a, b) { return U(a) === U(b); },
+    hashCode: function (x) { return 0; }
+});
+
+/* --- the overlay ----------------------------------------------------------
+   A canvas over the game, sized to it. Forge draws with GL that Eaglercraft
+   does not expose, so the draw calls in DRAW below are routed here instead:
+   a HUD that drew sprites and text ends up drawing sprites and text. */
+var Overlay = (function () {
+    var cv = null, ctx = null, cur = null, type = "FOOD", hostEl = null;
+
+    function host() {
+        if (typeof document === "undefined") return null;
+        return document.getElementById("game") || document.querySelector("canvas") || document.body;
+    }
+    function ensure() {
+        if (ctx && cv && cv.parentNode) return true;
+        hostEl = host();
+        if (!hostEl || typeof document.createElement !== "function") return false;
+        cv = document.createElement("canvas");
+        cv.id = "mod-overlay";
+        cv.style.position = "absolute";
+        cv.style.left = (hostEl.offsetLeft || 0) + "px";
+        cv.style.top = (hostEl.offsetTop || 0) + "px";
+        cv.style.pointerEvents = "none";
+        cv.style.zIndex = "2";
+        (hostEl.parentNode || document.body).appendChild(cv);
+        ctx = cv.getContext("2d");
+        return !!ctx;
+    }
+    function size() {
+        var w = (hostEl && (hostEl.offsetWidth || hostEl.width)) || 854;
+        var h = (hostEl && (hostEl.offsetHeight || hostEl.height)) || 480;
+        if (cv && cv.width !== w) { cv.width = w; }
+        if (cv && cv.height !== h) { cv.height = h; }
+        return { w: w, h: h };
+    }
+    var rgba = function (v) {
+        if (v === null || v === undefined) return "rgba(255,150,40,0.55)";
+        if (typeof v === "string") return v;
+        var n = v >>> 0;
+        var a = ((n >>> 24) & 255) / 255;
+        if (a === 0) a = 1;
+        return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+    };
+    return {
+        begin: function () {
+            if (!ensure()) return;
+            hostEl = host();
+            var s = size();
+            ctx.clearRect(0, 0, s.w, s.h);
+            cur = null;
+        },
+        end: function () { },
+        type: function () { return type; },
+        setType: function (t) { type = t; },
+        w: function () { ensure(); return size().w; },
+        h: function () { ensure(); return size().h; },
+        color: function (r, g, b, a) {
+            var al = (a === undefined ? 1 : Math.max(0, Math.min(1, a)));
+            cur = { r: Math.round(r * 255), g: Math.round(g * 255), b: Math.round(b * 255), a: Math.max(al, 0.35) };
+        },
+        reset: function () { cur = null; },
+        fill: function (x, y, w, h, colour) {
+            if (!ensure()) return;
+            if (!(w > 0) || !(h > 0)) return;
+            ctx.fillStyle = colour !== undefined ? rgba(colour)
+                : (cur ? "rgba(" + cur.r + "," + cur.g + "," + cur.b + "," + cur.a + ")" : "rgba(255,150,40,0.55)");
+            ctx.fillRect(x, y, w, h);
+        },
+        text: function (x, y, str, colour) {
+            if (!ensure()) return String(str === undefined ? "" : str).length * 6;
+            str = String(str === undefined ? "" : str);
+            ctx.font = "12px monospace";
+            ctx.fillStyle = colour !== undefined ? rgba(colour)
+                : (cur ? "rgba(" + cur.r + "," + cur.g + "," + cur.b + ",1)" : "#ffffff");
+            ctx.fillText(str, x, y + 10);
+            return ctx.measureText(str).width;
+        },
+        textCentered: function (x, y, str, colour) {
+            if (!ensure()) return;
+            ctx.font = "12px monospace";
+            var w = ctx.measureText(String(str)).width;
+            this.text(x - w / 2, y, str, colour);
+        },
+        width: function (str) {
+            if (!ensure()) return String(str).length * 6;
+            ctx.font = "12px monospace";
+            return ctx.measureText(String(str)).width;
+        }
+    };
+})();
+
+/* which raw GL / Gui call in the bytecode means which overlay operation */
+var DRAW = {
+    "drawTexturedModalRect": function (g, x, y, u, v, w, h) { Overlay.fill(x, y, w, h); },
+    "drawTexturedRect": function (g, x, y, w, h) { Overlay.fill(x, y, w, h); },
+    "drawRect": function (g, x1, y1, x2, y2, colour) { Overlay.fill(x1, y1, x2 - x1, y2 - y1, colour); },
+    "drawGradientRect": function (g, x1, y1, x2, y2, c1) { Overlay.fill(x1, y1, x2 - x1, y2 - y1, c1); },
+    "drawString": function (f, str, x, y, colour) { return Overlay.text(x, y, str, colour); },
+    "drawStringWithShadow": function (f, str, x, y, colour) { return Overlay.text(x, y, str, colour); },
+    "drawCenteredString": function (f, str, x, y, colour) { Overlay.textCentered(x, y, str, colour); return Overlay.width(str); },
+    "color": function (g, r, gg, b, a) { Overlay.color(r, gg, b, a); },
+    "glColor4f": function (g, r, gg, b, a) { Overlay.color(r, gg, b, a); },
+    "glColor3f": function (g, r, gg, b) { Overlay.color(r, gg, b, 1); },
+    "glPushAttrib": function () { }, "glPopAttrib": function () { },
+    "glPushMatrix": function () { }, "glPopMatrix": function () { },
+    "enableBlend": function () { }, "disableBlend": function () { },
+    "enableTexture2D": function () { }, "disableTexture2D": function () { },
+    "enableAlpha": function () { }, "disableAlpha": function () { },
+    "bindTexture": function () { }, "glDisable": function () { }, "glEnable": function () { },
+    "glBlendFunc": function () { }, "tryBlendFuncSeparate": function () { }
+};
+
+/* --- resolution ---------------------------------------------------------- */
+function JAVA_CLASS(name) {
+    var j = JAVA[name];
+    if (!j) return null;
+    var wrap = function (fns) {
+        var o = {};
+        Object.keys(fns).forEach(function (k) { o[k] = { methodNameShort: k, method: fns[k] }; });
+        return o;
+    };
+    var out = { staticMethods: wrap(j.statics), methods: wrap(j.methods), constructors: j.ctor ? [j.ctor] : [] };
+    JAVA[name + "#shape"] = out;
+    return out;
+}
+function CLASS(jvm) {
+    if (jvm in CLASSES) return CLASSES[jvm];
+    var c = JAVA_CLASS(jvm);
+    if (!c) {
+        try { c = ModAPI.reflect.getClassById(jvm); } catch (e) { c = null; }
+        if (!c) { try { c = ModAPI.reflect.getClassByName(jvm.split(".").pop()); } catch (e) { c = null; } }
+    }
+    CLASSES[jvm] = c;
+    return c;
+}
+function POOL(c) {
+    var out = [];
+    if (!c) return out;
+    ["methods", "staticMethods", "instanceMethods", "constructors"].forEach(function (bag) {
+        var b = c[bag];
+        if (!b) return;
+        if (Array.isArray(b)) { b.forEach(function (x) { out.push(x); }); return; }
+        Object.keys(b).forEach(function (k) { if (b[k]) out.push(b[k]); });
+    });
+    return out;
+}
+function METHOD(c, name, argc) {
+    var exact = null, loose = null;
+    POOL(c).forEach(function (m) {
+        var short = m && (m.methodNameShort || m.name || m.methodName);
+        if (short !== name) return;
+        var fn = m.method || m.fn || (typeof m === "function" ? m : null);
+        if (!fn) return;
+        if (fn.length === argc) { exact = exact || fn; } else if (!loose) { loose = fn; }
+    });
+    return exact || loose;
+}
+function OWN_PICK(list, argc) {
+    if (!list) return null;
+    var loose = null;
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].arity === argc) return list[i];
+        if (!loose) loose = list[i];
+    }
+    return loose;
+}
+function CALL(id, args, isStatic) {
+    var hash = id.indexOf("#");
+    var owner = id.slice(0, hash), name = id.slice(hash + 1);
+    if (WIRING[id]) return WIRING[id].apply(null, args.map(U));
+
+    var recv = isStatic ? null : U(args[0]);
+    var rest = (isStatic ? args : args.slice(1)).map(U);
+
+    /* the mod's own methods, linked straight to their translated bodies */
+    var mine = OWN_PICK(OWN[id], rest.length);
+    if (mine) {
+        return mine.isStatic
+            ? mine.fn.apply(null, rest)
+            : mine.fn.apply(null, [recv].concat(rest));
+    }
+
+    /* a draw call: Eaglercraft has no GL, the overlay does.
+       own properties only — Object.prototype.toString lives on every object
+       literal, and a method named toString would otherwise hit it */
+    if (Object.prototype.hasOwnProperty.call(DRAW, name)) {
+        return DRAW[name].apply(null, [recv].concat(rest));
+    }
+
+    /* a method the object carries itself — an event shim, a message, a list.
+       own properties only, so Object.prototype.toString and friends cannot
+       shadow a Java method of the same name */
+    if (recv && Object.prototype.hasOwnProperty.call(recv, name)
+        && typeof recv[name] === "function") return recv[name].apply(recv, rest);
+
+    var c = CLASS(owner);
+    var fn = METHOD(c, name, rest.length);
+    if (fn) return fn.apply(recv, rest);
+    warn("unresolved: " + id);
+    return undefined;
+}
+function NEWMARK(owner) { return { __new: owner }; }
+function NEWINST(owner, args) {
+    var mine = OWN_PICK(OWN[owner + "#<init>"], args.length);
+    if (mine) { var obj = {}; mine.fn.apply(null, [obj].concat(args.map(U))); return obj; }
+    var c = CLASS(owner), want = args.length, pick = null;
+    var list = (c && c.constructors) || [];
+    (Array.isArray(list) ? list : Object.keys(list).map(function (k) { return list[k]; }))
+        .forEach(function (k) {
+            var fn = k && (k.method || k.fn || (typeof k === "function" ? k : null));
+            if (fn && (fn.length === want || fn.length === 0) && !pick) pick = fn;
+        });
+    if (pick) {
+        /* the constructor has to run with the instance as this, or its fields
+           land on the global object and the object comes back empty */
+        var proto = pick.prototype && pick.prototype !== Object.prototype ? pick.prototype : null;
+        var inst = proto ? Object.create(proto) : {};
+        var made = pick.apply(inst, args.map(U));
+        return (made && typeof made === "object") ? made : inst;
+    }
+    warn("new " + owner + "/" + want);
+    return { __unresolved: owner };
+}
+function INSTANCEOF(v, owner) {
+    v = U(v);
+    if (v == null) return false;
+    if (v.__unresolved) return false;
+    if (typeof ModAPI !== "undefined" && ModAPI.reflect && ModAPI.reflect.isInstanceOf) {
+        var c = CLASS(owner);
+        if (c) {
+            try { return !!ModAPI.reflect.isInstanceOf(v, c); } catch (e) { }
+        }
+    }
+    return true;
+}
+function GET(o, f) {
+    o = U(o);
+    if (o == null) return undefined;
+    if ("$" + f in o) return o["$" + f];
+    if (f in o) return o[f];
+    return undefined;
+}
+function SET(o, f, v) { o = U(o); if (o != null) o["$" + f] = v; }
+/* Forge enums (ElementType, Phase, Side) compare by identity; without them the
+   guards that read event.getType() == ElementType.FOOD would never match */
+var ENUM_OWNERS = { ElementType: 1, Phase: 1, Side: 1, RenderType: 1, Type: 1 };
+function ST(id) {
+    if (id in STATICS) return STATICS[id];
+    var dot = id.lastIndexOf(".");
+    if (dot < 0) return undefined;
+    var owner = id.slice(id.lastIndexOf(".", dot - 1) + 1, dot);
+    var name = id.slice(dot + 1);
+    if (ENUM_OWNERS[owner] && /^[A-Z][A-Z_0-9]*$/.test(name)) return name;
+    return undefined;
+}
+function SETSTATIC(id, v) { STATICS[id] = v; }
+
+/* a Forge event, as far as a body can tell */
+function ForgeEvent(ev, type) {
+    ev = ev || {};
+    var stub = {
+        $type: type || "FOOD",
+        type: type || "FOOD",
+        phase: "END",
+        isCanceled: function () { return false; },
+        getType: function () { return type || "FOOD"; },
+        getPhase: function () { return "END"; },
+        isCancelable: function () { return true; },
+        getResolution: function () {
+            return {
+                func_78326_a: function () { return Overlay.w(); },
+                func_78328_b: function () { return Overlay.h(); },
+                getScaledWidth: function () { return Overlay.w(); },
+                getScaledHeight: function () { return Overlay.h(); }
+            };
+        },
+        getLeft: function () { return { a: [] }; },
+        getRight: function () { return { a: [] }; }
+    };
+    if (typeof ModAPI !== "undefined" && ModAPI.player) {
+        stub.player = ModAPI.player;
+        stub.entity = ModAPI.player;
+        stub.getEntity = function () { return ModAPI.player; };
+    }
+    Object.keys(ev).forEach(function (k) { if (!(k in stub)) stub[k] = ev[k]; });
+    return stub;
+}
+`;
+
+/** The runtime block, with this mod's tables filled in. */
+function runtime(a) {
+  const wiring = (a.translation && a.translation.wiring) || [];
+  const out = [];
+  out.push(BRIDGE.replace(/\n$/, ''));
+  out.push('');
+  out.push('/* --- this mod\'s wiring table --- */');
+  if (wiring.length) {
+    out.push('WIRING = {');
+    wiring.forEach((w, i) => {
+      out.push('    ' + JSON.stringify(w.id) + ': null' + (i === wiring.length - 1 ? '' : ',')
+        + '   // ' + w.desc + (w.count > 1 ? '  x' + w.count : ''));
+    });
+    out.push('};');
+  } else {
+    out.push('WIRING = {};');
+  }
+  out.push('');
+  return out.join('\n');
+}
+
+module.exports = { runtime, BRIDGE };
