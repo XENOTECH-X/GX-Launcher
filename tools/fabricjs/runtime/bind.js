@@ -54,6 +54,20 @@ const JAVA = {
   'java.lang.Math.abs(I)I': { call: (self, a) => Math.abs(a) }
 };
 
+/**
+ * Objects the loader itself hands to mixin code. A mixin handler's `Operation.call()` is an
+ * interface call on an object this loader made, not on anything the client knows, so it is
+ * answered by the object when its type says it is one of ours.
+ */
+const SHIMS = new Set([
+  'com/llamalad7/mixinextras/injector/wrapoperation/Operation',
+  'com/llamalad7/mixinextras/sugar/ref/LocalIntRef',
+  'com/llamalad7/mixinextras/sugar/ref/LocalBooleanRef',
+  'com/llamalad7/mixinextras/sugar/ref/LocalRef',
+  'org/spongepowered/asm/mixin/injection/callback/CallbackInfo',
+  'org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable'
+]);
+
 /** the tables names.json provides, with the key shapes the build writes */
 function lookupKeys(site) {
   const owner = String(site.owner || '').replace(/\//g, '.');
@@ -85,7 +99,7 @@ function resolveSite(site, { names, client, own }) {
       return fn.call(self, self, ...(args || []));
     } };
   }
-  const alias = names.classes && names.classes[keys.owner];
+  const alias = (names.classes && names.classes[keys.owner]) || (SHIMS.has(site.owner) ? site.owner : null);
   if (!alias) return { reason: `class ${keys.owner} is not in the name table` };
 
   if (site.kind === 'lambda') {
@@ -102,6 +116,21 @@ function resolveSite(site, { names, client, own }) {
   }
 
   if (site.kind === 'virtual' || site.kind === 'interface' || site.kind === 'special') {
+    /* an interface the loader implements itself: Operation.call(), LocalIntRef.get() and
+     * the rest are answered by the object, because the object is the loader's */
+    if (SHIMS.has(site.owner)) {
+      return { call: (self, args) => {
+        const fn = self && self[site.name];
+        if (typeof fn !== 'function') {
+          throw new Error(`fabricjs: ${site.owner.split('/').pop()}.${site.name} is not on the object the loader passed`);
+        }
+        return fn.apply(self, args || []);
+      } };
+    }
+    if (site.owner === 'java/lang/Object' || site.owner.startsWith('java/')) {
+      const java = JAVA[`${keys.owner}.${keys.method}`];
+      if (java) return java;
+    }
     const fn = client.instanceMethod && client.instanceMethod(alias, site.name, site.desc);
     if (!fn) return { reason: `${keys.owner}.${keys.method} is not an instance method in the client` };
     return { call: (self, args) => fn(self, ...args) };

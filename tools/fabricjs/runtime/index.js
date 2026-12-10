@@ -16,6 +16,8 @@
  */
 
 const modjs = require('../loader/mod');
+const spans = require('../loader/spans');
+const { createHook } = require('./hook');
 const emit = require('../loader/emit');
 const bind = require('./bind');
 
@@ -82,6 +84,7 @@ function load(files, options = {}) {
   const errors = [...problems, ...unbound];
 
   const context = { client, listeners: new Map(), log };
+  context.hook = options.hook || createHook({ log: m => log(m) });
   const classes = new Map();
   emitted.classes.forEach(c => classes.set(c.name, c));
 
@@ -149,6 +152,7 @@ function load(files, options = {}) {
     errors,
     warnings: read.warnings || [],
     run,
+    hook: context.hook,
     count: { classes: emitted.classes.length, sites: bound.unbound.length }
   };
 }
