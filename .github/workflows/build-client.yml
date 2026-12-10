@@ -27,7 +27,6 @@ on:
       - 'tools/eagler-modloader/mods/**'
       - 'tools/eagler-modloader/loader/**'
       - 'tools/eagler-modloader/addons/**'
-      - '.github/workflows/build-client.yml'
   workflow_dispatch:
     inputs:
       release:
