@@ -62,14 +62,19 @@ function emitClass(cls, opts = {}) {
   const sites = [];
   const fields = [];
   const refused = [];
+  /* Site ids are properties of the jar's `$c`, not of the class: `bind()` collects every class
+   * of a jar into one object, so two classes numbering their sites from zero would overwrite
+   * each other and a call in one class would run a method from another. emitJar passes a
+   * counter shared across the whole jar; a single class on its own still numbers from zero. */
+  const counter = opts.counter || { sites: 0, fields: 0 };
   const siteOf = record => {
-    const id = 's' + sites.length;
+    const id = 's' + counter.sites++;
     sites.push({ id, ...record });
     return id;
   };
   const site = (kind, insn) => siteOf({ kind, owner: insn.refOwner, name: insn.refName, desc: insn.refDesc });
   const fieldSiteOf = record => {
-    const id = 'f' + fields.length;
+    const id = 'f' + counter.fields++;
     fields.push({ id, ...record });
     return id;
   };
@@ -462,12 +467,14 @@ function emitMethod(cls, method, ctx) {
 function emitJar(files, opts = {}) {
   const classes = [];
   const refused = [];
+  /* one counter for the whole jar, because the jar is bound into one `$c` */
+  const counter = { sites: 0, fields: 0 };
   for (const [name, buf] of files) {
     if (!name.endsWith('.class') || name.startsWith('META-INF/')) continue;
     const bytecode = opts.bytecode || require('./bytecode');
     let cls;
     try { cls = bytecode.parse(buf); } catch (e) { refused.push({ name, what: e.message }); continue; }
-    const emitted = emitClass(cls, opts);
+    const emitted = emitClass(cls, { ...opts, counter });
     classes.push(emitted);
     emitted.refused.forEach(r => refused.push({ name, method: r.method, what: r.what, where: r.where }));
   }

@@ -169,5 +169,42 @@ check('and the mixin class binds every one of its sites',
   mixinBound.unbound.length === 0 && Object.keys(mixinBound.$c).length > 20,
   `${Object.keys(mixinBound.$c).length} bound`);
 
+/* ---------------- two classes in one jar, each with its own calls ---------------- */
+
+{
+  /* A jar is bound into one `$c`. If two classes numbered their sites separately, both would
+   * be `$c.s0` and one class\'s call would run the other\'s method; the ids have to be the
+   * jar\'s. This is a rebinding of the same machine as a jar of two classes. */
+  const one = (name, owner, method) => {
+    const asm = new Assembler({ maxLocals: 1, maxStack: 1 });
+    asm.aload(0);
+    asm.invokevirtual(owner, method, '()I');
+    asm.returnInt();
+    return classFile({ name, methods: [{ name: 'm', desc: '()I', code: asm, access: 1 }] });
+  };
+  const twoClasses = emit.emitJar(new Map([
+    ['demo/One.class', one('demo/One', 'demo/Alpha', 'a')],
+    ['demo/Two.class', one('demo/Two', 'demo/Beta', 'b')]
+  ]));
+  const table = { classes: { 'demo.Alpha': 'x1', 'demo.Beta': 'x2' }, staticMethods: {}, instanceMethods: {}, instanceFields: {}, staticFields: {} };
+  const answers = {
+    staticMethod: () => null,
+    instanceMethod: (alias, name) => {
+      if (alias === 'x1' && name === 'a') return () => 1;
+      if (alias === 'x2' && name === 'b') return () => 2;
+      return null;
+    },
+    newObject: () => ({}), fieldGet: () => () => 0, fieldSet: () => () => 0, isInstance: () => false, classRef: a => a
+  };
+  const both = bind.bind(twoClasses, { names: table, client: answers, strict: true });
+  const [first, second] = twoClasses.classes;
+  const call = (cls, id) => new Function('$c', `return (${cls.methods[0].code});`)(both.$c)({}, []);
+  check('two classes in one jar bind without sharing a site id',
+    first.sites[0].id !== second.sites[0].id, `${first.sites[0].id} / ${second.sites[0].id}`);
+  check('and each class\'s call reaches its own method',
+    call(first, first.sites[0].id) === 1 && call(second, second.sites[0].id) === 2,
+    `${call(first, first.sites[0].id)} / ${call(second, second.sites[0].id)}`);
+}
+
 console.log(ok ? `\nALL PASS (${n} checks)` : '\nFAILURES');
 process.exit(ok ? 0 : 1);

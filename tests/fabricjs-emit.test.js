@@ -8,7 +8,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { Assembler, classFile } = require('../tools/fabricjs/loader/assemble');
+const { Assembler, classFile, ACCESS } = require('../tools/fabricjs/loader/assemble');
 const bytecode = require('../tools/fabricjs/loader/bytecode');
 const emit = require('../tools/fabricjs/loader/emit');
 const jar = require('../tools/fabricjs/loader/jar');
@@ -268,6 +268,32 @@ const title = real.classes.find(c => c.name.endsWith('mixin/MixinTitleScreen'));
 const titleRefused = title.methods.filter(m => m.refused && !m.name.startsWith('lambda$'));
 check('Mod Menu\'s title screen mixin has its handlers translated',
   title && titleRefused.length === 0, title && `${title.methods.length - titleRefused.length}/${title.methods.length} methods`);
+
+/* ---------------- site ids are the jar's, not the class's ---------------- */
+
+{
+  /* `bind()` puts every class of a jar into one `$c`, keyed by site id. Two classes that both
+   * numbered their sites from zero would share properties, and the second class's call would
+   * run the first class's method — silently, and only for jars with more than one class. */
+  const one = (name, callee) => {
+    const asm = new Assembler({ maxLocals: 1, maxStack: 2 });
+    asm.aload(0);
+    asm.invokevirtual('demo/X', callee, '()V');
+    asm.returnVoid();
+    return classFile({ name, methods: [{ name: 'm', desc: '()V', code: asm, access: ACCESS.PUBLIC }] });
+  };
+  const jar = emit.emitJar(new Map([
+    ['demo/A.class', Buffer.from(one('demo/A', 'foo'))],
+    ['demo/B.class', Buffer.from(one('demo/B', 'bar'))]
+  ]));
+  const ids = jar.classes.flatMap(c => c.sites.map(s => s.id));
+  check('two classes in one jar get distinct site ids', new Set(ids).size === ids.length, ids.join(','));
+  check('and each id still names the symbol its class asked for',
+    jar.classes[0].sites[0].name === 'foo' && jar.classes[1].sites[0].name === 'bar',
+    `${jar.classes[0].sites[0].id}:${jar.classes[0].sites[0].name} ${jar.classes[1].sites[0].id}:${jar.classes[1].sites[0].name}`);
+  check('a class emitted on its own still numbers from zero',
+    emit.emitClass(bytecode.parse(one('demo/C', 'baz'))).sites[0].id === 's0');
+}
 
 console.log(ok ? `\nALL PASS (${n} checks)` : '\nFAILURES');
 process.exit(ok ? 0 : 1);

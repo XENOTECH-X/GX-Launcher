@@ -24,8 +24,13 @@ function createHook(options = {}) {
   function operationOf(original, receiver, args) {
     return {
       // what the mod's bytecode calls when it invokes Operation.call(...)
+      //
+      // `original` is the closure spans.js hoisted: `function ($r, $f0, $f1) { return $r.name($f0, $f1) }`
+      // — positional, so the arguments are spread. Passing them as one array works by accident
+      // for a single numeric argument (an array of one number coerces to that number) and
+      // silently produces NaN for two, which is exactly the kind of bug a fixture has to catch.
       call(...overrideArgs) {
-        return original(receiver, overrideArgs.length ? overrideArgs : args);
+        return original(receiver, ...(overrideArgs.length ? overrideArgs : args));
       },
       getReceiver: () => receiver,
       getArgs: () => args.slice(),

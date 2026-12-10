@@ -85,6 +85,45 @@ function spliced(hook = '$fj') {
   check('while the original itself ran twice', out.o.calls === 2, out.o.calls);
 }
 
+/* ---------------- two arguments: the shape that catches a spread bug ---------------- */
+
+/* `$f_7 = function ($r, $f0, $f1) { return $r.mul2($f0, $f1) }` — positional. If the operation
+ * passed the arguments as one array instead of spreading them, a single numeric argument would
+ * still coerce to the right number and this fixture would pass. Two do not. */
+const twoArgs = `<script>
+var o = { n: 2, mul2: function (a, b) { this.calls = (this.calls || 0) + 1; return a * b * this.n; } };
+window.o = o;
+window.result = /*@s7*/o.mul2(3, 4)/*@e7*/;
+</script>`;
+const runTwo = (html, hook) => {
+  const js = /<script[^>]*>([\s\S]*)<\/script>/.exec(html)[1];
+  const context = vm.createContext({ window: {} });
+  context.window.window = context.window;
+  context.window.$fj = hook.$fj;
+  context.$fj = hook.$fj;
+  vm.runInContext(js, context);
+  return context.window;
+};
+
+{
+  const hook = createHook();
+  const untouched = runTwo(twoArgs, hook);
+  check('two arguments reach the original untouched', untouched.result === 24, untouched.result);
+
+  hook.install(7, (operation) => operation.call() + 1);
+  const out = runTwo(spans.rewrite(twoArgs, [7]).source, hook);
+  check('the operation spreads the arguments it was given', out.result === 25, out.result);
+  check('and the original saw both of them', out.o.calls === 1, out.o.calls);
+}
+
+{
+  const hook = createHook();
+  /* a mod that replaces the arguments — @WrapOperation's other half */
+  hook.install(7, (operation, receiver, ...args) => operation.call(args[0], 10));
+  const out = runTwo(spans.rewrite(twoArgs, [7]).source, hook);
+  check('the operation runs the original with the arguments the mod chose', out.result === 60, out.result);
+}
+
 /* ---------------- two mods, one call site ---------------- */
 
 {

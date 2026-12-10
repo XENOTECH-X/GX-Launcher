@@ -31,7 +31,7 @@ const OP = {
   tableswitch: 0xaa, lookupswitch: 0xab,
   ireturn: 0xac, lreturn: 0xad, areturn: 0xb0, return: 0xb1,
   getstatic: 0xb2, putstatic: 0xb3, getfield: 0xb4, putfield: 0xb5,
-  invokevirtual: 0xb6, invokespecial: 0xb7, invokestatic: 0xb8,
+  invokevirtual: 0xb6, invokespecial: 0xb7, invokestatic: 0xb8, invokeinterface: 0xb9,
   new: 0xbb, anewarray: 0xbd, checkcast: 0xc0, instanceof: 0xc1
 };
 
@@ -138,6 +138,58 @@ class Pool {
   }
 }
 
+/* ---------- annotations ----------
+ * Mixin's annotations are @Retention(CLASS), so they are written as
+ * `RuntimeInvisibleAnnotations` — the same attribute the reader looks in. Element values are
+ * written the way the reader resolves them: a string as a Utf8 index, a class as a Utf8
+ * descriptor index (not a CONSTANT_Class), an enum as its type and its name, a nested
+ * annotation or an array recursively.
+ */
+
+function elementValue(pool, value) {
+  if (value && typeof value === 'object' && value.annotation) {
+    return [0x40, ...annotationBytes(pool, value.annotation)];      // '@'
+  }
+  if (Array.isArray(value)) {
+    return [0x5b, ...u2(value.length), ...value.flatMap(v => elementValue(pool, v))];  // '['
+  }
+  if (value && typeof value === 'object') {
+    if (value.enum) {
+      const [type, name] = Array.isArray(value.enum) ? value.enum : [value.enum, value.name];
+      return [0x65, ...u2(pool.utf8(type)), ...u2(pool.utf8(name))];  // 'e'
+    }
+    if (value.class) return [0x63, ...u2(pool.utf8(value.class))];    // 'c'
+  }
+  if (typeof value === 'boolean') return [0x5a, ...u2(pool.integer(value ? 1 : 0))];  // 'Z'
+  if (typeof value === 'number' && Number.isInteger(value)) {
+    return [0x49, ...u2(pool.integer(value))];                        // 'I'
+  }
+  return [0x73, ...u2(pool.utf8(String(value)))];                     // 's'
+}
+
+/** `{ type: 'org/spongepowered/asm/mixin/injection/Inject', values: {…} }` -> annotation bytes */
+function annotationBytes(pool, annotation) {
+  const type = String(annotation.type || '').replace(/\./g, '/');
+  const descriptor = type.startsWith('L') ? type : `L${type};`;
+  const pairs = Object.entries(annotation.values || {});
+  return [
+    ...u2(pool.utf8(descriptor)),
+    ...u2(pairs.length),
+    ...pairs.flatMap(([name, value]) => [...u2(pool.utf8(name)), ...elementValue(pool, value)])
+  ];
+}
+
+/** one attribute, with its length filled in */
+function attribute(pool, name, body) {
+  return [...u2(pool.utf8(name)), ...u4(body.length), ...body];
+}
+
+function annotationAttribute(pool, annotations) {
+  if (!annotations || !annotations.length) return [];
+  const body = [...u2(annotations.length), ...annotations.flatMap(a => annotationBytes(pool, a))];
+  return attribute(pool, 'RuntimeInvisibleAnnotations', body);
+}
+
 function assembleCode(assembler, pool) {
   // pass one: sizes, so labels land where they will really be
   const offsets = [];
@@ -176,6 +228,14 @@ function assembleCode(assembler, pool) {
       case 'if_icmpeq': case 'if_icmpne': case 'if_icmplt': case 'if_icmpge': case 'if_icmpgt': case 'if_icmple':
         out.push(OP[name], ...u2(resolve(operands[0]) - pc));
         break;
+      case 'invokeinterface': {
+        /* invokeinterface carries the argument slot count and a zero byte after the member */
+        const member = pool.member('method', operands[0].owner, operands[0].name, operands[0].desc);
+        const slots = (operands[0].desc.match(/[^)]*?\)/) ? operands[0].desc.slice(1, operands[0].desc.indexOf(')')) : '');
+        const count = (operands[0].count !== undefined ? operands[0].count : 1 + paramsCount(slots)) & 0xff;
+        out.push(OP.invokeinterface, ...u2(member), count, 0x00);
+        break;
+      }
       case 'invokestatic': case 'invokevirtual': case 'invokespecial':
       case 'getstatic': case 'putstatic': case 'getfield': case 'putfield': {
         const kind = name.startsWith('get') || name.startsWith('put') ? 'field' : 'method';
@@ -203,12 +263,25 @@ function assembleCode(assembler, pool) {
   return { bytes: out, length: at };
 }
 
+/** how many values a descriptor's parameter list holds, counting longs and doubles twice */
+function paramsCount(text) {
+  let n = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '[') continue;
+    if (c === 'L') { i = text.indexOf(';', i); n++; continue; }
+    n += (c === 'J' || c === 'D') ? 2 : 1;
+  }
+  return n;
+}
+
 function sizeOf(item) {
   const name = item.name;
   if (name === 'bipush' || name === 'ldc' || name === 'iload' || name === 'aload' || name === 'istore' || name === 'astore') return 2;
   if (name === 'sipush' || name === 'iinc' || name === 'new' || name === 'anewarray' || name === 'invokestatic' ||
       name === 'invokevirtual' || name === 'invokespecial' || name === 'getstatic' || name === 'putstatic' ||
       name === 'getfield' || name === 'putfield') return 3;
+  if (name === 'invokeinterface') return 5;
   if (name === 'goto' || /^if/.test(name)) return 3;
   return 1;
 }
@@ -220,12 +293,15 @@ function classFile({
   interfaces = [],
   access = ACCESS.PUBLIC,
   fields = [],
-  methods = []
+  methods = [],
+  annotations = []
 }) {
   const pool = new Pool();
   const thisClass = pool.klass(name);
   const superClass = superName ? pool.klass(superName) : 0;
   const interfaceIndices = interfaces.map(i => pool.klass(i));
+
+  const classAnnotations = annotationAttribute(pool, annotations);
 
   const fieldEntries = fields.map(f => {
     const entry = [0x00, 0x00, ...u2(pool.utf8(f.name)), ...u2(pool.utf8(f.desc)), 0x00, 0x00];
@@ -236,7 +312,9 @@ function classFile({
 
   const methodEntries = methods.map(m => {
     const acc = m.access === undefined ? ACCESS.PUBLIC | ACCESS.STATIC : m.access;
-    const head = [...u2(acc), ...u2(pool.utf8(m.name)), ...u2(pool.utf8(m.desc)), 0x00, 0x01];
+    const annotations = annotationAttribute(pool, m.annotations);
+    const head = [...u2(acc), ...u2(pool.utf8(m.name)), ...u2(pool.utf8(m.desc)),
+      ...u2(annotations.length ? 2 : 1)];
     const code = assembleCode(m.code, pool);
     const body = [
       ...u2(m.maxStack !== undefined ? m.maxStack : m.code.maxStack),
@@ -248,7 +326,8 @@ function classFile({
     ];
     return [
       ...head,
-      ...u2(pool.utf8('Code')), ...u4(body.length), ...body
+      ...attribute(pool, 'Code', body),
+      ...annotations
     ];
   });
 
@@ -260,7 +339,7 @@ function classFile({
     ...u2(interfaceIndices.length), ...interfaceIndices.flatMap(i => u2(i)),
     ...u2(fieldEntries.length), ...fieldEntries.flat(),
     ...u2(methodEntries.length), ...methodEntries.flat(),
-    0x00, 0x00
+    ...(classAnnotations.length ? u2(1) : u2(0)), ...classAnnotations
   ];
   return Buffer.from(out);
 }

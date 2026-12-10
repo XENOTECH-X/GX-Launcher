@@ -13,6 +13,10 @@
  *   4. splice those calls into the client's text, which has to happen before it is evaluated
  *
  * Step 4 is why this cannot be lazy: a call site is text. Everything before it is data.
+ *
+ * A handler becomes a hook by one of two contracts — @WrapOperation replaces the call, @Inject
+ * runs before it and may cancel it — and both are decided by the handler's own signature, in
+ * callShape(), rather than by the annotation's name.
  */
 
 const spans = require('../loader/spans');
@@ -36,25 +40,199 @@ function paramsOf(desc) {
 }
 
 const OPERATION = 'Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;';
+const CALLBACK_INFO = 'Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;';
+const CALLBACK_RETURNABLE = 'Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;';
+
+const PRIMITIVES = new Set(['B', 'C', 'D', 'F', 'I', 'J', 'S', 'Z']);
+const isRef = type => Boolean(type) && (type[0] === 'L' || type[0] === '[');
+
+/* The injectors a marked call can carry. `@WrapOperation` and `@Redirect` replace the call;
+ * `@Inject` at an INVOKE runs before it. Everything else in the family rewrites a different
+ * part of the expression — an argument, a constant, the value a following instruction gets —
+ * and a splice has no slot for that, so those are refused rather than mistranslated. */
+const SPLICEABLE = new Set(['WrapOperation', 'Redirect', 'Inject']);
+const MEMBER_ONLY = new Set(['Shadow', 'Accessor', 'Invoker', 'Final', 'Mutable']);
+
+/**
+ * Can this handler parameter be filled from this value?
+ *
+ * Primitives must match exactly. So do references — with two exceptions the loader can defend:
+ * position 0 is the instance the call is made on, so the handler's declared target class is
+ * the same object whatever the callee's declaring class says; and `Object` holds anything
+ * reference-shaped. Being strict everywhere else matters, because Mixin fills a handler's
+ * parameters by type from the *target method's locals*, and a reference it cannot name is a
+ * local this mechanism does not have: `(CallbackInfo, RowHelper)` looks satisfiable against
+ * `(LayoutElement, int, LayoutSettings)` until the types are compared, and then it plainly is
+ * not. A false refusal is reported by name; a wrong value is not.
+ */
+function fills(paramType, valueType, position) {
+  if (!valueType) return false;
+  if (PRIMITIVES.has(paramType[0])) return paramType === valueType;
+  if (!isRef(valueType)) return false;
+  if (position === 0) return true;
+  return paramType === valueType || paramType === 'Ljava/lang/Object;';
+}
 
 /**
  * How a mixin handler's parameters line up with a call site.
  *
- * MixinExtras' convention for a wrapper is `(self, the call's arguments..., Operation)` — the
- * target's own instance first, then what the call was given, then the operation. An older
- * `@Redirect` is the same without the operation and returns the value itself. If neither
- * shape matches, the handler is refused by name rather than called with the wrong arguments.
+ * Two contracts reach the same marked call, and they differ in who runs it:
+ *
+ *   @WrapOperation / @Redirect   (self, the call's arguments..., Operation) — the handler
+ *                                *replaces* the call; it gets an object that runs the original,
+ *                                and its return value is the call's value.
+ *   @Inject at an INVOKE         (self, the call's arguments..., CallbackInfo) — the handler
+ *                                runs *before* the call, and may cancel it. Cancelling a call
+ *                                that returns something needs a CallbackInfoReturnable, which
+ *                                carries the value to return instead.
+ *
+ * Mixin also lets a handler ask for *fewer* values than the call offers — it fills parameters by
+ * type from the target's locals, which is why `(CallbackInfo ci)` alone is a legal cancellable
+ * inject. The same rule is applied here, restricted to the leading values the call site has
+ * (the instance, then the arguments, in order): a handler that asks for a value the call does
+ * not lead with is refused by name, because Mixin would have found it further down the locals
+ * and this mechanism cannot.
+ *
+ * `types` is `{ self, args }` when the call site's types are known; without it only the two
+ * exact shapes are accepted.
  */
-function callShape(desc, argCount) {
+function callShape(desc, argCount, types) {
   const params = paramsOf(desc);
-  const wantsOperation = params[params.length - 1] === OPERATION;
-  const values = wantsOperation ? params.slice(0, -1) : params;
-  const takesSelf = values.length === argCount + 1;
-  const takesArgsOnly = values.length === argCount;
-  if (!takesArgsOnly && !takesSelf) {
-    return { reason: `handler takes ${values.length} values and the call has ${argCount} (plus the instance)` };
+  const last = params[params.length - 1];
+  const wantsOperation = last === OPERATION;
+  const wantsCallback = last === CALLBACK_INFO ? 'void' : last === CALLBACK_RETURNABLE ? 'returnable' : null;
+  const values = (wantsOperation || wantsCallback) ? params.slice(0, -1) : params;
+
+  const finish = (shape) => {
+    shape.wantsOperation = wantsOperation;
+    if (wantsCallback) {
+      shape.wantsCallback = wantsCallback;
+      shape.mode = 'inject';
+    } else {
+      shape.mode = 'wrap';
+    }
+    return shape;
+  };
+
+  if (!types || !types.args) {
+    const takesSelf = values.length === argCount + 1;
+    const takesArgsOnly = values.length === argCount;
+    if (!takesArgsOnly && !takesSelf) {
+      return { reason: `handler takes ${values.length} values and the call has ${argCount} (plus the instance)` };
+    }
+    return finish({
+      takesSelf,
+      picks: takesSelf ? values.map((_, i) => i) : values.map((_, i) => i + 1)
+    });
   }
-  return { takesSelf, wantsOperation };
+
+  /* the values a call site can offer, in the order Mixin would fill them: the instance first */
+  const offered = (types.self ? [types.self] : []).concat(types.args);
+  if (values.length > offered.length) {
+    return {
+      reason: `handler asks for ${values.length} values and the call offers ${offered.length}` +
+        ` (${types.self ? 'the instance plus ' : ''}${types.args.length} argument${types.args.length === 1 ? '' : 's'})`
+    };
+  }
+  /* the instance is optional: a handler may start at the first argument instead */
+  for (const shift of types.self ? [0, 1] : [0]) {
+    const picks = [];
+    let ok = true;
+    for (let i = 0; i < values.length; i++) {
+      const at = shift + i;
+      if (at >= offered.length || !fills(values[i], offered[at], i)) { ok = false; break; }
+      picks.push(at);
+    }
+    if (ok) return finish({ takesSelf: Boolean(types.self) && picks[0] === 0, picks });
+  }
+  return { reason: `handler asks for (${values.join(' ')}) and the call offers (${offered.join(' ')})` };
+}
+
+/**
+ * The values a call site's descriptor says it takes: `(I, Lnet/minecraft/ItemStack;)V` ->
+ * `{ self, args: ['I', 'Lnet/minecraft/ItemStack;'] }`. The instance is the call's owner, and a
+ * static call has none — the sidecar's call type says which, and the callee carries the owner.
+ */
+function typesOf(site) {
+  const text = String((site && site.callee) || '');
+  const open = text.indexOf('(');
+  const close = text.lastIndexOf(')');
+  if (open < 0 || close < open) return null;
+  const args = paramsOf(text.slice(open, close + 1));
+  const type = String((site && site.type) || '');
+  const statik = /static/i.test(type) || /\bstatic\b/i.test(text);
+  let owner = site && site.owner ? `L${String(site.owner).replace(/\./g, '/')};` : null;
+  if (!owner) {
+    const dot = text.indexOf('.');
+    if (dot > 0) owner = `L${text.slice(0, dot).trim().replace(/\./g, '/')};`;
+  }
+  return { self: statik ? null : owner, args };
+}
+
+/**
+ * The `CallbackInfo` a mixin's handler is handed.
+ *
+ * It is a plain object on purpose: the mod's bytecode calls `cancel()` / `isCancelled()` /
+ * `setReturnValue(v)` through the binder's shim branch, so anything with those methods answers
+ * for the interface — no class needs to exist on the client side.
+ */
+function callbackInfo(returnable) {
+  const ci = {
+    cancelled: false,
+    cancel() { ci.cancelled = true; },
+    isCancelled() { return ci.cancelled; },
+    $shim: 'org/spongepowered/asm/mixin/injection/callback/CallbackInfo'
+  };
+  if (returnable) {
+    ci.value = undefined;
+    ci.getReturnValue = () => ci.value;
+    ci.setReturnValue = value => { ci.value = value; ci.cancelled = true; };
+    ci.$shim = 'org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable';
+  }
+  return ci;
+}
+
+/** the value a cancelled call answers with, when the mixin did not choose one */
+function defaultOf(returnType) {
+  const type = String(returnType || 'V');
+  if (type === 'V') return undefined;
+  if (type === 'Z') return false;
+  if (type === 'J' || type === 'D' || type === 'F' || type === 'I' || type === 'S' || type === 'B' || type === 'C') return 0;
+  return null;
+}
+
+/**
+ * The function a site's handler becomes, once its shape is known.
+ *
+ * `body` is the translated mixin method: it takes the values the call offers, in the order the
+ * shape decided, plus the operation or the CallbackInfo. Everything the two contracts disagree
+ * about lives here, in one place, so boot() stays a loop over handlers.
+ */
+function spliceHandler(shape, body, site) {
+  const returnType = returnOf(site);
+  const pick = (offered) => (shape.picks || offered.map((_, i) => i)).map(i => offered[i]);
+
+  if (shape.mode === 'inject') {
+    const returnable = shape.wantsCallback === 'returnable';
+    if (returnable && returnType === 'V') {
+      throw new Error('a CallbackInfoReturnable needs a call that returns something, and this one is void');
+    }
+    if (!returnable && returnType !== 'V') {
+      throw new Error(`a CallbackInfo can only cancel a void call, and this one returns ${returnType}`);
+    }
+    return (operation, receiver, ...args) => {
+      const ci = callbackInfo(returnable);
+      body(...pick([receiver, ...args]), ci);
+      if (!ci.isCancelled()) return operation.call();
+      return returnable && ci.value !== undefined ? ci.value : defaultOf(returnType);
+    };
+  }
+
+  return (operation, receiver, ...args) => {
+    const values = pick([receiver, ...args]);
+    if (shape.wantsOperation) return body(...values, operation);
+    return body(...values);
+  };
 }
 
 /**
@@ -102,18 +280,31 @@ function boot(options) {
     }
 
     /* each mixin handler that names a call becomes a hook on the site the build marked */
-    const handlers = (prepared.mod && prepared.mod.mixins) || [];
-    const mixinClasses = [];
-    for (const entry of handlers) {
-      const name = typeof entry === 'string' ? entry : entry.config;
-      if (!name) continue;
-      mixinClasses.push(name);
-    }
-
     const mixins = require('../loader/mixins');
     const mixinReport = mixins.read(files, prepared.mod.mixins || []);
     for (const handler of mixinReport.handlers) {
-      if (handler.ok) continue;
+      /* a shadow is a member lookup, not a handler: it is not installed anywhere */
+      if (MEMBER_ONLY.has(handler.injector)) continue;
+      if (!SPLICEABLE.has(handler.injector)) {
+        refused.push({
+          mod: prepared.mod.id,
+          reason: `${handler.mixin}.${handler.method || '?'}: @${handler.injector} rewrites something other than the call itself`
+        });
+        continue;
+      }
+      /* a handler whose injection point names no call cannot be spliced: there is no call site
+       * in it to splice. HEAD/RETURN/TAIL are the method itself, and a MixinExtras expression
+       * point names a value, not a callee — neither exists in the sidecar. */
+      if (!handler.callee) {
+        const what = handler.at && handler.at !== '*'
+          ? `its injection point is ${handler.at} and names no call`
+          : 'it names no call';
+        refused.push({
+          mod: prepared.mod.id,
+          reason: `${handler.mixin}.${handler.method || '?'}: ${what}, so there is no marked site to splice`
+        });
+        continue;
+      }
       const matches = spans.findSites(sites, handler);
       if (!matches.length) {
         refused.push({
@@ -133,7 +324,7 @@ function boot(options) {
         || prepared.classes.find(c => c.name.endsWith('/' + simple + '.class') || c.name.endsWith('/' + simple));
       const method = cls && ((handler.desc && cls.methods.find(m => m.name === handler.method && m.desc === handler.desc))
         || cls.methods.find(m => m.name === handlerMethodName(mixinReport, handler)));
-      const shape = method ? callShape(method.desc, argCount) : { reason: 'the handler method is not in the emitted class' };
+      const shape = method ? callShape(method.desc, argCount, typesOf(site)) : { reason: 'the handler method is not in the emitted class' };
       if (!method || method.refused || !method.code || shape.reason) {
         refused.push({
           mod: prepared.mod.id,
@@ -143,14 +334,17 @@ function boot(options) {
       }
 
       const body = new Function('$c', `return (${method.code});`)(prepared.$c);
-      hook.install(siteId, (operation, receiver, ...args) => {
-        const values = shape.takesSelf ? [receiver, ...args] : [...args];
-        if (shape.wantsOperation) return body(...values, operation);
-        return body(...values);
-      }, { mod: prepared.mod.id, mixin: handler.mixin, injector: handler.injector });
+      let splice;
+      try {
+        splice = spliceHandler(shape, body, site);
+      } catch (e) {
+        refused.push({ mod: prepared.mod.id, reason: `${handler.mixin}.${handler.method || '?'}: ${e.message}` });
+        continue;
+      }
+      hook.install(siteId, splice, { mod: prepared.mod.id, mixin: handler.mixin, injector: handler.injector });
       installed.push({
         mod: prepared.mod.id, site: siteId, mixin: handler.mixin, method: handler.method,
-        injector: handler.injector, callee: site.callee
+        injector: handler.injector, mode: shape.mode, callee: site.callee
       });
     }
 
@@ -188,9 +382,33 @@ function countArgs(site) {
   return paramsOf(text.slice(open)).length;
 }
 
+/**
+ * The call's return type, read from the callee the sidecar wrote —
+ * `net.minecraft.Widget.add(L…;I)V` ends with `V`, `ItemStack.getCount()I` with `I`.
+ * Cancellation needs this: a void call can be skipped, a call that returns something has to be
+ * given the value to return instead.
+ */
+function returnOf(site) {
+  const text = String((site && site.callee) || '');
+  const open = text.indexOf('(');
+  if (open < 0) return '';
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '(') depth++;
+    else if (text[i] === ')') {
+      depth--;
+      if (!depth) return text.slice(i + 1).trim();
+    }
+  }
+  return '';
+}
+
 /** the mixin handler's own method name (mixinReport keeps the target method separately) */
 function handlerMethodName(report, handler) {
   return handler.method || '';
 }
 
-module.exports = { boot, callShape, paramsOf, countArgs };
+module.exports = {
+  boot, callShape, typesOf, fills, paramsOf, countArgs, returnOf,
+  callbackInfo, defaultOf, spliceHandler
+};

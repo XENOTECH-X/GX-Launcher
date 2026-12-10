@@ -26,11 +26,85 @@ function check(name, pass, detail) {
 const shape = page.callShape;
 const op = 'Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;';
 check('a wrapper takes the instance, the arguments and the operation',
-  JSON.stringify(shape(`(Ldemo/T;II${op})I`, 2)) === JSON.stringify({ takesSelf: true, wantsOperation: true }),
+  JSON.stringify(shape(`(Ldemo/T;II${op})I`, 2)) === JSON.stringify({ takesSelf: true, picks: [0, 1, 2], wantsOperation: true, mode: 'wrap' }),
   JSON.stringify(shape(`(Ldemo/T;II${op})I`, 2)));
 check('an older redirect takes just the instance and the arguments',
-  JSON.stringify(shape('(Ldemo/T;II)I', 2)) === JSON.stringify({ takesSelf: true, wantsOperation: false }),
+  JSON.stringify(shape('(Ldemo/T;II)I', 2)) === JSON.stringify({ takesSelf: true, picks: [0, 1, 2], wantsOperation: false, mode: 'wrap' }),
   JSON.stringify(shape('(Ldemo/T;II)I', 2)));
+
+const ci = 'Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;';
+const cir = 'Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;';
+check('an @Inject handler takes the instance, the arguments and a CallbackInfo',
+  JSON.stringify(shape(`(Ldemo/T;II${ci})V`, 2)) ===
+    JSON.stringify({ takesSelf: true, picks: [0, 1, 2], wantsOperation: false, wantsCallback: 'void', mode: 'inject' }),
+  JSON.stringify(shape(`(Ldemo/T;II${ci})V`, 2)));
+check('a returnable one is the same with the other class',
+  shape(`(Ldemo/T;II${cir})V`, 2).wantsCallback === 'returnable',
+  shape(`(Ldemo/T;II${cir})V`, 2).wantsCallback);
+check('the callback is not counted as one of the call\'s arguments',
+  shape(`(Ldemo/T;${ci})V`, 0).takesSelf === true && !shape(`(Ldemo/T;${ci})V`, 0).reason,
+  JSON.stringify(shape(`(Ldemo/T;${ci})V`, 0)));
+check('the call\'s return type is read from the callee, not the handler',
+  page.returnOf({ callee: 'net.minecraft.Widget.add(Lnet/minecraft/A;I)V' }) === 'V'
+  && page.returnOf({ callee: 'net.minecraft.ItemStack.getCount()I' }) === 'I'
+  && page.returnOf({ callee: 'net.minecraft.Foo.bar(JLjava/lang/String;)Lnet/minecraft/X;' }) === 'Lnet/minecraft/X;');
+
+/* ---------------- the two contracts, run ---------------- */
+
+{
+  /* @WrapOperation: the handler replaces the call */
+  const seen = [];
+  const wrap = page.spliceHandler(shape(`(Ldemo/T;II${op})I`, 2),
+    (self, a, b, operation) => { seen.push('wrap'); return operation.call(a, b + 1) * 2; },
+    { callee: 'demo.Widget.add(II)I' });
+  const operation = { call: (...a) => { seen.push('original'); return a[0] + a[1]; } };
+  const value = wrap(operation, { id: 1 }, 3, 4);
+  check('a wrapper runs instead of the original, with the arguments it chose',
+    value === 16 && seen.join(',') === 'wrap,original', `${value} ${seen.join(',')}`);
+}
+
+{
+  /* @Inject on a void call: the handler runs first and may cancel the call */
+  const seen = [];
+  const body = (self, a, b, info) => {
+    seen.push('handler');
+    if (a === 0) info.cancel();
+  };
+  const inject = page.spliceHandler(shape(`(Ldemo/T;II${ci})V`, 2), body, { callee: 'demo.Widget.add(II)V' });
+  const operation = { call: () => { seen.push('original'); return undefined; } };
+
+  seen.length = 0;
+  inject(operation, {}, 1, 2);
+  check('an injected handler runs before the call, and the call still runs',
+    seen.join(',') === 'handler,original', seen.join(','));
+
+  seen.length = 0;
+  inject(operation, {}, 0, 2);
+  check('cancelling skips the call entirely', seen.join(',') === 'handler', seen.join(','));
+}
+
+{
+  /* @Inject on a call that returns something: the value has to come from somewhere */
+  const body = (self, info) => { info.setReturnValue(self.value); };
+  const inject = page.spliceHandler(shape('(Ldemo/T;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)I', 0),
+    body, { callee: 'demo.Widget.count()I' });
+  let ran = false;
+  const operation = { call: () => { ran = true; return 7; } };
+  check('setReturnValue answers the call and cancels it', inject(operation, { value: 42 }) === 42 && ran === false);
+
+  const silent = page.spliceHandler(
+    shape('(Ldemo/T;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)I', 0),
+    (self, info) => { info.cancel(); }, { callee: 'demo.Widget.count()I' });
+  check('cancelling without a value answers the type\'s default, not undefined', silent(operation, {}) === 0, silent(operation, {}));
+
+  let refused = null;
+  try {
+    page.spliceHandler(shape('(Ldemo/T;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V', 0),
+      () => {}, { callee: 'demo.Widget.count()I' });
+  } catch (e) { refused = e.message; }
+  check('a plain CallbackInfo on a call that returns something is refused by name',
+    refused && /only cancel a void call/.test(refused), refused);
+}
 check('a handler that does not match the call is refused, with the counts',
   /takes 3 values and the call has 1/.test(shape('(Ldemo/T;II)I', 1).reason), shape('(Ldemo/T;II)I', 1).reason);
 check('arguments are counted from the callee the sidecar wrote',
@@ -104,8 +178,17 @@ check('the handler whose signature matches the call is installed',
   booted.installed.length === 1 && /modifyModdedVersionString/.test(JSON.stringify(booted.installed)),
   JSON.stringify(booted.installed.map(i => `${i.mixin}:${i.injector}`)));
 check('a handler that wants a local from the enclosing method is refused, by shape',
-  booted.refused.some(r => /handler takes \d+ values and the call has \d+/.test(r.reason)),
-  booted.refused.map(r => r.reason).find(r => /takes \d+ values/.test(r)));
+  booted.refused.some(r => /handler asks for .+ and the call offers .+/.test(r.reason)),
+  booted.refused.map(r => r.reason).find(r => /asks for/.test(r)));
+check('an injector that rewrites something other than the call is refused by name',
+  booted.refused.some(r => /@ModifyArg rewrites something other than the call/.test(r.reason)),
+  booted.refused.map(r => r.reason).find(r => /ModifyArg/.test(r)));
+check('a handler whose injection point names no call is refused, and says so',
+  booted.refused.some(r => /names no call, so there is no marked site to splice/.test(r.reason)),
+  booted.refused.map(r => r.reason).find(r => /names no call/.test(r)));
+check('the mode is recorded, so a report can say how a site is hooked',
+  booted.installed.every(i => i.mode === 'wrap' || i.mode === 'inject'),
+  booted.installed.map(i => i.mode).join(','));
 check('and the client text is spliced for exactly what was installed',
   booted.spliced.length === booted.installed.length && /\$fj\(/.test(booted.html), booted.spliced.join(','));
 
