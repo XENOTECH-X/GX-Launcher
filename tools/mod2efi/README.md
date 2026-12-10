@@ -134,6 +134,40 @@ roadmap item.
 - `monitorenter` / `monitorexit` are no-ops: every body runs on the client's one
   game thread, so a monitor can never be contended.
 
+## Why a converted HUD can load, join a world, and draw nothing
+
+AppleSkin's HUD bodies all start the same way:
+
+```java
+if (event.getType() == ElementType.FOOD) { ...draw the bars... }
+```
+
+`ElementType` lives in `RenderGameOverlayEvent$ElementType`, so the compiled
+constant is the static `...RenderGameOverlayEvent$ElementType.FOOD`. The runtime
+resolved enum owners by taking the segment before the last dot — which is
+`RenderGameOverlayEvent$ElementType`, not `ElementType` — so the static was
+`undefined`, `undefined !== "FOOD"` was always true, and **every drawing body
+returned before drawing**. No exception, no console output, nothing on screen.
+The owner is now reduced to its simple name first, so the enum constants match
+the same string `getType()` returns.
+
+The same kind of silence comes out of a call that resolves to nothing: an
+unmapped `getStringWidth` returns `undefined`, the caller computes `NaN`, and
+`fillRect(NaN, …)` draws nothing. Two things now prevent that:
+
+- `HOST` — probes the client host provides but no Java class owns
+  (`Keyboard.isKeyDown`, `Mouse.isButtonDown`) answer the safe value instead of
+  `undefined`.
+- unmapped `GlStateManager` / `RenderHelper` / `RenderSystem` / `OpenGlHelper`
+  calls are silent no-ops: the overlay canvas does not share GL state, so there
+  is nothing for them to do, and a body that brackets its drawing with
+  push/pop should not fail on the ones nobody has had reason to name.
+
+Sprite-based drawing still becomes a flat rectangle: a texture blit is mapped to
+`Overlay.fill` in the colour the body last set, so a converted HUD shows bars
+where the original showed icons. Positions come from the overlay canvas in
+pixels, not from the game's scaled GUI resolution.
+
 ## A bad body cannot take the client down
 
 Each body runs inside the client's frame loop, so a body that never terminates

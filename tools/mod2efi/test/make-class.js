@@ -164,7 +164,7 @@ function writeClass(spec) {
 const LABEL_OPS = { goto: 0xa7, ifeq: 0x99, ifne: 0x9a, iflt: 0x9b, ifge: 0x9c, ifgt: 0x9d,
   ifle: 0x9e, ifnull: 0xc6, ifnonnull: 0xc7,
   if_icmpeq: 0x9f, if_icmpne: 0xa0, if_icmplt: 0xa1, if_icmpge: 0xa2,
-  if_icmpgt: 0xa3, if_icmple: 0xa4 };
+  if_icmpgt: 0xa3, if_icmple: 0xa4, if_acmpeq: 0xa5, if_acmpne: 0xa6 };
 
 function assemble(pool, insns) {
   /* pass 1: sizes; labels take no space but remember their pc */
@@ -250,6 +250,7 @@ function assemble(pool, insns) {
       case 'ifeq': case 'ifne': case 'iflt': case 'ifge': case 'ifgt': case 'ifle':
       case 'ifnull': case 'ifnonnull': case 'if_icmpeq': case 'if_icmpne':
       case 'if_icmplt': case 'if_icmpge': case 'if_icmpgt': case 'if_icmple':
+      case 'if_acmpeq': case 'if_acmpne':
         jump(LABEL_OPS[i.op], i.to); break;
       case 'tableswitch': {
         const pad = (4 - ((before + 1) % 4)) % 4;
@@ -333,7 +334,8 @@ function insnSize(i) {
     case 'iinc': return 3;
     case 'goto': case 'ifeq': case 'ifne': case 'iflt': case 'ifge': case 'ifgt': case 'ifle':
     case 'ifnull': case 'ifnonnull': case 'if_icmpeq': case 'if_icmpne':
-    case 'if_icmplt': case 'if_icmpge': case 'if_icmpgt': case 'if_icmple': return 3;
+    case 'if_icmplt': case 'if_icmpge': case 'if_icmpgt': case 'if_icmple':
+    case 'if_acmpeq': case 'if_acmpne': return 3;
     case 'ldc': return 2;
     case 'ldc2_w': case 'goto_w': return 5;
     case 'multianewarray': return 4;

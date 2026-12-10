@@ -228,6 +228,9 @@ var Overlay = (function () {
 var ALIAS = {
     /* drawing */
     "func_73729_b": "drawTexturedModalRect", "func_175174_a": "drawTexturedModalRect",
+    "func_175063_a": "drawStringWithShadow", "func_78256_a": "getStringWidth",
+    "func_73734_a": "drawRect", "func_152344_a": "addScheduledTask",
+    "func_179094_E": "glPushMatrix", "func_179121_F": "glPopMatrix",
     "func_175185_a": "drawTexturedModalRect", "func_73732_a": "drawCenteredString",
     "func_73731_b": "drawString", "func_78276_b": "drawString",
     "func_73733_a": "drawGradientRect", "func_78329_b": "drawGradientRect",
@@ -266,6 +269,9 @@ var DRAW = {
     "drawRect": function (g, x1, y1, x2, y2, colour) { Overlay.fill(x1, y1, x2 - x1, y2 - y1, colour); },
     "drawGradientRect": function (g, x1, y1, x2, y2, c1) { Overlay.fill(x1, y1, x2 - x1, y2 - y1, c1); },
     "drawString": function (f, str, x, y, colour) { return Overlay.text(x, y, str, colour); },
+    "getStringWidth": function (f, str) { return Overlay.width(str); },
+    /* one game thread: a task scheduled for "later" is now */
+    "addScheduledTask": function (mc, task) { if (typeof task === "function") task(); return null; },
     "drawStringWithShadow": function (f, str, x, y, colour) { return Overlay.text(x, y, str, colour); },
     "drawCenteredString": function (f, str, x, y, colour) { Overlay.textCentered(x, y, str, colour); return Overlay.width(str); },
     "color": function (g, r, gg, b, a) { Overlay.color(r, gg, b, a); },
@@ -279,6 +285,30 @@ var DRAW = {
     "bindTexture": function () { }, "glDisable": function () { }, "glEnable": function () { },
     "glBlendFunc": function () { }, "tryBlendFuncSeparate": function () { }
 };
+
+/* Things the client host provides but no Java class owns. Returning the safe
+   answer beats returning undefined: a guard such as if (Keyboard.isKeyDown(k))
+   treats undefined as false anyway, but a call that must return a number would
+   turn the caller's arithmetic into NaN. */
+var HOST = {
+    "org.lwjgl.input.Keyboard": {
+        isKeyDown: function () { return false; },
+        getKeyName: function () { return ""; },
+        getEventKey: function () { return 0; },
+        getKeyIndex: function () { return -1; }
+    },
+    "org.lwjgl.input.Mouse": {
+        isButtonDown: function () { return false; },
+        getX: function () { return 0; }, getY: function () { return 0; },
+        getDX: function () { return 0; }, getDY: function () { return 0; },
+        getDWheel: function () { return 0; }
+    }
+};
+
+/* GL state setters. The overlay canvas does not share GL state, so they have
+   nothing to do here; running them as no-ops keeps a body that brackets its
+   drawing with push/pop working even for the ones not worth naming */
+var GL_STATE_CLASSES = { GlStateManager: 1, RenderHelper: 1, RenderSystem: 1, OpenGlHelper: 1 };
 
 /* --- resolution ---------------------------------------------------------- */
 function JAVA_CLASS(name) {
@@ -366,10 +396,18 @@ function CALL(id, args, isStatic) {
     if (recv && Object.prototype.hasOwnProperty.call(recv, name)
         && typeof recv[name] === "function") return recv[name].apply(recv, rest);
 
+    var host = HOST[owner.replace(/\//g, ".")];
+    if (host && typeof host[readable] === "function") return host[readable].apply(null, rest);
+
     var c = CLASS(owner);
     var fn = METHOD(c, name, rest.length);
     if (!fn && readable !== name) fn = METHOD(c, readable, rest.length);
     if (fn) return fn.apply(recv, rest);
+
+    /* a GL state call nobody mapped: it has nothing to do on a canvas */
+    var simpleOwner = owner.slice(Math.max(owner.lastIndexOf("."), owner.lastIndexOf("$"), owner.lastIndexOf("/")) + 1);
+    if (GL_STATE_CLASSES[simpleOwner]) return undefined;
+
     warn("unresolved: " + id);
     return undefined;
 }
@@ -451,6 +489,10 @@ function ST(id) {
     var dot = id.lastIndexOf(".");
     if (dot < 0) return undefined;
     var owner = id.slice(id.lastIndexOf(".", dot - 1) + 1, dot);
+    /* an inner class: RenderGameOverlayEvent$ElementType.FOOD — the enum is
+       ElementType, whatever class it is nested in */
+    var dollar = owner.lastIndexOf("$");
+    if (dollar >= 0) owner = owner.slice(dollar + 1);
     var name = id.slice(dot + 1);
     if (ENUM_OWNERS[owner] && /^[A-Z][A-Z_0-9]*$/.test(name)) return name;
     return undefined;
