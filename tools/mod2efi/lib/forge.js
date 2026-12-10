@@ -68,7 +68,7 @@ const FORGE_EVENTS = [
 
 /** Events that have no EFI equivalent but do have an obvious home. */
 const FORGE_HINTS = [
-  [/RenderTooltipEvent|ItemTooltipEvent/, 'tooltip/hover rendering — draw it yourself in drawhud'],
+  [/RenderTooltipEvent|ItemTooltipEvent/, 'tooltip/hover rendering — no event for it, draw it in the HUD overlay'],
   [/GuiScreenEvent/, 'GUI screen hooks — nearest is drawhud, or replace the screen'],
   [/ConfigChangedEvent|IMC|InterModComms/, 'mod interop — nothing to port, drop it'],
   [/Register|RegistryEvent/, 'registry events — the registry is fixed in a browser client'],

@@ -55,16 +55,33 @@ ModAPI. mod2efi does the mechanical half of that:
 - lists the things that are work but not dead ends as **cautions**: raw
   `org.lwjgl` GL, custom textures, custom packet channels, Forge config GUIs
 
+## What the client actually has
+
+The EFI builds in this repo (`game/efi-1.12.2`, `game/efi-1.8.8`) register
+exactly these names:
+
+```
+bootstrap  frame  load  processcommand  receivechatmessage  sendchatmessage
+serverstart  serverstop  tick  update          (+ render, dispatched by patchers)
+```
+
+`ModAPI.addEventListener()` throws `[ModAPI] This event does not exist!` for
+anything else, and that kills the rest of the mod at load — so the scaffold only
+ever registers names from that list. Anything a Fabric/Forge mod wanted that has
+no event here (`drawhud`, `key`, `packet`) is written out as a hook instruction
+instead of a listener. In practice that means **HUD overlays are DOM**, not GL —
+see [HUD-DRAWING.md](HUD-DRAWING.md).
+
 ## Event mapping
 
 | Java | EFI event |
 |---|---|
 | `TickEvent.ClientTickEvent`, `@Inject tick/onUpdate` | `update` |
-| `RenderGameOverlayEvent.*` | `drawhud` |
-| `InputEvent.KeyInputEvent` | `key` |
+| `RenderGameOverlayEvent.*` | **no event** — draw a DOM overlay |
+| `InputEvent.KeyInputEvent` | **no event** — hook or poll the keyboard |
 | `RenderWorldLastEvent` | `frame` |
 | `ClientChatEvent` | `sendchatmessage` |
-| `PacketEvent.*` | `packet` |
+| `PacketEvent.*` | **no event** — `ModAPI.network` sends, chat events observe |
 | `@Mod.EventHandler` preInit/init/postInit | `bootstrap` |
 | `RenderTooltipEvent`, GUI/screen hooks, registry events | no direct match — kept as a TODO block with a note |
 
