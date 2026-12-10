@@ -300,30 +300,48 @@ see [HUD-DRAWING.md](HUD-DRAWING.md).
 Mixin injections are mapped the same way, from the method they patch
 (`tick` → `update`, `render`/`draw` → `drawhud`, `key`/`input` → `key`, …).
 
-## Keys: there is no key event, but there is a key hook
+## Keys: there is no key event — listen to the DOM
 
 `InputEvent.KeyInputEvent` has no EFI event behind it, so `addEventListener("key", …)`
-registers a listener that is never called. The keyboard *is* reachable, through
-the client's keybinding hook. `ModAPI.hooks.methods` is keyed by the client's
-own mangling of `package.Class#method` — every package component shortened to
-its first letter, e.g.
+registers a listener that is never called. Keys arrive where a browser delivers
+them, and mods run in the page:
 
-    nmcs_KeyBinding_setKeyBindState
+```js
+document.addEventListener("keydown", function (e) {
+    if (e.code !== "KeyV" || e.repeat) return;
+    if (ModAPI.mcinstance.$currentScreen !== null) return;   // chat / inventory / menu
+    toggle();
+}, true);                                                   // capture: run first
+```
 
-(`ModAPI.util.getMethodFromPackage("net.minecraft.client.settings.KeyBinding",
-"setKeyBindState")` produces that name, so never type it by hand.) The game
-calls `setKeyBindState(keyCode, down)` for **every** key press, bound or not, so
-replacing that entry observes raw key codes without touching the player's own
-bindings. `mods/Zoom/mod.js` is the worked example: V (LWJGL2 code 47, DOM code
-86) toggles `GameSettings#fovSetting`, the original entries still runs, and the
-whole body is guarded so nothing escapes into the tick.
+`mods/Jetpack` (`event.key.toLowerCase() === "h"`) and `mods/JumpBoost`
+(`event.code == "Space"` + the `$currentScreen` guard) already work this way on
+this client. Two guards matter:
 
-Two rules that came out of getting this wrong:
+* `ModAPI.mcinstance.$currentScreen === null` in the world, non-null whenever a
+  GUI is up. Without it, typing a "v" in chat zooms the world.
+* a DOM `<input>` may have focus (mods/Music, mods/Recipe add fields) — skip when
+  `document.activeElement` is one.
+
+`mods/Zoom/mod.js` is the worked example: V toggles `GameSettings#fovSetting`
+(70 → 25), the previous value is restored exactly, and the key lives in one
+constant so a settings layer can rebind it later.
+
+**The method-hook route was tried first and does not deliver keys here.** The
+client does export `nmcs_KeyBinding_setKeyBindState` — `ModAPI.hooks.methods`
+is keyed by the client's own mangling (every package component cut to its first
+letter), and `mods/NoParticles` replaces entries that way successfully — but on
+a real V press the replacement was never called, and the console said nothing at
+all. It survives in `mods/Zoom` as a fallback for other builds, and the probe
+lists the hook table so the question is cheap to re-ask.
+
+Three rules that came out of getting this wrong:
 
 * never drive the client tick from a timer (`setTimeout` → `ModAPI.onUpdate()`
   kills singleplayer world load — measured, not guessed);
+* arm exactly **one** key path: two live paths toggle twice per press;
 * a keybinding's own `pressed` flag can be *polled* from `update`, but only as a
-  fallback: it requires borrowing a real binding, so the mod steals that key.
+  last resort: it requires borrowing a real binding, so the mod steals that key.
 
 ## Verdicts
 

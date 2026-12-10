@@ -110,8 +110,33 @@
                 + (c && c.methods ? " (" + Object.keys(c.methods).length + " methods)" : ""));
         });
 
-        /* a zoom mod needs a key. The client has no "key" event, so the only
-           way in is a method hook; this lists the candidates that exist. */
+        /* A zoom mod needs a key, and the client has no "key" event. Keys
+           arrive as DOM events (Jetpack/JumpBoost), so does this sandbox get a
+           document at all — and is the "a GUI is open" flag reachable? */
+        say("--- how a key can arrive ---");
+        var hasDoc = false;
+        try {
+            hasDoc = typeof document !== "undefined" && !!document
+                && typeof document.addEventListener === "function";
+        } catch (e) { hasDoc = false; }
+        say("document in mod scope: " + (hasDoc ? "YES" : "NO"));
+        try {
+            var mc = ModAPI.mcinstance;
+            say("ModAPI.mcinstance: " + (mc ? "present" : "missing"));
+            if (mc) {
+                var hasScreen = Object.prototype.hasOwnProperty.call(mc, "$currentScreen");
+                say("mcinstance.$currentScreen: " + (hasScreen
+                    ? "YES (= " + String(mc.$currentScreen) + ")"
+                    : "no"));
+                var tp = mc.$thePlayer;
+                say("mcinstance.$thePlayer: " + (tp === undefined ? "undefined" : typeof tp));
+            }
+        } catch (e) {
+            say("mcinstance probe threw " + e.message);
+        }
+
+        /* and the method-hook route, which the live client did not deliver
+           keys through — listed so a different build can be checked cheaply */
         say("--- key hooks (what a V-key zoom can hook) ---");
         try {
             var hooks = ModAPI.hooks && ModAPI.hooks.methods;

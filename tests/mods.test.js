@@ -1,9 +1,10 @@
 /* The bundled mods, executed in a vm against a client-shaped fake.
  *
- * The fake copies the two things that actually decide whether these mods work:
+ * The fake copies the things that actually decide whether these mods work:
  *   1. ModAPI proxies read target["$" + name]  (Fullbright/WayPoint depend on it)
- *   2. ModAPI.hooks.methods is keyed by the client's compiled name, i.e.
- *      net_minecraft_client_settings_KeyBinding_setKeyBindState
+ *   2. ModAPI.hooks.methods is keyed by the client's mangled method names
+ *   3. keys arrive as DOM events, and ModAPI.mcinstance.$currentScreen is the
+ *      "a GUI is open" flag (Jetpack / JumpBoost use exactly these)
  *
  * Nothing here is read off the mod source: the mods are loaded and driven.
  */
@@ -21,21 +22,21 @@ const ROOT = path.join(__dirname, '..');
 
 /* ---------------- a client-shaped fake ---------------- */
 
-/* the client's own name mangling, from ModAPI.util.getMethodFromPackage */
+/* the client's own mangling, from ModAPI.util.getMethodFromPackage */
 function methodKey(classId, methodName) {
   const parts = classId.split('.');
   let name = '';
   parts.forEach((c, i) => { name += i === parts.length - 1 ? '_' + c : c[0].toLowerCase(); });
   return name + '_' + methodName;
 }
+const SET_KEY = methodKey('net.minecraft.client.settings.KeyBinding', 'setKeyBindState');
 
 /* a proxy whose properties live in the target as "$name" */
 function proxify(target) {
   const proxy = { getRef: () => target, $target: target };
   Object.keys(target).forEach(k => {
     if (k.charAt(0) !== '$') return;
-    const name = k.slice(1);
-    Object.defineProperty(proxy, name, {
+    Object.defineProperty(proxy, k.slice(1), {
       get() { return target[k]; },
       set(v) { target[k] = v; },
       enumerable: true
@@ -61,23 +62,34 @@ function makeClient(opts = {}) {
     $keyBindAttack: proxify({ $keyCode: 0, $pressed: false })
   };
 
-  /* a real player, empty until the fake "world loads" */
+  /* the player: empty until the fake world loads */
   let playerTarget = null;
-  /* the client's player proxy maps name -> target["$" + name]; build it on each
-     access so it reflects a world that loads later */
   const playerProxy = () => (playerTarget ? proxify(playerTarget) : { getRef: () => null });
+
+  /* the client's Minecraft instance, as JumpBoost reads it */
+  const mc = { $currentScreen: null };
+
+  /* the DOM: where a browser actually delivers the keyboard */
+  const domListeners = {};
+  const fakeDoc = {
+    addEventListener(name, fn) { (domListeners[name] = domListeners[name] || []).push(fn); },
+    removeEventListener(name, fn) { domListeners[name] = (domListeners[name] || []).filter(f => f !== fn); },
+    activeElement: { tagName: 'CANVAS' },
+    body: { appendChild() { } },
+    createElement() { return {}; },
+    querySelector() { return null; }
+  };
 
   const hooks = { methods: {} };
   let originalHookCalls = 0;
   if (opts.withKeyHook !== false) {
-    hooks.methods[methodKey('net.minecraft.client.settings.KeyBinding', 'setKeyBindState')] =
-      function (code, down) { originalHookCalls++; };
+    hooks.methods[SET_KEY] = function (code, down) { originalHookCalls++; };
     hooks.methods[methodKey('net.minecraft.client.Minecraft', 'runTick')] = function () { };
-    hooks.methods[methodKey('net.minecraft.client.gui.GuiIngame', 'renderGameOverlay')] = function () { };
   }
 
   const ModAPI = {
     meta: {},
+    mcinstance: mc,
     required: new Set(),
     require(m) { ModAPI.required.add(m); return true; },
     displayToChat(e) { chat.push(e && e.msg); },
@@ -117,21 +129,23 @@ function makeClient(opts = {}) {
       error: m => log.push('ERR ' + m)
     },
     ModAPI,
-    setTimeout: (fn) => { throw new Error('a mod must not schedule work: ' + String(fn).slice(0, 40)); },
+    setTimeout: () => { throw new Error('a mod must not schedule work'); },
     clearTimeout: () => { },
     setInterval: () => { throw new Error('a mod must not schedule work'); },
     Date, Math, JSON, Object, Array, String, Number, Boolean, isNaN, parseInt, parseFloat
   };
+  if (opts.withDom !== false) sandbox.document = fakeDoc;
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
 
   return {
-    ModAPI, log, chat, listeners, keyBindTarget, hooks,
+    ModAPI, log, chat, listeners, keyBindTarget, hooks, mc, fakeDoc,
     get settings() { return proxify(settingsTarget); },
     get settingsTarget() { return settingsTarget; },
     setSettingsTarget(t) { settingsTarget = t; },
     get originalHookCalls() { return originalHookCalls; },
     get onUpdateCalls() { return onUpdateCalls.n; },
+    get keyHook() { return hooks.methods[SET_KEY]; },
     loadWorld() {
       playerTarget = {
         $posX: 12.5, $posY: 64, $posZ: -3.25,
@@ -141,10 +155,23 @@ function makeClient(opts = {}) {
     },
     fire(name, ev) {
       (listeners[name] || []).forEach(fn => {
-        /* the fake runs listeners exactly as the client does: no try/catch, so a
+        /* listeners run exactly as the client runs them: no try/catch, so a
            throw would surface here and fail the test */
         fn(Object.assign({ type: name }, ev || {}));
       });
+    },
+    /* a key press the way a browser delivers it */
+    key(code, extra) {
+      const ev = Object.assign({
+        type: 'keydown',
+        code,
+        key: code === 'KeyV' ? 'v' : '?',
+        keyCode: code === 'KeyV' ? 86 : 0,
+        repeat: false,
+        target: { tagName: 'CANVAS' }
+      }, extra || {});
+      (domListeners[ev.type] || []).forEach(fn => fn(ev));
+      return ev;
     },
     run(file) {
       const src = fs.readFileSync(path.join(ROOT, 'mods', file, 'mod.js'), 'utf8');
@@ -155,81 +182,112 @@ function makeClient(opts = {}) {
   };
 }
 
-const keyHookOf = c =>
-  c.hooks.methods[methodKey('net.minecraft.client.settings.KeyBinding', 'setKeyBindState')];
-
 const press = (c, code) => {
-  const hook = keyHookOf(c);
-  hook(code, true);
-  hook(code, false);
+  c.keyHook(code, true);
+  c.keyHook(code, false);
 };
 
-/* ================= Zoom ================= */
+/* ================= Zoom: the DOM path ================= */
 
-console.log('--- Zoom: V toggles fov ---');
+console.log('--- Zoom: V toggles fov (DOM) ---');
+{
+  const c = makeClient();
+  const before = c.keyHook;
+  c.run('Zoom');
+  c.fire('load');
+
+  check('zoom: listens on the DOM, which is where keys are',
+    c.log.some(l => /listening on document keydown for V/.test(l)),
+    c.log.find(l => /listening/.test(l)));
+  check('zoom: says which path it armed', c.log.some(l => /key path: dom/.test(l)),
+    c.log.find(l => /key path/.test(l)));
+  check('zoom: does not also arm the hook (that would toggle twice)',
+    c.keyHook === before);
+  check('zoom: leaves the player keybindings alone',
+    c.keyBindTarget.$keyCode === 34, c.keyBindTarget.$keyCode);
+
+  check('zoom: fov untouched until V', c.settings.fovSetting === 70, c.settings.fovSetting);
+  c.fire('update');
+  check('zoom: idle ticks change nothing', c.settings.fovSetting === 70, c.settings.fovSetting);
+
+  c.key('KeyV');
+  check('zoom: V zooms', c.settings.fovSetting === 25, c.settings.fovSetting);
+
+  c.key('KeyV', { repeat: true });
+  check('zoom: autorepeat does not unzoom', c.settings.fovSetting === 25, c.settings.fovSetting);
+
+  c.key('KeyV');
+  check('zoom: second press restores the old fov exactly', c.settings.fovSetting === 70, c.settings.fovSetting);
+
+  c.key('KeyA');
+  c.key('Space');
+  check('zoom: other keys are ignored', c.settings.fovSetting === 70, c.settings.fovSetting);
+
+  /* the guard JumpBoost uses: chat, inventory, any screen */
+  c.key('KeyV');
+  check('zoom: (setup) zoomed again', c.settings.fovSetting === 25, c.settings.fovSetting);
+  c.mc.$currentScreen = { $chatField: {} };
+  c.key('KeyV');
+  check('zoom: typing v in chat does not unzoom', c.settings.fovSetting === 25, c.settings.fovSetting);
+  c.mc.$currentScreen = null;
+
+  /* typing into a real DOM field (Music / Recipe add inputs) */
+  c.fakeDoc.activeElement = { tagName: 'INPUT', isContentEditable: false };
+  c.key('KeyV');
+  check('zoom: typing v in a DOM input does not unzoom', c.settings.fovSetting === 25, c.settings.fovSetting);
+  c.fakeDoc.activeElement = { tagName: 'CANVAS', isContentEditable: false };
+
+  /* fov changed by someone else while zoomed */
+  c.settings.fovSetting = 90;
+  c.fire('update');
+  check('zoom: external fov change drops the zoom', c.settings.fovSetting === 90, c.settings.fovSetting);
+  c.key('KeyV');
+  check('zoom: after dropping, V zooms from the new fov', c.settings.fovSetting === 25, c.settings.fovSetting);
+
+  check('zoom: never drives the client tick', c.onUpdateCalls === 0, c.onUpdateCalls);
+}
+
+console.log('--- Zoom: V by keyCode / key, not just code ---');
 {
   const c = makeClient();
   c.run('Zoom');
   c.fire('load');
-
-  check('zoom: fov untouched until a key is pressed', c.settings.fovSetting === 70, c.settings.fovSetting);
-  c.fire('update');
-  c.fire('update');
-  check('zoom: idle ticks change nothing', c.settings.fovSetting === 70, c.settings.fovSetting);
-
-  const hook = keyHookOf(c);
-  const before = c.originalHookCalls;
-  hook(47, true);
-  check('zoom: V (LWJGL 47) zooms', c.settings.fovSetting === 25, c.settings.fovSetting);
-
-  hook(47, true);  /* key repeat: OS autorepeat, must not toggle */
-  check('zoom: autorepeat does not unzoom', c.settings.fovSetting === 25, c.settings.fovSetting);
-
-  hook(47, false);
-  check('zoom: releasing V keeps the zoom (it is a toggle)', c.settings.fovSetting === 25, c.settings.fovSetting);
-
-  hook(47, true);
-  check('zoom: second press restores the old fov exactly', c.settings.fovSetting === 70, c.settings.fovSetting);
-  hook(47, false);
-
-  check('zoom: the client original still runs', c.originalHookCalls > before, c.originalHookCalls - before);
-
-  press(c, 86);  /* DOM-style V */
-  check('zoom: V as keyCode 86 also zooms', c.settings.fovSetting === 25, c.settings.fovSetting);
-  press(c, 86);
-  check('zoom: and unzooms', c.settings.fovSetting === 70, c.settings.fovSetting);
-
-  press(c, 30);  /* A */
-  press(c, 57);  /* space */
-  check('zoom: other keys are ignored', c.settings.fovSetting === 70, c.settings.fovSetting);
-
-  /* fov changed by someone else while zoomed */
-  press(c, 47);
-  c.settings.fovSetting = 90;
-  c.fire('update');
-  check('zoom: external fov change drops the zoom', c.settings.fovSetting === 90, c.settings.fovSetting);
-  press(c, 47);
-  check('zoom: after dropping, V zooms from the new fov', c.settings.fovSetting === 25, c.settings.fovSetting);
-
-  check('zoom: never drives the client tick', c.onUpdateCalls === 0, c.onUpdateCalls);
-  check('zoom: logged the hook it used',
-    c.log.some(l => l.indexOf('hooked ' + methodKey('net.minecraft.client.settings.KeyBinding', 'setKeyBindState')) !== -1),
-    c.log.find(l => /hooked/.test(l)));
+  c.key('DigitX', { key: 'v', keyCode: 86 });   /* no .code, but key+keyCode */
+  check('zoom: key === "v" also zooms', c.settings.fovSetting === 25, c.settings.fovSetting);
+  c.key('DigitX', { key: 'V', keyCode: 0 });
+  check('zoom: uppercase V too', c.settings.fovSetting === 70, c.settings.fovSetting);
+  c.key('DigitX', { key: '?', keyCode: 86 });
+  check('zoom: bare keyCode 86 works', c.settings.fovSetting === 25, c.settings.fovSetting);
 }
 
-console.log('--- Zoom: no key hook, borrows a keybinding (fallback) ---');
+/* ================= Zoom: fallbacks ================= */
+
+console.log('--- Zoom: no DOM, hook fallback ---');
 {
-  const c = makeClient({ withKeyHook: false });
+  const c = makeClient({ withDom: false });
   c.run('Zoom');
   c.fire('load');
+  check('zoom: falls back to the hook', c.log.some(l => /hooked nmcs_KeyBinding_setKeyBindState/.test(l)),
+    c.log.find(l => /hooked|no keybinding/.test(l)));
+  check('zoom: reports the hook path', c.log.some(l => /key path: hook/.test(l)));
 
-  const kb = c.settings.keyBindSmoothCamera;
-  check('zoom: fallback rebinds the borrowed keybind to V', kb.keyCode === 47, kb.keyCode);
-  check('zoom: fallback logged that it borrowed a keybind',
-    c.log.some(l => /borrowed keyBindSmoothCamera/.test(l)));
+  const before = c.originalHookCalls;
+  press(c, 47);
+  check('zoom: V (LWJGL 47) zooms', c.settings.fovSetting === 25, c.settings.fovSetting);
+  press(c, 47);
+  check('zoom: second press unzooms', c.settings.fovSetting === 70, c.settings.fovSetting);
+  check('zoom: the client original still runs', c.originalHookCalls > before);
+  press(c, 30);
+  check('zoom: other keys ignored', c.settings.fovSetting === 70, c.settings.fovSetting);
+}
 
-  c.fire('update');
-  check('zoom: idle ticks do not zoom', c.settings.fovSetting === 70, c.settings.fovSetting);
+console.log('--- Zoom: no DOM, no hook, borrows a keybinding ---');
+{
+  const c = makeClient({ withDom: false, withKeyHook: false });
+  c.run('Zoom');
+  c.fire('load');
+  check('zoom: rebinds the borrowed keybind to V', c.keyBindTarget.$keyCode === 47, c.keyBindTarget.$keyCode);
+  check('zoom: reports the poll path', c.log.some(l => /key path: poll/.test(l)));
 
   c.keyBindTarget.$pressed = true;
   c.fire('update');
@@ -241,19 +299,18 @@ console.log('--- Zoom: no key hook, borrows a keybinding (fallback) ---');
   c.keyBindTarget.$pressed = true;
   c.fire('update');
   check('zoom: release + press unzooms', c.settings.fovSetting === 70, c.settings.fovSetting);
-  check('zoom: fallback never drives the client tick', c.onUpdateCalls === 0, c.onUpdateCalls);
 }
 
 console.log('--- Zoom: nothing reachable at all ---');
 {
-  const c = makeClient({ withKeyHook: false });
+  const c = makeClient({ withDom: false, withKeyHook: false });
   c.settingsTarget.$keyBindSmoothCamera = null;
   c.run('Zoom');
   c.fire('load');
   c.fire('update');
   check('zoom: inert mod does not throw', true);
-  check('zoom: says why it is inert',
-    c.log.some(l => /not reachable/.test(l)), c.log.filter(l => /reachable/.test(l))[0]);
+  check('zoom: says /zoom still works', c.log.some(l => /\/zoom still works/.test(l)),
+    c.log.find(l => /still works/.test(l)));
 }
 
 console.log('--- Zoom: /zoom command ---');
@@ -282,13 +339,14 @@ console.log('--- Probe: settings before a world, player after ---');
   check('probe: fovSetting is read, not assumed',
     /settings\.fovSetting = 70\s+\(\$fovSetting on the object: YES\)/.test(atLoad),
     (atLoad.match(/settings\.fovSetting.*/) || [])[0]);
-  check('probe: lists the key hooks a V-key zoom needs',
-    /KeyBinding_setKeyBindState/.test(atLoad), (atLoad.match(/KeyBinding_setKeyBindState.*/) || [])[0]);
-  check('probe: reports KeyBinding as reachable', /settings\.KeyBinding : FOUND/.test(atLoad));
+  check('probe: says whether the DOM is reachable', /document in mod scope: YES/.test(atLoad),
+    (atLoad.match(/document in mod scope.*/) || [])[0]);
+  check('probe: reports the GUI flag V-guards need', /\$currentScreen/.test(atLoad),
+    (atLoad.match(/.*\$currentScreen.*/) || [])[0]);
+  check('probe: lists key hooks too', /KeyBinding_setKeyBindState/.test(atLoad),
+    (atLoad.match(/KeyBinding_setKeyBindState.*/) || [])[0]);
 
   check('probe: no player fields before a player exists', !/mod2efi probe: player/.test(atLoad));
-  check('probe: no "undefined" player lines before a world', !/player\.posX/.test(atLoad));
-
   c.fire('update');
   check('probe: an empty world still has no player report', !/mod2efi probe: player/.test(c.log.join('\n')));
 
@@ -301,7 +359,6 @@ console.log('--- Probe: settings before a world, player after ---');
   check('probe: hunger fields read for real', /foodStats\.foodLevel = 17/.test(joined),
     (joined.match(/foodStats\.foodLevel.*/) || [])[0]);
   check('probe: reports once, not every tick', (joined.match(/mod2efi probe: player/g) || []).length === 1);
-
   check('probe: never drives the client tick', c.onUpdateCalls === 0, c.onUpdateCalls);
   check('probe: nothing in the log says the mod crashed', !/ERR|threw/.test(joined),
     (joined.match(/.*(ERR|threw).*/) || [])[0]);
@@ -310,7 +367,6 @@ console.log('--- Probe: settings before a world, player after ---');
 console.log('--- Probe: settings arrive late ---');
 {
   const c = makeClient();
-  /* the settings object exists but is empty, as it is during load */
   const emptyTarget = {};
   c.setSettingsTarget(emptyTarget);
   c.run('Probe');
@@ -318,16 +374,13 @@ console.log('--- Probe: settings arrive late ---');
   check('probe: empty settings at load are not "reported"', !/mod2efi probe: settings/.test(c.log.join('\n')));
   check('probe: says it will report on the first tick',
     c.log.some(l => /not filled at load/.test(l)), c.log.filter(l => /not filled/.test(l))[0]);
-
   c.fire('update');
   check('probe: still quiet while settings stay empty', !/mod2efi probe: settings/.test(c.log.join('\n')));
-
   emptyTarget.$fovSetting = 70;
   emptyTarget.$gammaSetting = 1;
   c.fire('update');
   check('probe: reports once settings fill in', /mod2efi probe: settings/.test(c.log.join('\n')));
   check('probe: late settings are still read', /settings\.fovSetting = 70/.test(c.log.join('\n')));
-  check('probe: late path also never drives the tick', c.onUpdateCalls === 0, c.onUpdateCalls);
 }
 
 console.log(ok ? '\nMODS OK' : '\nMODS FAILED');

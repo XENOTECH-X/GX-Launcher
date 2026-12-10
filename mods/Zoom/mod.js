@@ -1,40 +1,48 @@
 /* Zoom — press V to zoom in, press V again to zoom out.
  *
- * Why this file is shaped the way it is:
+ * Where the key comes from. The client registers no "key" event, and the
+ * keybinding hook is NOT the path: on the live client a V press produced no
+ * call into nmcs_KeyBinding_setKeyBindState at all. The keyboard arrives where
+ * a browser delivers it — as a DOM event. Two mods that already work on this
+ * client prove it:
  *
- * 1. This client registers no "key" event. Its client events are exactly
- *    bootstrap / load / frame / update / sendchatmessage (+ the server ones),
- *    so ModAPI.addEventListener("key", ...) would register a listener that is
- *    never called. A key can only be seen two ways:
+ *     Jetpack:   window.addEventListener("keydown", e => e.key.toLowerCase() === "h")
+ *     JumpBoost: document.addEventListener("keydown", e => e.code == "Space"
+ *                                              && ModAPI.mcinstance.$currentScreen === null)
  *
- *      a) hook KeyBinding#setKeyBindState  — the game calls it for every key
- *         press, so it sees V even though V is not bound to anything
- *      b) bind an existing keybinding to V and poll its pressed flag
+ * So this mod listens on document, and copies JumpBoost's guard so that typing
+ * a "v" in chat or renaming an item does not zoom the world.
  *
- *    (a) is used first and is side-effect free. (b) exists only as a fallback
- *    and does have a side effect (it steals the smooth-camera keybind), so it
- *    is armed only when (a) is unavailable.
+ * The hook and the keybinding-poll paths are kept as fallbacks for a build
+ * where the DOM is not reachable from mod scope — order is DOM, hook, poll.
+ * Only one is ever armed: two live paths would toggle twice per press.
  *
- * 2. Zoom itself is just GameSettings#fovSetting. The probe proved that field
- *    is real on this client: `$fovSetting on the object: YES`.
+ * Zoom itself is GameSettings#fovSetting, which the probe proved exists on this
+ * client: `$fovSetting on the object: YES`. The renderer reads it every frame,
+ * so no settings reload is needed.
  *
- * Nothing here runs on a timer, and nothing calls into ModAPI.onUpdate() —
- * that is what made the probe crash the game on world load.
+ * Nothing here runs on a timer, and nothing calls ModAPI.onUpdate() — driving
+ * the client tick from a timer is what crashed world load before.
  */
 
 (function () {
-    /* LWJGL2 (what the compiled game passes around) says V = 47.
-       DOM key events say V = 86. Accept both rather than guess, and log
-       whichever actually arrives so the answer stops being a guess. */
-    var V = [47, 86];
+    /* The key, in one place: a future Forge-compatible settings layer rebinds
+       this and nothing else has to move. */
+    var KEY = {
+        code: "KeyV",       /* DOM KeyboardEvent.code */
+        key: "v",           /* DOM KeyboardEvent.key, lowercased */
+        keyCode: 86,        /* DOM KeyboardEvent.keyCode */
+        lwjgl: 47           /* LWJGL2 KEY_V, for the hook fallback */
+    };
 
     var ZOOM_FOV = 25;      /* vanilla default fovSetting is 70 */
     var zoomed = false;
     var savedFov = null;
     var settings = null;
-    var polled = null;      /* { binding: KeyBinding } when using fallback (b) */
-    var held = {};          /* edge detection: keyCode -> is down */
-    var seenCodes = {};     /* diagnostics: distinct codes observed */
+    var path = "none";      /* dom | hook | poll | none */
+    var polled = null;      /* { binding } when using the poll fallback */
+    var held = {};          /* edge detection for the hook fallback */
+    var seenCodes = {};
     var seenCount = 0;
 
     function log(msg) {
@@ -86,10 +94,82 @@
         apply(!zoomed);
     }
 
-    /* ---- (a) hook KeyBinding#setKeyBindState ----------------------------- */
+    /* ---- is a GUI or the chat open? -------------------------------------- */
 
-    /* the client's own key format: every package component down to its first
-       letter, then _Class _method */
+    /* JumpBoost reads ModAPI.mcinstance.$currentScreen directly; the value is a
+       GuiScreen when chat, inventory or a menu is up, null in the world. */
+    function screenOpen() {
+        try {
+            var mc = ModAPI.mcinstance;
+            if (!mc) return false;
+            var scr = (mc.$currentScreen !== undefined) ? mc.$currentScreen : mc.currentScreen;
+            return !!scr;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function typingInDom() {
+        try {
+            var t = document.activeElement;
+            if (!t) return false;
+            var tag = String(t.tagName || "").toUpperCase();
+            return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable === true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /* ---- path 1: the DOM, which is where the keyboard really is ---------- */
+
+    function matches(event) {
+        if (!event) return false;
+        if (event.code === KEY.code) return true;
+        if (typeof event.key === "string" && event.key.toLowerCase() === KEY.key) return true;
+        if (event.keyCode === KEY.keyCode) return true;
+        return false;
+    }
+
+    function armDom() {
+        if (typeof document === "undefined" || !document || typeof document.addEventListener !== "function") {
+            log("no document in mod scope — trying the hook instead");
+            return false;
+        }
+        try {
+            /* capture phase: run before anything that calls stopPropagation
+               (mods/Recipe does), so a V press is never swallowed by another mod */
+            document.addEventListener("keydown", function (event) {
+                try {
+                    if (!matches(event)) return;
+                    if (event.repeat) return;                 /* OS autorepeat */
+                    if (screenOpen()) {                        /* chat / inventory */
+                        log("V ignored: a screen is open");
+                        return;
+                    }
+                    if (typingInDom()) {                       /* Music / Recipe inputs */
+                        log("V ignored: typing in a field");
+                        return;
+                    }
+                    toggle("v (dom)");
+                } catch (e) {
+                    log("dom handler failed: " + e.message);
+                }
+            }, true);
+            path = "dom";
+            log("listening on document keydown for V — " + (typeof ModAPI.mcinstance === "object"
+                ? "chat-guarded" : "no mcinstance, so chat is not guarded"));
+            return true;
+        } catch (e) {
+            log("document listener failed: " + e.message);
+            return false;
+        }
+    }
+
+    /* ---- path 2: hook KeyBinding#setKeyBindState ------------------------- */
+
+    /* the client's own key format: every package component cut to its first
+       letter, then _Class _method — net.minecraft.client.settings.KeyBinding
+       becomes nmcs_KeyBinding (verified against NoParticles / FasterMinecarts) */
     function methodKey(classId, methodName) {
         try {
             if (typeof ModAPI.util.getMethodFromPackage === "function") {
@@ -115,8 +195,6 @@
         for (var i = 0; i < candidates.length; i++) {
             if (typeof hooks[candidates[i]] === "function") return candidates[i];
         }
-
-        /* the method name may differ from MCP's; take anything keybinding-shaped */
         var keys = Object.keys(hooks);
         for (var k = 0; k < keys.length; k++) {
             if (/KeyBinding/.test(keys[k]) && /(setKeyBindState|isKeyDown|onTick)/.test(keys[k])) {
@@ -127,8 +205,6 @@
     }
 
     function noteCode(code, down) {
-        /* first twelve distinct codes go to the console, so if V turns out to
-           be neither 47 nor 86 the log says what it really was */
         if (down && !seenCodes[code] && seenCount < 12) {
             seenCodes[code] = true;
             seenCount++;
@@ -136,11 +212,11 @@
         }
     }
 
-    function hookKeys() {
+    function armHook() {
         var key = null;
         try { key = findKeyHook(); } catch (e) { log("hook lookup threw: " + e.message); }
         if (!key) {
-            log("no keybinding hook found — falling back to polling");
+            log("no keybinding hook found");
             return false;
         }
 
@@ -151,8 +227,7 @@
                     var code = arguments[0];
                     var down = arguments[1];
                     if (typeof code === "number" && typeof down === "boolean") {
-                        var isV = V.indexOf(code) !== -1;
-                        if (isV) {
+                        if (code === KEY.lwjgl) {
                             if (down && !held[code]) toggle("V(" + code + ")");
                             else if (!down) held[code] = false;
                             if (down) held[code] = true;
@@ -165,6 +240,7 @@
                 }
                 return original.apply(this, arguments);
             };
+            path = "hook";
             log("hooked " + key + " — V is live");
             return true;
         } catch (e) {
@@ -173,22 +249,23 @@
         }
     }
 
-    /* ---- (b) poll a keybinding bound to V -------------------------------- */
+    /* ---- path 3: poll a keybinding bound to V ---------------------------- */
 
     function armPolling() {
         var kb = null;
         try { kb = settings.keyBindSmoothCamera; } catch (e) { }
         if (!kb) {
-            log("no keyBindSmoothCamera to borrow — V is not reachable, use the command");
+            log("no keyBindSmoothCamera to borrow — V is not reachable, /zoom still works");
             return false;
         }
         try {
             if (typeof kb.keyCode !== "number") {
-                log("keybinding fields are not readable — V is not reachable");
+                log("keybinding fields are not readable");
                 return false;
             }
-            kb.keyCode = 47;
+            kb.keyCode = KEY.lwjgl;
             polled = { binding: kb, was: false };
+            path = "poll";
             log("borrowed keyBindSmoothCamera, rebound to V (smooth camera is sacrificed)");
             return true;
         } catch (e) {
@@ -211,7 +288,10 @@
                 return;
             }
             log("fovSetting at load: " + currentFov());
-            if (!hookKeys()) armPolling();
+
+            /* exactly one path. DOM first; it is where the keys actually are. */
+            if (!armDom()) if (!armHook()) armPolling();
+            log("key path: " + path);
         } catch (e) {
             log("setup failed: " + e.message);
         }
@@ -240,7 +320,7 @@
         } catch (e) { }
     });
 
-    /* chat fallback, so there is always one working way in */
+    /* a path that cannot be broken by anything above */
     try {
         ModAPI.addEventListener("sendchatmessage", function (ev) {
             try {
