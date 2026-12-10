@@ -181,6 +181,26 @@ function bind(emitted, { names, client, strict = true }) {
       if (!made) throw new Error(`fabricjs: cannot allocate ${owner} — not in the name table, or the client cannot make one`);
       return made;
     },
+    /** Java's Objects.equals, near enough for a record component */
+    eq(a, b) {
+      if (a === b) return true;
+      if (a == null || b == null) return false;
+      if (typeof a === 'number' && typeof b === 'number') return a === b;
+      return String(a) === String(b);
+    },
+    /** Java's hashCode for the value types a record component can hold */
+    hash(value) {
+      if (value == null) return 0;
+      if (typeof value === 'number') return value | 0;
+      if (typeof value === 'boolean') return value ? 1231 : 1237;
+      if (typeof value === 'string') {
+        let h = 0;
+        for (let i = 0; i < value.length; i++) h = (31 * h + value.charCodeAt(i)) | 0;
+        return h;
+      }
+      if (typeof value.hashCode === 'function') return value.hashCode() | 0;
+      return 0;
+    },
     isInstance(value, owner) {
       const alias = names.classes && names.classes[String(owner).replace(/\//g, '.')];
       return Boolean(alias && client.isInstance && client.isInstance(value, alias));

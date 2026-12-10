@@ -212,6 +212,34 @@ function run(name, methods, methodKey, { args = [], answers = {}, fields = [] } 
     /defineClass/.test(rendered) && !/net\/minecraft/.test(rendered), rendered.split('\n')[0]);
 }
 
+/* ---------------- records: the three methods the runtime generates ---------- */
+
+{
+  const files = jar.read(fs.readFileSync(path.join(__dirname, '../tools/eagler-modloader/mods/modmenu-20.0.3.jar')));
+  const record = emit.emitJar(files).classes.find(c => c.name.endsWith('ModrinthUpdateInfo'));
+  const toText = record.methods.find(m => m.name === 'toString');
+  const hash = record.methods.find(m => m.name === 'hashCode');
+  check('a record\'s toString, hashCode and equals are translated, not refused',
+    toText && toText.code && hash && hash.code, toText && toText.refused);
+
+  // the components, read as fields from the object the record lives on
+  const $c = {
+    hash: v => (typeof v === 'string' ? [...v].reduce((h, ch) => (31 * h + ch.charCodeAt(0)) | 0, 0) : (v | 0)),
+    eq: (a, b) => a === b || String(a) === String(b),
+    isInstance: (v, owner) => v && v.$type === owner
+  };
+  for (const f of record.fieldSites) $c[f.id] = self => self[f.name];
+
+  const value = { projectId: 'abc', versionId: 'xyz', versionNumber: 3, getUpdateChannel: 'release' };
+  const text = new Function('$c', `return (${toText.code});`)($c)(value);
+  check('toString is what Java would print', text === 'ModrinthUpdateInfo[projectId=abc, versionId=xyz, versionNumber=3, getUpdateChannel=release]',
+    text);
+  const code = new Function('$c', `return (${hash.code});`)($c)(value);
+  const expected = [[0, 'abc'], [0, 'xyz'], [0, 3], [0, 'release']]
+    .reduce((h, [, v]) => ((31 * h + $c.hash(v)) | 0), 0);
+  check('hashCode folds the components the way the spec says', code === expected, `${code} vs ${expected}`);
+}
+
 /* ---------------- a real jar: how much translates today ---------------- */
 
 const MODMENU = path.join(__dirname, '../tools/eagler-modloader/mods/modmenu-20.0.3.jar');
