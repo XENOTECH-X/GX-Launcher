@@ -185,6 +185,46 @@ function unmappedBlock(item, indent) {
   return lines.join('\n');
 }
 
+/** The wiring layer: every call the Java made into Minecraft lands here. */
+function wiringBlock(a) {
+  const out = [];
+  out.push('/* --- wiring --------------------------------------------------------------');
+  out.push('   The translated bodies call into Minecraft through CALL("owner#name", args).');
+  out.push('   Each entry below is one of those calls: replace the null with a function and');
+  out.push('   that part of the mod starts working. GET/SET read and write a field on a');
+  out.push('   TeaVM object ($field); ST/SETSTATIC do the same for statics. */');
+  out.push('var SELF = {};           // stands in for the Java object the handler was a method of');
+  out.push('var STATICS = {};');
+  out.push('var WARNED = {};');
+  out.push('var WIRING = {');
+  const list = (a.translation && a.translation.wiring) || [];
+  list.forEach((w, i) => {
+    out.push('    ' + js(w.id) + ': null' + (i === list.length - 1 ? '' : ',')
+      + '   // ' + w.desc + (w.count > 1 ? '  x' + w.count : ''));
+  });
+  out.push('};');
+  out.push('function CALL(id, args) {');
+  out.push('    var f = WIRING[id];');
+  out.push('    if (typeof f === "function") return f.apply(null, args);');
+  out.push('    if (!WARNED[id]) { WARNED[id] = true; console.warn("[mod] not wired: " + id); }');
+  out.push('    return undefined;');
+  out.push('}');
+  out.push('function GET(o, f) { return o == null ? undefined : o["$" + f]; }');
+  out.push('function SET(o, f, v) { if (o != null) o["$" + f] = v; }');
+  out.push('function ST(id) { return STATICS[id]; }');
+  out.push('function SETSTATIC(id, v) { STATICS[id] = v; }');
+  out.push('');
+  return out.join('\n');
+}
+
+/** The translated body a patch item carries, if any. */
+function bodyOf(item) {
+  if (item.injection) return item.injection.body;
+  if (item.forge) return item.forge.body;
+  if (item.init) return item.init.body;
+  return null;
+}
+
 /** The mod.js itself. */
 function modJs(a, sourceName) {
   const name = titleOf(a);
@@ -196,8 +236,9 @@ function modJs(a, sourceName) {
   a.notes.forEach(n => out.push('   note: ' + n));
   a.blockers.forEach(b => out.push('   blocker: ' + b.kind + ' — ' + b.detail));
   (a.cautions || []).forEach(c => out.push('   caution: ' + c.kind + ' — ' + c.detail));
-  out.push('   Nothing below is translated Java: every TODO is a place the port has to be');
-  out.push('   written by hand against the ModAPI. report.md has the full patch list. */');
+  out.push('   Bodies marked "translated from" are the original bytecode turned into JS; the');
+  out.push('   calls in them land in WIRING below and need a body each. Everything still');
+  out.push('   marked TODO has to be written against the ModAPI by hand. */');
   out.push('');
 
   out.push('ModAPI.meta.title(' + js(name) + ');');
@@ -221,13 +262,50 @@ function modJs(a, sourceName) {
 
   const { byEvent, unmapped } = splitPatches(a);
 
+  /* one function per translated body, shared by every patch that points at it */
+  const bodyDefs = [];
+  const ids = new Map();
+  const bodyCall = body => {
+    if (!body || !body.ok) return null;
+    if (!ids.has(body)) {
+      const id = 'M' + bodyDefs.length;
+      ids.set(body, id);
+      bodyDefs.push({ id, body });
+    }
+    return ids.get(body);
+  };
+
+  Object.keys(byEvent).forEach(ev => byEvent[ev].forEach(item => bodyCall(bodyOf(item))));
+  ((a.forge && a.forge.inits) || []).forEach(i => bodyCall(i.body));
+  a.mixins.forEach(m => m.injections.forEach(inj => bodyCall(inj.body)));
+
+  if (bodyDefs.length) {
+    out.push(wiringBlock(a));
+    const named = new Map();
+    a.mixins.forEach(m => m.injections.forEach(inj => inj.body && named.set(inj.body, m.cls + '#' + inj.handler)));
+    ((a.forge && a.forge.handlers) || []).forEach(h => h.body && named.set(h.body, h.cls + '#' + h.method));
+    ((a.forge && a.forge.inits) || []).forEach(i => i.body && named.set(i.body, i.cls + '#' + i.method));
+    bodyDefs.forEach(d => {
+      out.push('/* translated from ' + (named.get(d.body) || 'the original method') + ' */');
+      out.push('var ' + d.id + ' = function (ev) {');
+      d.body.js.split('\n').forEach(l => out.push('    ' + l));
+      out.push('};');
+      out.push('');
+    });
+  }
+
   /* Forge preInit/init/postInit become one bootstrap handler, in order */
   const inits = ((a.forge && a.forge.inits) || []).slice();
   if (inits.length) {
     out.push('ModAPI.addEventListener("bootstrap", function (ev) {');
     out.push('    /* ' + EVENT_HINTS.bootstrap + ' */');
-    inits.forEach(i => out.push('    // ' + i.phase + ' — ' + i.cls + '#' + i.method + ' (was @Mod.EventHandler)'));
-    out.push('    // TODO');
+    inits.forEach(i => {
+      out.push('    // ' + i.phase + ' — ' + i.cls + '#' + i.method + ' (was @Mod.EventHandler)');
+      const b = i.body;
+      if (b && b.ok) out.push('    ' + bodyCall(b) + '(ev);');
+      else if (b) out.push('    // not translated: ' + b.reason);
+    });
+    if (!inits.some(i => i.body && i.body.ok)) out.push('    // TODO');
     out.push('});');
     out.push('');
   }
@@ -246,9 +324,20 @@ function modJs(a, sourceName) {
   listeners.forEach(ev => {
     out.push('ModAPI.addEventListener(' + js(ev) + ', function (ev) {');
     out.push('    /* ' + (EVENT_HINTS[ev] || '') + ' */');
-    (byEvent[ev] || []).forEach(item => patchLines(item).forEach(l => out.push(l)));
+    let anyBody = false;
+    (byEvent[ev] || []).forEach(item => {
+      patchLines(item).forEach(l => out.push(l));
+      const body = bodyOf(item);
+      if (body && body.ok) {
+        const id = bodyCall(body);
+        out.push('    ' + id + '(ev);');
+        anyBody = true;
+      } else if (body) {
+        out.push('    // not translated: ' + body.reason);
+      }
+    });
     if (ev === 'frame' && a.glRefs.length) out.push('    // Draw.overlay(function () { … in-world drawing … });');
-    out.push('    // TODO');
+    if (!anyBody) out.push('    // TODO');
     out.push('});');
     out.push('');
   });
@@ -264,6 +353,11 @@ function modJs(a, sourceName) {
       out.push('/* ' + info.title + ' — no "' + ev + '" event in this client');
       (byEvent[ev] || []).forEach(item => patchLines(item).forEach(l => out.push(' ' + l.trim())));
       info.lines.forEach(l => out.push('   ' + l));
+      (byEvent[ev] || []).forEach(item => {
+        const b = bodyOf(item);
+        if (b && b.ok) out.push('   // translated body: ' + bodyCall(b) + '(ev) — call it from the hook you use');
+        else if (b) out.push('   // not translated: ' + b.reason);
+      });
       if (ev === 'drawhud' && a.glRefs.length) {
         out.push('   if it does have to draw in GL, do it through the Draw helper above,');
         out.push('   inside a "render" listener: Draw.overlay(function () { … }). A draw');
@@ -287,6 +381,15 @@ function modJs(a, sourceName) {
   return out.join('\n');
 }
 
+/** Every handler body the analysis carries: { ok, reason } or null. */
+function allBodies(a) {
+  const out = [];
+  a.mixins.forEach(m => m.injections.forEach(inj => out.push(inj.body)));
+  ((a.forge && a.forge.handlers) || []).forEach(h => out.push(h.body));
+  ((a.forge && a.forge.inits) || []).forEach(i => out.push(i.body));
+  return out;
+}
+
 /** report.md — the facts. */
 function reportMd(a, sourceName) {
   const out = [];
@@ -307,6 +410,11 @@ function reportMd(a, sourceName) {
   if (a.metadata.dependencies) out.push('| dependencies | ' + a.metadata.dependencies + ' |');
   if (a.asm.length) out.push('| ASM transformers | ' + a.asm.length + ' |');
   out.push('| Minecraft symbols touched | ' + a.mcClasses.length + ' |');
+  if (a.translation) {
+    const all = allBodies(a);
+    out.push('| handler bodies | ' + all.filter(b => b && b.ok).length + ' of ' + all.length + ' translated |');
+    if (a.translation.wiring.length) out.push('| calls to wire | ' + a.translation.wiring.length + ' |');
+  }
   out.push('| **verdict** | **' + a.verdict + '** |');
   out.push('');
 
@@ -323,6 +431,28 @@ function reportMd(a, sourceName) {
     a.blockers.forEach(b => out.push('- **' + b.kind + '** — ' + b.detail));
     out.push('');
   }
+  if (a.translation && a.translation.wiring.length) {
+    out.push('## Calls to wire');
+    out.push('');
+    out.push('Every one of these is a `CALL(…)` in the translated bodies. Give it a function in');
+    out.push('`WIRING` (`mod.js`) and that part of the mod starts working.');
+    out.push('');
+    out.push('| call | signature | uses |');
+    out.push('|---|---|---|');
+    a.translation.wiring.forEach(w => {
+      out.push('| `' + w.id + '` | `' + w.desc + '` | ' + w.count + ' |');
+    });
+    out.push('');
+  }
+  if (a.translation && a.translation.unsupported.length) {
+    out.push('## Bodies that could not be translated');
+    out.push('');
+    a.translation.unsupported.forEach(u => {
+      out.push('- `' + u.cls + '#' + u.method + '` — ' + u.reason);
+    });
+    out.push('');
+  }
+
   if ((a.cautions || []).length) {
     out.push('## Cautions (work, but not a dead end)');
     out.push('');
@@ -476,6 +606,15 @@ function briefMd(a, sourceName) {
     });
   }
   out.push('');
+  if (a.translation && a.translation.wiring.length) {
+    out.push('## Wiring');
+    out.push('');
+    out.push('The translated bodies call into Minecraft through `CALL("owner#name", args)`;');
+    out.push('each of these needs a function in `WIRING` in `mod.js`:');
+    out.push('');
+    a.translation.wiring.forEach(w => out.push('- `' + w.id + '` `' + w.desc + '`'));
+    out.push('');
+  }
   out.push('## Rules for the port');
   out.push('');
   out.push('- Never assume the game state is where the Java assumed it was: guard everything.');

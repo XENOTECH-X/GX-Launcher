@@ -9,6 +9,7 @@
 
 const { parse } = require('./classfile');
 const forge = require('./forge');
+const { translate, argCount } = require('./translate');
 
 const GL_PREFIXES = ['org.lwjgl', 'org/lwjgl'];
 
@@ -353,11 +354,41 @@ function analyze(files, opts) {
   }
   if (forgeInfo.clientOnly && !metadataInfo.clientOnly) metadataInfo.clientOnly = true;
 
+  const classByName = new Map();
+  classes.forEach(c => classByName.set(c.name.replace(/\//g, '.'), c));
+
+  /* translated handler bodies + everything they still have to wire */
+  const wiring = new Map();
+  const unsupportedBodies = [];
+
+  function translateBody(clsName, methodName) {
+    const c = classByName.get(clsName);
+    const m = c && c.methods.find(x => x.name === methodName);
+    if (!m) return { ok: false, reason: 'no such method in the jar' };
+    if (!m.insns || !m.insns.length) return { ok: false, reason: 'no bytecode' };
+    const isStatic = (m.access & 0x0008) !== 0;
+    const n = argCount(m.desc);
+    const args = [];
+    for (let i = 0; i < n; i++) args.push(i === 0 ? 'ev' : 'undefined');
+    const t = translate(m, { isStatic, args, selfParam: 'SELF' });
+    if (t.ok) {
+      t.calls.forEach(call => {
+        const e = wiring.get(call.id) || { id: call.id, desc: call.desc, count: 0 };
+        e.count += 1;
+        wiring.set(call.id, e);
+      });
+    } else {
+      unsupportedBodies.push({ cls: clsName, method: methodName, reason: t.reason });
+    }
+    return t;
+  }
+
   const mixins = [];
   const serverMixins = [];
   classes.forEach(cls => {
     const m = mixinOf(cls);
     if (!m) return;
+    m.injections.forEach(inj => { inj.body = translateBody(cls.name.replace(/\//g, '.'), inj.handler); });
     mixins.push({
       cls: cls.name.replace(/\//g, '.'),
       targets: m.targets,
@@ -381,6 +412,9 @@ function analyze(files, opts) {
     methods: [...refs.methods].sort(),
     fields: [...refs.fields].sort()
   };
+
+  (forgeInfo.handlers || []).forEach(h => { h.body = translateBody(h.cls, h.method); });
+  (forgeInfo.inits || []).forEach(i => { i.body = translateBody(i.cls, i.method); });
 
   /* mixin config files name which classes are client-only, which are server */
   const configs = metadataInfo.mixinConfigs.slice();
@@ -424,6 +458,10 @@ function analyze(files, opts) {
       || refObj.classes.some(c => /NetworkRegistry|SimpleNetworkWrapper$/.test(c)),
     eventBus: refObj.methods.some(m => /EventBus#register|MinecraftForge#EVENT_BUS|FMLCommonHandler#instance/.test(m)),
     events,
+    translation: {
+      wiring: [...wiring.values()].sort((x, y) => x.id.localeCompare(y.id)),
+      unsupported: unsupportedBodies
+    },
     classCount: classes.length,
     skipped,
     totalClasses: names.length,

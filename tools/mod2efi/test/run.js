@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const vm = require('vm');
 
 const zip = require('../lib/zip');
 const { analyze } = require('../lib/analyze');
@@ -193,6 +194,38 @@ function forgeMod() {
   ]);
 }
 
+/** A Forge jar with a handler body that actually does something:
+      public void onClientTick(ClientTickEvent ev) {
+          this.lastPercent = Minecraft.getMinecraft().thePlayer.getHealth() * 100 / 20;
+      } */
+function forgeModWithBody() {
+  const hud = writeClass({
+    name: 'squeek/appleskin/client/HUDOverlayHandler',
+    methods: [{
+      name: 'onClientTick',
+      desc: '(Lnet/minecraftforge/fml/common/gameevent/TickEvent$ClientTickEvent;)V',
+      annotations: [{ type: 'net/minecraftforge/fml/common/eventhandler/SubscribeEvent', values: {} }],
+      insns: [
+        { op: 'aload', n: 0 },
+        { op: 'invokestatic', owner: 'net/minecraft/client/Minecraft', name: 'getMinecraft', desc: '()Lnet/minecraft/client/Minecraft;' },
+        { op: 'getfield', owner: 'net/minecraft/client/Minecraft', name: 'thePlayer', desc: 'Lnet/minecraft/client/entity/EntityPlayerSP;' },
+        { op: 'invokevirtual', owner: 'net/minecraft/entity/player/EntityPlayerSP', name: 'getHealth', desc: '()F' },
+        { op: 'iconst', value: 100 },
+        { op: 'imul' },
+        { op: 'bipush', value: 20 },
+        { op: 'idiv' },
+        { op: 'putfield', owner: 'squeek/appleskin/client/HUDOverlayHandler', name: 'lastPercent', desc: 'I' },
+        { op: 'return' }
+      ]
+    }]
+  });
+
+  return new Map([
+    ['mcmod.info', Buffer.from(JSON.stringify([{ modid: 'bodymod', name: 'Body Mod', version: '1.0' }]))],
+    ['squeek/appleskin/client/HUDOverlayHandler.class', hud]
+  ]);
+}
+
 /** A 1.12.2 coremod: FMLCorePlugin in the manifest plus an ASM transformer. */
 function coremodJar() {
   const transformer = writeClass({
@@ -255,7 +288,13 @@ check('the scaffold is valid JavaScript', syntaxOk, modJs.split('\n')[0]);
 check('it declares the mod metadata', /ModAPI\.meta\.title\("Example Mod"\)/.test(modJs));
 check('it wires the update event', /ModAPI\.addEventListener\("update"/.test(modJs));
 check('it requires the player proxy when the mod touches it', /ModAPI\.require\("player"\)/.test(modJs));
-check('it leaves a TODO where the Java body was', /\/\/ TODO/.test(modJs));
+check('the mixin body is translated instead of left as a TODO',
+  a.mixins[0].injections[0].body && a.mixins[0].injections[0].body.ok === true,
+  a.mixins[0].injections[0].body && (a.mixins[0].injections[0].body.reason || 'ok'));
+check('the translated body is called from its event handler', /M0\(ev\);/.test(modJs));
+check('the calls it makes into Minecraft are in the wiring table',
+  /"net\.minecraft\.client\.Minecraft#getMinecraft": null/.test(modJs),
+  (modJs.match(/.*getMinecraft.*/g) || []).slice(0, 2).join(' | '));
 check('it names the original injection inside its event', /inject tick @ HEAD/.test(modJs),
   (modJs.match(/\/\/.*inject.*/) || [''])[0]);
 check('the mixin is attached to the update handler',
@@ -399,6 +438,42 @@ const bareMod = analyze(new Map([
 check('a jar with only an @Mod class is still recognised',
   bareMod.metadata.loader === 'forge' && bareMod.metadata.id === 'bare' && bareMod.metadata.version === '0.9',
   bareMod.metadata.loader + ' ' + bareMod.metadata.id + ' ' + bareMod.metadata.version);
+
+/* ---- translation: a real body, run for real ---- */
+const bodyJar = path.join(tmp, 'body-mod.jar');
+fs.writeFileSync(bodyJar, zip.writeAll(forgeModWithBody()));
+const bf = analyze(zip.readAll(fs.readFileSync(bodyJar)));
+const handler = (bf.forge.handlers || []).find(h => h.method === 'onClientTick');
+check('the handler body is translated, not left as a TODO',
+  handler && handler.body && handler.body.ok === true, handler && handler.body && handler.body.reason);
+check('the calls into Minecraft are collected for wiring',
+  bf.translation.wiring.some(w => /Minecraft#getMinecraft/.test(w.id))
+  && bf.translation.wiring.some(w => /EntityPlayerSP#getHealth/.test(w.id)),
+  bf.translation.wiring.map(w => w.id).join(' | '));
+
+const bodyJs = emit.modJs(bf, 'body-mod.jar');
+const listeners = {};
+const sandbox = {
+  ModAPI: {
+    meta: { title() {}, version() {}, description() {}, credits() {} },
+    require() {},
+    addEventListener(name, fn) { (listeners[name] = listeners[name] || []).push(fn); },
+    reflect: { getClassById() { throw new Error('no reflect in this test'); } }
+  },
+  console: { log() {}, warn() {}, error() {} },
+  document: { body: { appendChild() {} } }
+};
+vm.createContext(sandbox);
+let ran = true;
+try { vm.runInContext(bodyJs, sandbox); } catch (e) { ran = false; console.log('    vm error: ' + e.message); }
+check('the generated mod loads in a sandbox', ran);
+
+sandbox.WIRING['net.minecraft.client.Minecraft#getMinecraft'] = () => ({ $thePlayer: {} });
+sandbox.WIRING['net.minecraft.entity.player.EntityPlayerSP#getHealth'] = () => 15;
+let throwMsg = '';
+try { (listeners.update || []).forEach(fn => fn({})); } catch (e) { throwMsg = e.message; }
+check('running the translated handler calls the wiring and computes the result',
+  !throwMsg && sandbox.SELF.$lastPercent === 75, throwMsg || ('lastPercent=' + sandbox.SELF.$lastPercent));
 
 /* ---- Forge coremods ---- */
 const coreJar = path.join(tmp, 'core-mod.jar');
