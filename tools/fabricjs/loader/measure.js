@@ -164,6 +164,23 @@ function main(argv) {
       lines.push('');
       lines.push(`load: ${attempt.ok ? 'prepared' : 'refused'} — ${(attempt.count || {}).sites || 0} site(s) unbound, ` +
         `${errs.length} error line(s)`);
+      /* which members the unbound sites are actually about. A count of 1172 says nothing on its
+       * own; "1172, and 900 of them are java.util" says where the work is. */
+      const byOwner = new Map();
+      const byFamily = new Map();
+      for (const line of errs) {
+        const m = /^cannot (?:bind|translate) ([^\s]+?)\.([A-Za-z_$][\w$]*)(?:\(|\/|<)/.exec(line);
+        if (!m) continue;
+        const owner = m[1];
+        byOwner.set(owner, (byOwner.get(owner) || 0) + 1);
+        const family = owner.split(/[./]/).slice(0, 2).join('/').replace(/^net\/minecraft$/, 'net.minecraft')
+          .replace(/^net\/fabricmc$/, 'net.fabricmc');
+        byFamily.set(family, (byFamily.get(family) || 0) + 1);
+      }
+      const top = [...byFamily].sort((a, b) => b[1] - a[1]).slice(0, 6);
+      if (top.length) lines.push('  by family: ' + top.map(([k, n]) => `${k} ${n}`).join(', '));
+      const owners = [...byOwner].sort((a, b) => b[1] - a[1]).slice(0, 8);
+      if (owners.length) lines.push('  busiest: ' + owners.map(([k, n]) => `${k.split('/').pop()} ${n}`).join(', '));
       errs.slice(0, 6).forEach(line => lines.push(`  ${line}`));
       if (errs.length > 6) lines.push(`  … ${errs.length - 6} more, listed above`);
     }
