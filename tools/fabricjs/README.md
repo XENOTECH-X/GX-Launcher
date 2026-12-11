@@ -137,6 +137,7 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
 | 3 | a client built with a table | JavaScript target of the pinned workspace, in the workflow; wasm-gc clients are out of scope |
 | 4 | loader: jar → `fabric.mod.json` → entrypoints → mixins → symbol resolve | **done** — `loader/`, 33 checks in `tests/fabricjs-loader.test.js` |
 | 5 | emitter: the jar's classes → JS, calling through the table | **done** — 532 of 532 methods of Mod Menu, longs included |
+| 8 | `@Accessor` / `@Invoker`: a method *added* to the target class | **refused by name** — calling it through the accessor interface needs the binder to map that call to the member; it does not, and the report says so |
 | 6 | a real Fabric mod running in the page | method hooks done (`@Inject` HEAD/RETURN, `@Overwrite`); call-site splicing waits on the span sidecar |
 | 7 | fabric-api, as far as a mod actually reaches into it | **measured** — `runtime/fabric.js`, 16 checks in `tests/fabricjs-fabric.test.js`; AppleSkin's 8 members: 4 served, 1 pending, 3 refused by name |
 

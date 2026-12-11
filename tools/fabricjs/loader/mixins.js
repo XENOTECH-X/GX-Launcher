@@ -20,6 +20,12 @@ const { parse } = require('../../mod2efi/lib/classfile');
 
 const WRAPPING = new Set(['Inject', 'Overwrite', 'ModifyReturnValue']);
 const MEMBER = new Set(['Shadow', 'Accessor', 'Invoker', 'Final', 'Mutable']);
+/* @Shadow asks for a member of the target that the mixin's own code uses, and the binder answers
+ * that by name. @Accessor and @Invoker are different: they *add* a method to the target class, and
+ * other code reaches it by casting the target to the accessor interface. That cast is a call the
+ * compiler happened to resolve; on this side nothing yet maps it to the field or method behind it,
+ * so counting it as honoured would be a claim the runtime cannot keep. */
+const ADDS_METHOD = new Set(['Accessor', 'Invoker']);
 const CALLSITE = new Set(['Redirect', 'ModifyArg', 'ModifyVariable', 'ModifyConstant', 'WrapOperation',
   'ModifyExpressionValue', 'ModifyReceiver']);
 const OK_POINTS = new Set(['HEAD', 'RETURN', 'TAIL']);
@@ -95,6 +101,14 @@ function classifyMethod(method) {
             : printable ? 'asks to print the target method\'s bytecode'
               : at ? `injects at ${at}, which is a call site inside a compiled method`
                 : 'no injection point could be read'
+      });
+    } else if (ADDS_METHOD.has(name)) {
+      found.push({
+        injector: name, at: '', ok: false,
+        target: methodName(a) || method.name,
+        member: a.values && a.values.value !== undefined ? String(a.values.value) : '',
+        why: `adds ${method.name} to the target class; calling it through the accessor interface ` +
+          'needs the binder to map that call to the member, which it does not do yet'
       });
     } else if (MEMBER.has(name)) {
       found.push({ injector: name, at: '', ok: true, why: 'member lookup through the name table' });
@@ -179,4 +193,5 @@ function read(files, configs) {
   return report;
 }
 
-module.exports = { read, classifyMethod, OK_POINTS, methodName, methodRef, calleeOf };
+module.exports = {
+  read, classifyMethod, OK_POINTS, methodName, methodRef, calleeOf };

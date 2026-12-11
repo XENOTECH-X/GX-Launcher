@@ -10,6 +10,7 @@ const path = require('path');
 const jar = require('../tools/fabricjs/loader/jar');
 const ensure = require('../tools/fabricjs/loader/mod');
 const mixins = require('../tools/fabricjs/loader/mixins');
+const mixins_classify = mixins.classifyMethod;
 const { contract, render, splitRef } = require('../tools/fabricjs/loader/contract');
 
 let ok = true;
@@ -124,6 +125,34 @@ check('the summary counts loadable jars apart from blocked ones',
 check('nothing in this folder is refused', survey.summary(rows).refused === 0);
 check('the rendered survey states the handler split', /1 honourable \(13%\)/.test(survey.render(rows)),
   survey.render(rows).split('\n').pop());
+
+/* ---------------- accessors: a method added to the target, not a member lookup ---------------- */
+{
+  const acc = mixins_classify({
+    name: 'getParticles',
+    desc: '()Ljava/util/List;',
+    annotations: [{ type: 'org.spongepowered.asm.mixin.gen.Accessor', values: { value: 'particles' } }]
+  })[0];
+  check('an @Accessor is refused by name rather than counted as a member lookup',
+    acc && acc.injector === 'Accessor' && acc.ok === false && /binder/.test(acc.why), acc && acc.why);
+  check('and it carries the member it was asked to expose', acc && acc.member === 'particles', acc && acc.member);
+
+  const inv = mixins_classify({
+    name: 'spawnParticle',
+    desc: '(Lnet/minecraft/core/particles/ParticleOptions;)V',
+    annotations: [{ type: 'org.spongepowered.asm.mixin.gen.Invoker', values: { value: 'add' } }]
+  })[0];
+  check('an @Invoker is refused the same way, with its own word for why',
+    inv && inv.ok === false && /adds spawnParticle/.test(inv.why), inv && inv.why);
+
+  const shadow = mixins_classify({
+    name: 'random',
+    desc: 'Ljava/util/Random;',
+    annotations: [{ type: 'org.spongepowered.asm.mixin.Shadow', values: {} }]
+  })[0];
+  check('a @Shadow is still honoured: it names a member of the target the binder resolves',
+    shadow && shadow.ok === true, shadow && shadow.why);
+}
 
 /* ---------------- hook points: what a build would have to instrument ---------------- */
 const hooks = require('../tools/fabricjs/loader/hookpoints');
