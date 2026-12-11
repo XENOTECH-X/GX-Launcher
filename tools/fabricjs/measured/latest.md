@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T11:44:59Z
+against `fabricjs-15` on 2026-12-11T11:48:42Z
 
 # measured against this build
 
