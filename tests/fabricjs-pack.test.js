@@ -54,6 +54,13 @@ const html = fs.readFileSync(out, 'utf8');
 check('the game is in the file, not behind a URL', html.includes('$rt_globals'), `${html.length} bytes`);
 check('and nothing still asks for classes.js by name',
   !/classes\.js/.test(html), (html.match(/classes\.js/g) || []).length);
+check('the game is in the file exactly once, not as a script tag and an inlined copy of itself',
+  (html.match(/\$rt_globals/g) || []).length === 1 && !/data:text\/javascript/.test(html),
+  (html.match(/\$rt_globals/g) || []).length + ' copies, ' + (html.match(/data:text\/javascript/g) || []).length + ' data uris');
+check('the script tag that would have fetched it is gone',
+  !/<script[^>]*src\s*=\s*["']classes\.js/i.test(html));
+check('and the URL the game spawns its workers from is a blob of the game itself',
+  /eaglercraftXClientScriptURL = URL\.createObjectURL\(new Blob\(\[document\.getElementById\("fabricjs-game"\)\.textContent\]/.test(html));
 check('the packs are data URIs', html.includes('data:application/octet-stream;base64,'),
   (html.match(/data:application\/octet-stream/g) || []).length);
 check('assets.epk is inlined, because a client without textures is not a client',

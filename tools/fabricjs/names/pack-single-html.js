@@ -88,33 +88,51 @@ function dropEpkEntry(html, name) {
   return { html: result, hits };
 }
 
-/* The template names classes.js twice: once as the worker script URL and once as the script
- * src. Both become the same data URI, planned as a part rather than a string. */
+/* The template names classes.js twice, and the two uses are different:
+ *
+ *   <script>window.eaglercraftXClientScriptURL = "classes.js"</script>   the URL the game spawns
+ *                                                                       mesh workers from
+ *   <script src="classes.js"></script>                                  the game itself
+ *
+ * A single-file client has no URL, so an earlier version turned both into data: URIs and inlined
+ * the game as well — three copies of 66 MB of JavaScript in one file, and the game executed
+ * twice. The build that shipped that way was 337 MB.
+ *
+ * Instead: the script tag *becomes* the inline game, once; and a small script after it turns the
+ * game's own text into a blob: URL, which is what the worker needs and what a data: URI cannot
+ * always be. That is one copy of the game, executed once, with workers still working. */
 function planClasses(html, code) {
-  const pattern = /(["'])classes\.js(\?[^"']*)?\1/g;
   let hits = 0;
-  const withToken = html.replace(pattern, (_m, quote) =>
-    { hits++; return quote + 'data:text/javascript;base64,' + token('classes') + quote; });
+  let out = html;
 
-  /* and the game itself goes in as its own script, before the template's boot script, so that a
-   * data: URI is not required to load it at all — some browsers refuse workers from data: URIs */
-  const body = token('game');
-  return {
-    html: withToken.replace(/<script\b/i, `<script type="text/javascript">\n${body}\n</script>\n<script`),
-    hits,
-    uri: 'data:text/javascript;base64,'
-  };
+  const tag = /<script\b[^>]*\bsrc\s*=\s*(["'])classes\.js(\?[^"']*)?\1[^>]*>\s*<\/script>/i;
+  if (tag.test(out)) {
+    out = out.replace(tag, () => {
+      hits++;
+      return `<script id="fabricjs-game" type="text/javascript">\n${token('game')}\n</script>` +
+        '<script type="text/javascript">window.eaglercraftXClientScriptURL = ' +
+        'URL.createObjectURL(new Blob([document.getElementById("fabricjs-game").textContent], ' +
+        '{type: "text/javascript"}));</script>';
+    });
+  } else {
+    /* a template that only names the file as a URL still gets the game, before its own script */
+    out = out.replace(/<script\b/i, () => {
+      hits++;
+      return `<script id="fabricjs-game" type="text/javascript">\n${token('game')}\n</script>\n<script`;
+    });
+  }
+
+  /* whatever is left is the URL the game reads for its workers; the blob script sets it */
+  out = out.replace(/(["'])classes\.js(\?[^"']*)?\1/g, () => { hits++; return '""'; });
+
+  return { html: out, hits, uri: null };
 }
 
 function inlineClasses(html, code) {
   const planned = planClasses(html, code);
   const pieces = planned.html.split(TOKEN_PATTERN);
-  const expanded = pieces.map(piece => {
-    if (piece === 'classes') return Buffer.from(code, 'utf8').toString('base64');
-    if (piece === 'game') return scriptSafe(code);
-    return piece;
-  }).join('');
-  return { html: expanded, hits: planned.hits, uri: planned.uri };
+  const expanded = pieces.map(piece => (piece === 'game' ? scriptSafe(code) : piece)).join('');
+  return { html: expanded, hits: planned.hits, uri: null };
 }
 
 /* The document as ordered parts. Each part is a string; the big ones are the base64 of one
@@ -166,7 +184,6 @@ function plan({ template, classes, web, music = false }) {
   const planned = planClasses(html, code);
   html = planned.html;
 
-  payloads.set('classes', Buffer.from(code, 'utf8').toString('base64'));
   payloads.set('game', scriptSafe(code));
 
   const parts = [];
