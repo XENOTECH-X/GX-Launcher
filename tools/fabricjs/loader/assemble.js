@@ -16,13 +16,14 @@ const OP = {
   nop: 0x00, aconst_null: 0x01, iconst_m1: 0x02,
   iconst_0: 0x03, iconst_1: 0x04, iconst_2: 0x05, iconst_3: 0x06, iconst_4: 0x07, iconst_5: 0x08,
   bipush: 0x10, sipush: 0x11, ldc: 0x12, ldc_w: 0x13,
-  iload: 0x15, aload: 0x19,
+  iload: 0x15, lload: 0x16, fload: 0x17, dload: 0x18, aload: 0x19,
   iload_0: 0x1a, iload_1: 0x1b, iload_2: 0x1c, iload_3: 0x1d,
   aload_0: 0x2a, aload_1: 0x2b, aload_2: 0x2c, aload_3: 0x2d,
   istore: 0x36, astore: 0x3a,
   istore_0: 0x3b, istore_1: 0x3c, istore_2: 0x3d, istore_3: 0x3e,
   astore_0: 0x4b, astore_1: 0x4c, astore_2: 0x4d, astore_3: 0x4e,
-  pop: 0x57, dup: 0x59, swap: 0x5f,
+  pop: 0x57, pop2: 0x58, dup: 0x59, dup2: 0x5c, swap: 0x5f,
+  lsub: 0x65, dadd: 0x63, lshl: 0x79, i2l: 0x85, l2i: 0x88, lcmp: 0x94, dreturn: 0xaf,
   iadd: 0x60, ladd: 0x61, isub: 0x64, imul: 0x68, idiv: 0x6c, irem: 0x70, ineg: 0x74,
   iinc: 0x84,
   ifeq: 0x99, ifne: 0x9a, iflt: 0x9b, ifge: 0x9c, ifgt: 0x9d, ifle: 0x9e,
@@ -220,7 +221,8 @@ function assembleCode(assembler, pool) {
         break;
       case 'bipush': out.push(OP.bipush, operands[0] & 0xff); break;
       case 'sipush': out.push(OP.sipush, ...u2(operands[0])); break;
-      case 'iload': case 'aload': case 'istore': case 'astore':
+      case 'iload': case 'lload': case 'fload': case 'dload': case 'aload':
+      case 'istore': case 'lstore': case 'fstore': case 'dstore': case 'astore':
         out.push(OP[name], operands[0] & 0xff);
         break;
       case 'iinc': out.push(OP.iinc, operands[0] & 0xff, operands[1] & 0xff); break;
@@ -278,7 +280,10 @@ function paramsCount(text) {
 
 function sizeOf(item) {
   const name = item.name;
-  if (name === 'bipush' || name === 'ldc' || name === 'iload' || name === 'aload' || name === 'istore' || name === 'astore') return 2;
+  if (name === 'bipush' || name === 'ldc') return 2;
+  /* a load or a store with an index: two bytes, whichever type it moves — this is what a
+   * branch offset is measured against, so it has to include the types the tests use */
+  if (/^(i|l|f|d|a)(load|store)$/.test(name)) return 2;
   if (name === 'sipush' || name === 'iinc' || name === 'new' || name === 'anewarray' || name === 'checkcast' || name === 'invokestatic' ||
       name === 'invokevirtual' || name === 'invokespecial' || name === 'getstatic' || name === 'putstatic' ||
       name === 'getfield' || name === 'putfield') return 3;

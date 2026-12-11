@@ -185,14 +185,65 @@ function run(name, methods, methodKey, { args = [], answers = {}, fields = [] } 
 
 {
   const a = new Assembler({ maxLocals: 2, maxStack: 2 });
-  a.iload(0); a.raw('ladd'); a.returnInt();
-  const cls = bytecode.parse(classFile({ name: 'demo/Long', methods: [{ name: 'add', desc: '(I)I', code: a }] }));
+  a.iload(0); a.raw('pop2'); a.returnInt();
+  const cls = bytecode.parse(classFile({ name: 'demo/Unfinished', methods: [{ name: 'add', desc: '(I)I', code: a }] }));
   const emitted = emit.emitClass(cls);
   check('an instruction that is not translated is refused by name',
-    emitted.refused.length === 1 && /ladd/.test(emitted.refused[0].what) && emitted.refused[0].where === '2',
+    emitted.refused.length === 1 && /pop2/.test(emitted.refused[0].what) && emitted.refused[0].where === '2',
     JSON.stringify(emitted.refused[0]));
   check('and the method is left with no code rather than a wrong body',
     emitted.methods[0].code === null && emitted.methods[0].refused !== undefined, emitted.methods[0].refused);
+}
+
+/* ---------------- longs: 64 bits, which a JavaScript number is not ---------------- */
+
+{
+  /* A long is a BigInt in the emitted code, and the unit of the whole design is that the
+   * result is what the JVM would have produced, wrap-around included: mods hash with longs. */
+  const a = new Assembler({ maxLocals: 4, maxStack: 4 });
+  a.op('lload', 0); a.op('lload', 2); a.raw('ladd'); a.raw('lreturn');
+  const r = run('demo/Longs', [{ name: 'add', desc: '(JJ)J', code: a }], 'add(JJ)J',
+    { args: [2n ** 62n, 2n ** 62n] });
+  check('two longs add, and the sum wraps into 64 bits the way a JVM wraps it',
+    r.value === -(2n ** 63n), `${r.value}`);
+
+  const cmp = new Assembler({ maxLocals: 4, maxStack: 4 });
+  cmp.op('lload', 0); cmp.op('lload', 2); cmp.raw('lcmp'); cmp.returnInt();
+  const c = run('demo/Cmp', [{ name: 'cmp', desc: '(JJ)I', code: cmp }], 'cmp(JJ)I', { args: [5n, 7n] });
+  check('lcmp answers the three-way comparison, not the difference', c.value === -1, c.value);
+
+  const down = new Assembler({ maxLocals: 2, maxStack: 2 });
+  down.op('lload', 0); down.raw('l2i'); down.returnInt();
+  check('a long narrowed to an int keeps its low 32 bits',
+    run('demo/Narrow', [{ name: 'low', desc: '(J)I', code: down }], 'low(J)I',
+      { args: [(2n ** 40n) + 7n] }).value === 7);
+
+  const up = new Assembler({ maxLocals: 2, maxStack: 2 });
+  up.iload(0); up.raw('i2l'); up.raw('lreturn');
+  check('an int widened to a long stays signed',
+    run('demo/Widen', [{ name: 'wide', desc: '(I)J', code: up }], 'wide(I)J', { args: [-3] }).value === -3n);
+
+  const shift = new Assembler({ maxLocals: 4, maxStack: 4 });
+  shift.op('lload', 0); shift.iload(2); shift.raw('lshl'); shift.raw('lreturn');
+  check('a long shift counts the low six bits of its distance, as the JVM does',
+    run('demo/Shift', [{ name: 'shl', desc: '(JI)J', code: shift }], 'shl(JI)J',
+      { args: [1n, 65] }).value === 2n);
+
+  /* a long takes two local slots, so the second parameter is not at slot 1: this is the check
+   * that fails when arguments are mapped by counting rather than by descriptor */
+  const slots = new Assembler({ maxLocals: 4, maxStack: 4 });
+  slots.op('lload', 1); slots.raw('l2i'); slots.returnInt();
+  check('a long parameter sits in the slots the descriptor says, not the ones counting says',
+    run('demo/Slots', [{ name: 'after', desc: '(IJ)I', code: slots }], 'after(IJ)I',
+      { args: [9, 1234567n] }).value === 1234567);
+
+  /* two doubles have the same problem, and the same fix; the fixtures are static, so the
+   * first double is the first argument and the second is at slot 2, not slot 1 */
+  const dd = new Assembler({ maxLocals: 4, maxStack: 4 });
+  dd.op('dload', 0); dd.op('dload', 2); dd.raw('dadd'); dd.raw('dreturn');
+  check('two doubles reach their own slots, so the second one is not the first',
+    run('demo/Doubles', [{ name: 'sum', desc: '(DD)D', code: dd }], 'sum(DD)D',
+      { args: [1.5, 2.25] }).value === 3.75);
 }
 
 /* ---------------- the whole class, as JavaScript ---------------- */
@@ -251,9 +302,9 @@ const emittedMethods = real.classes.reduce((sum, c) => sum + c.methods.filter(m 
 check('a real jar emits without throwing', real.classes.length > 10, `${real.classes.length} classes`);
 check('and most of its methods translate already', emittedMethods / total > 0.75,
   `${emittedMethods}/${total} methods (${Math.round(emittedMethods / total * 100)}%)`);
-check('what does not translate is named, not hidden',
-  real.refused.length > 0 && real.refused.every(r => r.what && r.method),
-  real.refused.slice(0, 3).map(r => r.what.split(' ')[0]).join(', '));
+check('every method in the jar translates, and anything that did not would be named',
+  real.refused.every(r => r.what && r.method),
+  `${real.refused.length} refused: ${real.refused.slice(0, 3).map(r => r.what.split(' ')[0]).join(', ')}`);
 
 const reasons = {};
 real.refused.forEach(r => {

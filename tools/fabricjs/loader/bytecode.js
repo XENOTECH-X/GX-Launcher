@@ -102,7 +102,14 @@ function constantPool(r) {
       }
       case 3: pool[i] = { tag, value: r.u4() | 0 }; break;                     // Integer
       case 4: pool[i] = { tag, value: r.bytes(4).readFloatBE(0) }; break;      // Float
-      case 5: pool[i] = { tag, value: Number(r.bytes(8).readBigInt64BE(0)) }; i++; break; // Long (takes two slots)
+      case 5: {
+        // a long is 64 bits and the mod may use all of them, so the exact digits are kept
+        // beside the number: 2^63-1 cannot survive a round trip through a double
+        const v = r.bytes(8).readBigInt64BE(0);
+        pool[i] = { tag, value: Number(v), longText: v.toString() };
+        i++;
+        break;
+      }
       case 6: pool[i] = { tag, value: r.bytes(8).readDoubleBE(0) }; i++; break;          // Double (takes two slots)
       case 7: pool[i] = { tag, value: r.u2() }; break;                         // Class
       case 8: pool[i] = { tag, value: r.u2() }; break;                         // String
@@ -172,7 +179,7 @@ function decode(codeBuf, pool) {
         insn.index = index;
         if (entry.tag === 8) insn.value = utf8(pool, entry.value), insn.kind = 'string';
         else if (entry.tag === 7) insn.value = className(pool, index), insn.kind = 'class';
-        else if (entry.tag === 5) insn.value = entry.value, insn.kind = 'long';
+        else if (entry.tag === 5) insn.value = entry.value, insn.longText = entry.longText, insn.kind = 'long';
         else if (entry.tag === 6) insn.value = entry.value, insn.kind = 'double';
         else insn.value = entry.value, insn.kind = 'number';
         if (entry.tag === 15) insn.kind = 'handle';

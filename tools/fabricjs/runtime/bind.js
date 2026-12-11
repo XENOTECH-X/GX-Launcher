@@ -46,6 +46,12 @@ const JAVA = {
   'java.lang.Integer.valueOf(I)Ljava/lang/Integer;': { call: (self, n) => n | 0 },
   'java.lang.Integer.intValue()I': { call: self => self | 0 },
   'java.lang.Double.valueOf(D)Ljava/lang/Double;': { call: (self, d) => d },
+  /* a long arrives as a BigInt, so the box is the value and hashCode is the JVM's folding of
+   * its two halves — mods use entity ids and seeds as map keys */
+  'java.lang.Long.valueOf(J)Ljava/lang/Long;': { call: (self, v) => BigInt(v) },
+  'java.lang.Long.longValue()J': { call: self => BigInt(self) },
+  'java.lang.Long.hashCode()I': { call: self => Number(BigInt.asIntN(32, BigInt(self) ^ (BigInt(self) >> 32n))) },
+  'java.lang.Long.compare(JJ)I': { call: (self, a, b) => (a < b ? -1 : a > b ? 1 : 0) },
   'java.lang.Double.intValue()I': { call: self => self | 0 },
   'java.lang.Boolean.valueOf(Z)Ljava/lang/Boolean;': { call: (self, b) => Boolean(b) },
   'java.lang.Boolean.booleanValue()Z': { call: self => Boolean(self) },
