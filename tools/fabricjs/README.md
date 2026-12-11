@@ -13,11 +13,25 @@ wall first — but the wall has a different shape, so it is worth saying exactly
 A compiled Eaglercraft client is TeaVM output. TeaVM does not ship Java names:
 
 ```
-$ grep -c 'net\.minecraft' game/1.21.11-wasm/index.html
+$ grep -c 'net\.minecraft' game/1.21.11/index.html
 0
-$ grep -c 'class_\|method_' game/1.21.11-wasm/index.html
+$ grep -c 'class_\|method_' game/1.21.11/index.html
 0
 ```
+
+**Which client.** Two kinds ship in `game/`, and only one of them can host a jar:
+
+- `game/1.21.11` (and the other entries without `-wasm`) are TeaVM **JavaScript**: the game is
+  JavaScript objects with short names, and an object property can be replaced at run time.
+- `game/*-wasm` are TeaVM **WebAssembly GC**. The game is a wasm module; there are no aliases to
+  look up and no object to wrap, so nothing here applies to them at all. Their mods are compiled
+  in, which is what `tools/eagler-modloader` does.
+
+This distinction cost a full build to learn: the `build-fabricjs` workflow first compiled the
+workspace's standalone, which is wasm-gc, and the recorders — patched into
+`org/teavm/backend/javascript/{codegen,rendering}` — were never loaded. A client compiled and
+packaged in 45 minutes and recorded nothing. It compiles `:target_teavm:teavm` (the JavaScript
+target, `classes.js`, obfuscated) now.
 
 A Fabric jar is compiled against intermediary names — `net/minecraft/class_332`,
 `method_1551()` — and every call it makes is one of those. In the browser that class is called

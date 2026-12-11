@@ -371,6 +371,33 @@ jobs:
           fi
           echo "table lines: $(wc -l < fabricjs-names.tsv)"
 
+      # The single HTML the launcher serves. The workspace's packaging script does this for the
+      # wasm-gc targets; the JavaScript target's template names four files by URL, so they are
+      # inlined here: the game as a script, the packs as data URIs.
+      - name: Pack the client into one file
+        run: |
+          CLASSES=$(find workspace/target_teavm -name 'classes.js' -type f -size +1M | head -1)
+          test -n "$CLASSES" || {
+            echo "::error::no classes.js — the JavaScript target produced no game"
+            find workspace/target_teavm -name '*.js' 2>/dev/null | head -5
+            exit 1
+          }
+          echo "game: $CLASSES ($(stat -c %s "$CLASSES") bytes)"
+          cd workspace
+          # the block textures and models, packed the way the workspace's own assets task does
+          ./gradlew --no-daemon --console=plain :target_lwjgl_desktop:buildAssetsEPK 2>&1 | tail -5 || true
+          if [ -f target_lwjgl_desktop/build/epk/assets.epk ]; then
+            mkdir -p target_teavm/build/web
+            cp target_lwjgl_desktop/build/epk/assets.epk target_teavm/build/web/
+          fi
+          ls -la target_teavm/build/web/ || true
+          cd ..
+          node tools/fabricjs/names/pack-single-html.js \
+            --template workspace/target_teavm/src/web/index.html \
+            --classes "$CLASSES" \
+            --web workspace/target_teavm/build/web \
+            --output out/client.html
+
       - name: Turn the table into names.json
         run: |
           HTML="$(ls out/*.html | head -1)"
