@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T12:29:38Z
+against `fabricjs-15` on 2026-12-11T12:36:05Z
 
 # measured against this build
 
@@ -262,11 +262,12 @@ near misses (what the table has under the same name):
   static net.minecraft.world.item.component.TooltipDisplay#hideTooltip: no method, but the table has the field hideTooltip — a shim could read it
   static net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect#effects: no method, but the table has the field effects — a shim could read it
 
-answered: 15 of 23 unresolved client methods — a body the source decides outright, or a member the runtime writes itself
+answered: 16 of 23 unresolved client methods — a body the source decides outright, or a member the runtime writes itself
   answered  net.minecraft.client.gui.GuiGraphicsExtractor#blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V — call blit/13
   answered  net.minecraft.client.gui.Hud#getGuiTicks()I — read Hud#tickCount
   answered  net.minecraft.client.player.LocalPlayer#getFoodData()Lnet/minecraft/world/food/FoodData; — read Player#foodData
   answered  net.minecraft.network.chat.Component#nullToEmpty(Ljava/lang/String;)Lnet/minecraft/network/chat/Component; — served by hand: a null String becomes an empty component, anything else becomes literal(text)
+  answered  net.minecraft.network.protocol.common.custom.CustomPacketPayload#codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec; — call ofMember/2
   answered  net.minecraft.server.level.ServerPlayer#getFoodData()Lnet/minecraft/world/food/FoodData; — read Player#foodData
   answered  net.minecraft.world.effect.MobEffectInstance#getEffect()Lnet/minecraft/core/Holder; — read MobEffectInstance#effect
   answered  net.minecraft.world.food.FoodData#setSaturation(F)V — write saturationLevel
@@ -284,51 +285,34 @@ answered: 15 of 23 unresolved client methods — a body the source decides outri
   no body   me.shedaniel.autoconfig.AutoConfig#register(Ljava/lang/Class;Lme/shedaniel/autoconfig/serializer/ConfigSerializer$Factory;)Lme/shedaniel/autoconfig/ConfigHolder;
   no body   me.shedaniel.autoconfig.AutoConfigClient#getConfigScreen(Ljava/lang/Class;Lnet/minecraft/client/gui/screens/Screen;)Ljava/util/function/Supplier;
   no body   net.minecraft.client.gui.components.debug.DebugScreenEntries#register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;
-  no body   net.minecraft.network.protocol.common.custom.CustomPacketPayload#codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec;
   no body   net.minecraft.util.StringDecomposer#iterateFormatted(Lnet/minecraft/network/chat/FormattedText;Lnet/minecraft/network/chat/Style;Lnet/minecraft/util/FormattedCharSink;)Z
 
-load: prepared — 142 site(s) unbound, 143 error line(s)
-  by family: java/lang 48, net.fabricmc 29, net.minecraft 14, java/util 12, me/shedaniel 11, java/io 11
-  busiest members: java/io/Writer.append(C)Ljava/io/Writer; ×11, net/fabricmc/fabric/api/event/Event.invoker()Ljava/lang/Object; ×7, java/lang/Character.isWhitespace(I)Z ×7, java/lang/reflect/Modifier.isStatic(I)Z ×6, net/minecraft/util/Mth.floor(D)I ×4, net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$Context.client()Lnet/minecraft/client/Minecraft; ×4, net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking.send(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V ×4, java/lang/reflect/Modifier.isTransient(I)Z ×4, java/lang/Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum; ×3, net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking.registerGlobalReceiver(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z ×3, net/minecraft/network/protocol/common/custom/CustomPacketPayload.codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec; ×3, net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry.clientboundPlay()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry; ×3
+load: prepared — 81 site(s) unbound, 82 error line(s)
+  by family: java/lang 21, me/shedaniel 11, java/io 11, net.minecraft 10, com/mrcrayfish 9, net.fabricmc 8
+  busiest members: java/io/Writer.append(C)Ljava/io/Writer; ×11, net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$Context.client()Lnet/minecraft/client/Minecraft; ×4, java/lang/Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum; ×3, net/minecraft/network/protocol/common/custom/CustomPacketPayload.codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec; ×3, java/lang/reflect/Field.getGenericType()Ljava/lang/reflect/Type; ×3, java/util/Vector.setSize(I)V ×2, me/shedaniel/rei/api/client/gui/widgets/Tooltip$Entry.getAsText()Lnet/minecraft/network/chat/Component; ×2, com/mrcrayfish/configured/api/IConfigEntry.getValue()Lcom/mrcrayfish/configured/api/IConfigValue; ×2, com/mrcrayfish/configured/api/ActionResult.success()Lcom/mrcrayfish/configured/api/ActionResult; ×2, net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×2, java/lang/Class.forName(Ljava/lang/String;)Ljava/lang/Class; ×2, net/minecraft/client/gui/components/debug/DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier; ×1
   append ×11: table has append(C)Ljava/lang/AbstractStringBuilder;, append(C)Ljava/lang/Appendable;, append(C)Ljava/lang/StringBuilder; | java.io.Writer.append(C)Ljava/io/Writer; is not an instance method in the client | raw instanceMethods['append(C)Ljava/io/Writer;'] = undefined | classes['java.io.Writer.'] = undefined
-  invoker ×7: the table has no invoker(…) at all | class net.fabricmc.fabric.api.event.Event is not in the name table | raw instanceMethods['invoker()Ljava/lang/Object;'] = undefined | classes['net.fabricmc.fabric.api.event.Event.'] = undefined
-  isWhitespace ×7: table has isWhitespace(C)Z, isWhitespace(I)Z | java.lang.Character.isWhitespace(I)Z is not a static method in the client | raw instanceMethods['isWhitespace(I)Z'] = "em" | classes['java.lang.Character.'] = undefined
-  isStatic ×6: table has isStatic(I)Z, isStatic(Ljava/lang/Class;)Z | java.lang.reflect.Modifier.isStatic(I)Z is not a static method in the client | raw instanceMethods['isStatic(I)Z'] = "dbo" | classes['java.lang.reflect.Modifier.'] = undefined
-  floor ×4: table has floor(D)D, floor(D)I, floor(F)I | net.minecraft.util.Mth.floor(D)I is not a static method in the client | raw instanceMethods['floor(D)I'] = "X$" | classes['net.minecraft.util.Mth.'] = undefined
   client ×4: the table has no client(…) at all | class net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking$Context is not in the name table | raw instanceMethods['client()Lnet/minecraft/client/Minecraft;'] = undefined | classes['net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking$Context.'] = undefined
-  send ×4: table has send(Ljava/lang/String;)V, send(Ljava/net/DatagramPacket;)V, send(Lnet/lax1dude/eaglercraft/v1_8/sp/relay/pkt/RelayPacket;)V | class net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking is not in the name table | raw instanceMethods['send(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V'] = undefined | classes['net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.'] = undefined
-  isTransient ×4: table has isTransient()Z | java.lang.reflect.Modifier.isTransient(I)Z is not a static method in the client | raw instanceMethods['isTransient(I)Z'] = undefined | classes['java.lang.reflect.Modifier.'] = undefined
   valueOf ×3: table has valueOf(B)Ljava/lang/Byte;, valueOf(B)Lnet/minecraft/nbt/ByteTag;, valueOf(C)Ljava/lang/Character; | java.lang.Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum; is not a static method in the client | raw instanceMethods['valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;'] = "dng" | classes['java.lang.Enum.'] = undefined
-  registerGlobalReceiver ×3: the table has no registerGlobalReceiver(…) at all | class net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking is not in the name table | raw instanceMethods['registerGlobalReceiver(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z'] = undefined | classes['net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.'] = undefined
   codec ×3: table has codec()Lcom/mojang/serialization/Codec;, codec()Lcom/mojang/serialization/MapCodec;, codec()Lnet/minecraft/network/codec/StreamCodec; | net.minecraft.network.protocol.common.custom.CustomPacketPayload.codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/S | raw instanceMethods['codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec;'] = undefined | classes['net.minecraft.network.protocol.common.custom.CustomPacketPayload.'] = undefined
-  clientboundPlay ×3: the table has no clientboundPlay(…) at all | class net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry is not in the name table | raw instanceMethods['clientboundPlay()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;'] = undefined | classes['net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.'] = undefined
+  getGenericType ×3: the table has no getGenericType(…) at all | java.lang.reflect.Field.getGenericType()Ljava/lang/reflect/Type; is not an instance method in the client | raw instanceMethods['getGenericType()Ljava/lang/reflect/Type;'] = undefined | classes['java.lang.reflect.Field.'] = undefined
+  setSize ×2: table has setSize(D)V, setSize(FF)V, setSize(II)V | class java.util.Vector is not in the name table | raw instanceMethods['setSize(I)V'] = undefined | classes['java.util.Vector.'] = undefined
+  getAsText ×2: the table has no getAsText(…) at all | class me.shedaniel.rei.api.client.gui.widgets.Tooltip$Entry is not in the name table | raw instanceMethods['getAsText()Lnet/minecraft/network/chat/Component;'] = undefined | classes['me.shedaniel.rei.api.client.gui.widgets.Tooltip$Entry.'] = undefined
+  getValue ×2: table has getValue()D, getValue()I, getValue()J | class com.mrcrayfish.configured.api.IConfigEntry is not in the name table | raw instanceMethods['getValue()Lcom/mrcrayfish/configured/api/IConfigValue;'] = undefined | classes['com.mrcrayfish.configured.api.IConfigEntry.'] = undefined
+  success ×2: table has success(Ljava/lang/Object;)Lcom/mojang/serialization/DataResult;, success(Ljava/lang/Object;Lcom/mojang/serialization/Lifecycle;)Lcom/mojang/serialization/DataResult; | class com.mrcrayfish.configured.api.ActionResult is not in the name table | raw instanceMethods['success()Lcom/mrcrayfish/configured/api/ActionResult;'] = undefined | classes['com.mrcrayfish.configured.api.ActionResult.'] = undefined
+  translatable ×2: table has translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;, translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent; | net.minecraft.network.chat.Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; is not a static method in the clien | raw instanceMethods['translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;'] = "uc" | classes['net.minecraft.network.chat.Component.'] = undefined
+  forName ×2: table has forName(Ljava/lang/String;)Ljava/lang/Class;, forName(Ljava/lang/String;)Ljava/nio/charset/Charset;, forName(Ljava/lang/String;)Ljava/util/concurrent/Executor; | java.lang.Class.forName(Ljava/lang/String;)Ljava/lang/Class; is not a static method in the client | raw instanceMethods['forName(Ljava/lang/String;)Ljava/lang/Class;'] = "bs" | classes['java.lang.Class.'] = undefined
+  register ×1: table has register()V, register(IIIILjava/lang/String;C)V, register(ILcom/mojang/serialization/Dynamic;[Lcom/mojang/serialization/Dynamic;)V | net.minecraft.client.gui.components.debug.DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/D | raw instanceMethods['register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;'] = undefined | classes['net.minecraft.client.gui.components.debug.DebugScreenEntries.'] = undefined
   all unbound members:
     java/io/Writer.append(C)Ljava/io/Writer;  ×11
-    net/fabricmc/fabric/api/event/Event.invoker()Ljava/lang/Object;  ×7
-    java/lang/Character.isWhitespace(I)Z  ×7
-    java/lang/reflect/Modifier.isStatic(I)Z  ×6
-    net/minecraft/util/Mth.floor(D)I  ×4
     net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$Context.client()Lnet/minecraft/client/Minecraft;  ×4
-    net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking.send(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V  ×4
-    java/lang/reflect/Modifier.isTransient(I)Z  ×4
     java/lang/Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;  ×3
-    net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking.registerGlobalReceiver(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z  ×3
     net/minecraft/network/protocol/common/custom/CustomPacketPayload.codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec;  ×3
-    net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry.clientboundPlay()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;  ×3
-    net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry.register(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;)Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$TypeAndCodec;  ×3
     java/lang/reflect/Field.getGenericType()Ljava/lang/reflect/Type;  ×3
     java/util/Vector.setSize(I)V  ×2
     me/shedaniel/rei/api/client/gui/widgets/Tooltip$Entry.getAsText()Lnet/minecraft/network/chat/Component;  ×2
     com/mrcrayfish/configured/api/IConfigEntry.getValue()Lcom/mrcrayfish/configured/api/IConfigValue;  ×2
     com/mrcrayfish/configured/api/ActionResult.success()Lcom/mrcrayfish/configured/api/ActionResult;  ×2
     net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;  ×2
-    java/util/Set.of()Ljava/util/Set;  ×2
-    java/lang/Float.isFinite(F)Z  ×2
-    java/nio/charset/Charset.forName(Ljava/lang/String;)Ljava/nio/charset/Charset;  ×2
-    java/util/Objects.hash([Ljava/lang/Object;)I  ×2
-    java/lang/Short.valueOf(S)Ljava/lang/Short;  ×2
-    java/lang/Byte.valueOf(B)Ljava/lang/Byte;  ×2
-    java/lang/Long.parseUnsignedLong(Ljava/lang/String;I)J  ×2
     java/lang/Class.forName(Ljava/lang/String;)Ljava/lang/Class;  ×2
     net/minecraft/client/gui/components/debug/DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;  ×1
     net/fabricmc/loader/api/entrypoint/EntrypointContainer.getProvider()Lnet/fabricmc/loader/api/ModContainer;  ×1
@@ -337,7 +321,6 @@ load: prepared — 142 site(s) unbound, 143 error line(s)
     java/nio/file/Files.createDirectories(Ljava/nio/file/Path;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path;  ×1
     java/nio/file/Files.newBufferedWriter(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/io/BufferedWriter;  ×1
     java/nio/file/Files.exists(Ljava/nio/file/Path;[Ljava/nio/file/LinkOption;)Z  ×1
-    net/fabricmc/fabric/api/event/EventFactory.createArrayBacked(Ljava/lang/Class;Ljava/util/function/Function;)Lnet/fabricmc/fabric/api/event/Event;  ×1
     me/shedaniel/rei/api/client/entry/renderer/EntryRendererRegistry.transformTooltip(Lme/shedaniel/rei/api/common/entry/type/EntryType;Lme/shedaniel/rei/api/client/entry/renderer/EntryRendererRegistry$TooltipTransformer;)V  ×1
     me/shedaniel/rei/api/client/gui/widgets/Tooltip$Entry.isText()Z  ×1
     me/shedaniel/rei/api/client/gui/widgets/Tooltip.add(Lnet/minecraft/world/inventory/tooltip/TooltipComponent;)Lme/shedaniel/rei/api/client/gui/widgets/Tooltip;  ×1
@@ -348,18 +331,14 @@ load: prepared — 142 site(s) unbound, 143 error line(s)
     me/shedaniel/autoconfig/ConfigHolder.registerSaveListener(Lme/shedaniel/autoconfig/event/ConfigSerializeEvent$Save;)V  ×1
     me/shedaniel/autoconfig/ConfigHolder.registerLoadListener(Lme/shedaniel/autoconfig/event/ConfigSerializeEvent$Load;)V  ×1
     me/shedaniel/autoconfig/ConfigHolder.load()Z  ×1
-    java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;  ×1
     com/mrcrayfish/configured/api/IConfigEntry.getChildren()Ljava/util/List;  ×1
     net/minecraft/network/chat/Component.nullToEmpty(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;  ×1
     com/mrcrayfish/configured/api/ActionResult.fail(Lnet/minecraft/network/chat/Component;)Lcom/mrcrayfish/configured/api/ActionResult;  ×1
     com/mrcrayfish/configured/api/IConfigValue.cleanCache()V  ×1
     com/mrcrayfish/configured/api/ConfigType.CLIENTLcom/mrcrayfish/configured/api/ConfigType;  ×1
     net/minecraft/network/chat/Component.translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent;  ×1
-    java/util/List.of()Ljava/util/List;  ×1
     com/mrcrayfish/configured/api/ModContext.modId()Ljava/lang/String;  ×1
-    java/util/Set.of(Ljava/lang/Object;)Ljava/util/Set;  ×1
     me/shedaniel/autoconfig/AutoConfigClient.getConfigScreen(Ljava/lang/Class;Lnet/minecraft/client/gui/screens/Screen;)Ljava/util/function/Supplier;  ×1
-    java/lang/Math.nextUp(F)F  ×1
     net/minecraft/util/Util.getPlatform()Lnet/minecraft/util/Util$OS;  ×1
     com/mojang/datafixers/util/Either.right(Ljava/lang/Object;)Lcom/mojang/datafixers/util/Either;  ×1
     net/fabricmc/fabric/api/event/lifecycle/v1/ServerTickEvents.END_LEVEL_TICKLnet/fabricmc/fabric/api/event/Event;  ×1
@@ -376,19 +355,18 @@ load: prepared — 142 site(s) unbound, 143 error line(s)
     java/lang/reflect/Array.set(Ljava/lang/Object;ILjava/lang/Object;)V  ×1
     java/lang/reflect/Method.isAnnotationPresent(Ljava/lang/Class;)Z  ×1
     java/lang/reflect/Array.get(Ljava/lang/Object;I)Ljava/lang/Object;  ×1
-    java/lang/reflect/Modifier.isPublic(I)Z  ×1
     java/lang/Long.valueOf(Ljava/lang/String;)Ljava/lang/Long;  ×1
     java/lang/Long.parseLong(Ljava/lang/String;I)J  ×1
     java/lang/Character.toChars(I)[C  ×1
     java/lang/Character.isUnicodeIdentifierPart(I)Z  ×1
-  busiest: Character 12, Writer 11, Modifier 11, Event 7, PayloadTypeRegistry 6, Component 4, Mth 4, ClientPlayNetworking$Context 4
+  busiest: Writer 11, Character 5, Component 4, ClientPlayNetworking$Context 4, Files 3, Tooltip$Entry 3, Enum 3, ConfigHolder 3
   cannot translate squeek/appleskin/gui/ConfiguredConfigProvider$LeafEntry.class.<init>(Ljava/lang/String;)V: invokedynamic bootstrapped by java/lang/runtime/SwitchBootstraps.typeSwitch (at 91)
   cannot bind net/minecraft/client/gui/components/debug/DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;: net.minecraft.client.gui.components.debug.DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier; is not a static method in the client
   cannot bind net/fabricmc/loader/api/entrypoint/EntrypointContainer.getProvider()Lnet/fabricmc/loader/api/ModContainer;: class net.fabricmc.loader.api.entrypoint.EntrypointContainer is not in the name table
   cannot bind net/fabricmc/loader/api/ModContainer.getMetadata()Lnet/fabricmc/loader/api/metadata/ModMetadata;: class net.fabricmc.loader.api.ModContainer is not in the name table
   cannot bind net/fabricmc/loader/api/FabricLoader.getConfigDir()Ljava/nio/file/Path;: class net.fabricmc.loader.api.FabricLoader is not in the name table
   cannot bind java/nio/file/Files.createDirectories(Ljava/nio/file/Path;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path;: java.nio.file.Files.createDirectories(Ljava/nio/file/Path;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path; is not a static method in the client
-  … 137 more, listed above
+  … 76 more, listed above
 
 ## fabric-api-0.161.0+26.2.jar
 fabric-api "Fabric API" 0.161.0+26.2  [*]
@@ -554,8 +532,8 @@ answered: 4 of 25 unresolved client methods — a body the source decides outrig
   no body   org.joml.Quaternionf#<init>(Lorg/joml/Quaternionfc;)V
   no body   org.joml.Vector3f#z()F
 
-load: prepared — 287 site(s) unbound, 287 error line(s)
-  by family: net.minecraft 126, java/lang 56, java/awt 36, org/joml 16, java/util 15, com/mojang 8
+load: prepared — 272 site(s) unbound, 272 error line(s)
+  by family: net.minecraft 121, java/lang 53, java/awt 36, org/joml 16, java/util 8, com/mojang 8
   busiest members: net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×32, net/minecraft/util/Mth.lerp(DDD)D ×16, net/minecraft/network/chat/Component.literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×11, net/minecraft/util/Mth.lerp(FFF)F ×10, java/awt/Color.getRed()I ×9, java/awt/Color.getGreen()I ×9, java/awt/Color.getBlue()I ×9, java/lang/invoke/MethodType.methodType(Ljava/lang/Class;Ljava/lang/Class;[Ljava/lang/Class;)Ljava/lang/invoke/MethodType; ×8, java/lang/reflect/Field.isAnnotationPresent(Ljava/lang/Class;)Z ×8, java/lang/Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum; ×7, java/awt/Color.getAlpha()I ×6, net/minecraft/util/Mth.sin(D)F ×5
   translatable ×32: table has translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;, translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent; | net.minecraft.network.chat.Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; is not a static method in the clien | raw instanceMethods['translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;'] = "uc" | classes['net.minecraft.network.chat.Component.'] = undefined
   lerp ×16: table has lerp(DDD)D, lerp(DLnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;, lerp(FFF)F | net.minecraft.util.Mth.lerp(DDD)D is not a static method in the client | raw instanceMethods['lerp(DDD)D'] = "Xy" | classes['net.minecraft.util.Mth.'] = undefined
@@ -585,7 +563,6 @@ load: prepared — 287 site(s) unbound, 287 error line(s)
     java/lang/invoke/MethodType.methodType(Ljava/lang/Class;Ljava/lang/Class;)Ljava/lang/invoke/MethodType;  ×5
     org/joml/Math.min(FF)F  ×5
     net/minecraft/util/Mth.cos(D)F  ×4
-    java/util/List.of(Ljava/lang/Object;)Ljava/util/List;  ×4
     java/net/URI.create(Ljava/lang/String;)Ljava/net/URI;  ×4
     java/util/regex/Pattern.compile(Ljava/lang/String;)Ljava/util/regex/Pattern;  ×4
     java/util/List.of([Ljava/lang/Object;)Ljava/util/List;  ×3
@@ -600,14 +577,11 @@ load: prepared — 287 site(s) unbound, 287 error line(s)
     org/joml/Math.atan2(FF)F  ×3
     java/lang/reflect/Field.getGenericType()Ljava/lang/reflect/Type;  ×2
     com/google/gson/Gson.toJson(Ljava/lang/Object;Ljava/lang/Appendable;)V  ×2
-    java/util/List.of()Ljava/util/List;  ×2
     net/minecraft/core/BlockPos.containing(Lnet/minecraft/core/Position;)Lnet/minecraft/core/BlockPos;  ×2
     net/minecraft/client/gui/components/debug/DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;  ×2
     net/minecraft/tags/TagKey.create(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/Identifier;)Lnet/minecraft/tags/TagKey;  ×2
     net/minecraft/util/RandomSource.create()Lnet/minecraft/util/RandomSource;  ×2
-    net/minecraft/util/Mth.floor(D)I  ×2
     net/minecraft/util/Mth.square(F)F  ×2
-    net/minecraft/util/Mth.abs(F)F  ×2
     com/mojang/blaze3d/platform/NativeImage.format()Lcom/mojang/blaze3d/platform/NativeImage$Format;  ×2
     net/irisshaders/iris/api/v0/IrisApi.getInstance()Lnet/irisshaders/iris/api/v0/IrisApi;  ×2
     java/lang/invoke/MethodHandles.lookup()Ljava/lang/invoke/MethodHandles$Lookup;  ×2
@@ -617,14 +591,10 @@ load: prepared — 287 site(s) unbound, 287 error line(s)
     net/minecraft/core/BlockPos.containing(DDD)Lnet/minecraft/core/BlockPos;  ×2
     org/joml/Quaternionf.<init>(Lorg/joml/AxisAngle4f;)V  ×2
     net/minecraft/util/Mth.clamp(FFF)F  ×2
-    java/lang/Float.isFinite(F)Z  ×2
     org/joml/Quaternionf.<init>(Lorg/joml/AxisAngle4d;)V  ×2
     java/awt/Color.decode(Ljava/lang/String;)Ljava/awt/Color;  ×1
-    java/lang/reflect/Modifier.isTransient(I)Z  ×1
     net/minecraft/sounds/SoundEvent.createVariableRangeEvent(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/sounds/SoundEvent;  ×1
-    net/minecraft/util/Mth.floor(F)I  ×1
     net/minecraft/util/Mth.clamp(DDD)D  ×1
-    java/util/Set.of(Ljava/lang/Object;)Ljava/util/Set;  ×1
     net/minecraft/core/Direction.values()[Lnet/minecraft/core/Direction;  ×1
     net/minecraft/world/phys/shapes/VoxelShape.min(Lnet/minecraft/core/Direction$Axis;DD)D  ×1
     net/minecraft/util/Mth.lerpInt(FII)I  ×1
@@ -678,14 +648,14 @@ load: prepared — 287 site(s) unbound, 287 error line(s)
     com/mojang/blaze3d/pipeline/RenderPipeline.builder([Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;  ×1
     com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withLocation(Lnet/minecraft/resources/Identifier;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;  ×1
     net/minecraft/client/renderer/RenderPipelines.register(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)Lcom/mojang/blaze3d/pipeline/RenderPipeline;  ×1
-  busiest: Component 47, Mth 46, Color 36, MethodType 16, Math 14, MethodHandle 11, Field 10, List 9
+  busiest: Component 47, Mth 41, Color 36, MethodType 16, Math 14, MethodHandle 11, Field 10, Class 7
   cannot bind java/awt/Color.decode(Ljava/lang/String;)Ljava/awt/Color;: class java.awt.Color is not in the name table
   cannot bind java/awt/Color.getRed()I: class java.awt.Color is not in the name table
   cannot bind java/awt/Color.getGreen()I: class java.awt.Color is not in the name table
   cannot bind java/awt/Color.getBlue()I: class java.awt.Color is not in the name table
   cannot bind java/lang/reflect/Field.getGenericType()Ljava/lang/reflect/Type;: java.lang.reflect.Field.getGenericType()Ljava/lang/reflect/Type; is not an instance method in the client
   cannot bind com/google/gson/Gson.toJson(Ljava/lang/Object;Ljava/lang/Appendable;)V: com.google.gson.Gson.toJson(Ljava/lang/Object;Ljava/lang/Appendable;)V is not an instance method in the client
-  … 281 more, listed above
+  … 266 more, listed above
 accessors: 11 mapped, 3 refused
   refused  access.DisplayAccessor#callSetTransformation(Lcom/mojang/math/Transformation;)V — the name table has no net.minecraft.world.entity.Display#setTransformation(Lcom/mojang/math/Transformation;)V, so the invoker has nothing to call
   refused  access.DisplayAccessor#callSetTransformationInterpolationDuration(I)V — the name table has no net.minecraft.world.entity.Display#setTransformationInterpolationDuration(I)V, so the invoker has nothing to call
@@ -1243,8 +1213,8 @@ answered: 3 of 23 unresolved client methods — a body the source decides outrig
   no body   org.quiltmc.loader.api.QuiltLoader#getModContainer(Ljava/lang/String;)Ljava/util/Optional;
   no body   org.quiltmc.loader.api.Version$Semantic#of(Ljava/lang/String;)Lorg/quiltmc/loader/api/Version$Semantic;
 
-load: prepared — 424 site(s) unbound, 424 error line(s)
-  by family: net.minecraft 116, net.fabricmc 90, java/util 68, java/net 45, java/lang 36, com/google 25
+load: prepared — 408 site(s) unbound, 408 error line(s)
+  by family: net.minecraft 115, net.fabricmc 90, java/util 59, java/net 45, java/lang 30, com/google 25
   busiest members: net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×36, net/minecraft/network/chat/Component.literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×15, java/util/Optional.empty()Ljava/util/Optional; ×14, net/minecraft/client/resources/language/I18n.get(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String; ×13, java/util/Optional.of(Ljava/lang/Object;)Ljava/util/Optional; ×12, net/minecraft/network/chat/Component.translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent; ×10, net/fabricmc/loader/api/ModContainer.getMetadata()Lnet/fabricmc/loader/api/metadata/ModMetadata; ×9, java/lang/Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum; ×8, java/util/stream/Collectors.toSet()Ljava/util/stream/Collector; ×6, net/minecraft/client/gui/components/Button.builder(Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/components/Button$OnPress;)Lnet/minecraft/client/gui/components/Button$Builder; ×6, java/lang/Thread.currentThread()Ljava/lang/Thread; ×6, net/fabricmc/loader/api/metadata/CustomValue$CvObject.get(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/CustomValue; ×6
   translatable ×36: table has translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;, translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent; | net.minecraft.network.chat.Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; is not a static method in the clien | raw instanceMethods['translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;'] = "uc" | classes['net.minecraft.network.chat.Component.'] = undefined
   literal ×15: table has literal(Ljava/lang/String;)Lcom/mojang/brigadier/builder/LiteralArgumentBuilder;, literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; | net.minecraft.network.chat.Component.literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; is not a static method in the client | raw instanceMethods['literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;'] = "zO" | classes['net.minecraft.network.chat.Component.'] = undefined
@@ -1284,14 +1254,11 @@ load: prepared — 424 site(s) unbound, 424 error line(s)
     java/net/http/HttpResponse$BodyHandlers.ofString()Ljava/net/http/HttpResponse$BodyHandler;  ×4
     java/net/http/HttpResponse.body()Ljava/lang/Object;  ×4
     com/google/gson/JsonParser.parseString(Ljava/lang/String;)Lcom/google/gson/JsonElement;  ×4
-    java/util/List.of(Ljava/lang/Object;)Ljava/util/List;  ×4
     net/fabricmc/loader/api/metadata/ModMetadata.getCustomValue(Ljava/lang/String;)Lnet/fabricmc/loader/api/metadata/CustomValue;  ×4
     net/fabricmc/loader/api/metadata/CustomValue.getAsObject()Lnet/fabricmc/loader/api/metadata/CustomValue$CvObject;  ×4
     com/google/common/collect/Lists.newArrayList([Ljava/lang/Object;)Ljava/util/ArrayList;  ×4
     java/util/Map.of(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/Map;  ×3
     java/util/Map.of()Ljava/util/Map;  ×3
-    java/lang/reflect/Modifier.isStatic(I)Z  ×3
-    java/lang/reflect/Modifier.isFinal(I)Z  ×3
     java/nio/file/Files.exists(Ljava/nio/file/Path;[Ljava/nio/file/LinkOption;)Z  ×3
     java/util/Arrays.stream([Ljava/lang/Object;)Ljava/util/stream/Stream;  ×3
     net/minecraft/network/chat/FormattedText.of(Ljava/lang/String;)Lnet/minecraft/network/chat/FormattedText;  ×3
@@ -1325,8 +1292,6 @@ load: prepared — 424 site(s) unbound, 424 error line(s)
     java/net/http/HttpRequest$BodyPublishers.ofString(Ljava/lang/String;)Ljava/net/http/HttpRequest$BodyPublisher;  ×2
     java/net/http/HttpRequest$Builder.POST(Ljava/net/http/HttpRequest$BodyPublisher;)Ljava/net/http/HttpRequest$Builder;  ×2
     java/net/http/HttpRequest$Builder.header(Ljava/lang/String;Ljava/lang/String;)Ljava/net/http/HttpRequest$Builder;  ×2
-    java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;  ×2
-    java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;  ×2
     java/time/Instant.parse(Ljava/lang/CharSequence;)Ljava/time/Instant;  ×2
     eu/pb4/placeholders/api/ParserContext.of()Leu/pb4/placeholders/api/ParserContext;  ×2
     eu/pb4/placeholders/api/parsers/NodeParser.parseComponent(Ljava/lang/String;Leu/pb4/placeholders/api/ParserContext;)Lnet/minecraft/network/chat/Component;  ×2
@@ -1377,7 +1342,6 @@ load: prepared — 424 site(s) unbound, 424 error line(s)
     net/minecraft/client/gui/components/toasts/SystemToast.onPackCopyFailure(Lnet/minecraft/client/Minecraft;Ljava/lang/String;)V  ×1
     net/minecraft/client/gui/components/toasts/SystemToast.add(Lnet/minecraft/client/gui/components/toasts/ToastManager;Lnet/minecraft/client/gui/components/toasts/SystemToast$SystemToastId;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)V  ×1
     net/minecraft/network/chat/Component.translatableWithFallback(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;  ×1
-    net/minecraft/util/Mth.floor(D)I  ×1
     java/lang/Boolean.getBoolean(Ljava/lang/String;)Z  ×1
     net/minecraft/client/Options.guiScale()Lnet/minecraft/client/OptionInstance;  ×1
     java/util/Random.nextFloat(F)F  ×1
@@ -1397,9 +1361,15 @@ load: prepared — 424 site(s) unbound, 424 error line(s)
     java/lang/Thread.ofVirtual()Ljava/lang/Thread$Builder$OfVirtual;  ×1
     java/lang/Thread$Builder$OfVirtual.name(Ljava/lang/String;)Ljava/lang/Thread$Builder$OfVirtual;  ×1
     java/lang/Thread$Builder$OfVirtual.unstarted(Ljava/lang/Runnable;)Ljava/lang/Thread;  ×1
-    java/util/Set.of(Ljava/lang/Object;)Ljava/util/Set;  ×1
     java/util/concurrent/Executors.newThreadPerTaskExecutor(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ExecutorService;  ×1
-    … 27 more
+    java/util/Map$Entry.getValue()Ljava/lang/Object;  ×1
+    java/util/Comparator.comparingInt(Ljava/util/function/ToIntFunction;)Ljava/util/Comparator;  ×1
+    java/util/Map$Entry.getKey()Ljava/lang/Object;  ×1
+    java/util/Map.entry(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/Map$Entry;  ×1
+    net/fabricmc/loader/api/metadata/CustomValue$CvArray.get(I)Lnet/fabricmc/loader/api/metadata/CustomValue;  ×1
+    net/fabricmc/loader/api/ModContainer.getPath(Ljava/lang/String;)Ljava/nio/file/Path;  ×1
+    java/nio/file/Files.newInputStream(Ljava/nio/file/Path;[Ljava/nio/file/OpenOption;)Ljava/io/InputStream;  ×1
+    … 20 more
   busiest: Component 63, Optional 26, ModMetadata 25, ModContainer 19, I18n 13, HttpRequest$Builder 13, HttpResponse 11, CustomValue$CvObject 11
   cannot bind java/util/Map.putIfAbsent(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;: lambda target java.util.Map.putIfAbsent(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; is not a static method of the client
   cannot bind java/lang/Math.toIntExact(J)I: java.lang.Math.toIntExact(J)I is not a static method in the client
@@ -1407,7 +1377,7 @@ load: prepared — 424 site(s) unbound, 424 error line(s)
   cannot bind net/minecraft/network/chat/Component.translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent;: net.minecraft.network.chat.Component.translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent; is not a static method in the client
   cannot bind net/minecraft/network/chat/Component.literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;: net.minecraft.network.chat.Component.literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; is not a static method in the client
   cannot bind net/minecraft/network/chat/Component.translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent;: net.minecraft.network.chat.Component.translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent; is not a static method in the client
-  … 418 more, listed above
+  … 402 more, listed above
 
 ## placeholder-api-3.1.0-beta.1+26.2.jar
 placeholder-api "Placeholder API" 3.1.0-beta.1+26.2  [*]
