@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T10:31:36Z
+against `fabricjs-15` on 2026-12-11T10:33:34Z
 
 # measured against this build
 
@@ -29,7 +29,7 @@ fabric api: 8 members named — 7 served, 1 pending, 0 refused, 0 not known
   served   net.fabricmc.loader.api.FabricLoader#getInstance ()Lnet/fabricmc/loader/api/FabricLoader;
   pending  net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_LEVEL_TICK Lnet/fabricmc/fabric/api/event/Event;
            the server tick runs in the compiled client, but the wrapper that fires this event is not installed
-mixins: 10 honourable, 0 out of reach
+mixins: 10 of 10 honourable, 0 out of reach
   ok   ServerPlayerMixin#onUpdate Inject @HEAD -> net.minecraft.server.level.ServerPlayer  [wraps at HEAD]
   ok   PlayerListMixin#onPlayerConnect Inject @TAIL -> net.minecraft.server.players.PlayerList  [wraps at TAIL]
   ok   HudMixin#renderFoodPre Inject @HEAD -> net.minecraft.client.gui.Hud  [wraps at HEAD]
@@ -93,25 +93,25 @@ fabric api: 7 members named — 4 served, 3 pending, 0 refused, 0 not known
            the client tick exists in the compiled client, but the wrapper that fires this event is not installed
   pending  net.fabricmc.fabric.api.resource.ResourceManagerHelper#get (Lnet/minecraft/server/packs/PackType;)Lnet/fabricmc/fabric/api/resource/ResourceManagerHelper;
            the helper exists and a listener can be registered on it, but the client reads its own packs: nothing calls the listener, so a mod's own resource files are not loaded
-mixins: 12 honourable, 20 out of reach  (3 by splicing a marked call)
+mixins: 23 of 32 honourable, 9 out of reach  (3 by splicing a marked call, 11 by mapping an @Accessor/@Invoker onto its member)
   ok   fabric.RegistrySyncManagerMixin#configureClient Inject @HEAD -> net.fabricmc.fabric.impl.registry.sync.RegistrySyncManager  [wraps at HEAD]
   ok   tint.DripParticleMixin#createParticle Inject @TAIL -> net.minecraft.client.particle.DripParticle$WaterFallProvider,net.minecraft.client.particle.DripParticle$WaterHangProvider,net.minecraft.client.particle.DripParticle$DripstoneWaterFallProvider,net.minecraft.client.particle.DripParticle$DripstoneWaterHangProvider  [wraps at TAIL]
   ok   WeatherDataMixin#isRaining Shadow -> net.minecraft.world.level.saveddata.WeatherData  [member lookup through the name table]
   ok   WeatherDataMixin#hookSetRaining Inject @HEAD -> net.minecraft.world.level.saveddata.WeatherData  [wraps at HEAD]
-  NO   access.BlockDisplayAccessor#callSetBlockState Invoker -> net.minecraft.world.entity.Display$BlockDisplay  [adds callSetBlockState to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
+  ok   access.BlockDisplayAccessor#callSetBlockState Invoker -> net.minecraft.world.entity.Display$BlockDisplay  [calls net.minecraft.world.entity.Display$BlockDisplay#setBlockState through the accessor table]
   NO   access.DisplayAccessor#callSetTransformation Invoker -> net.minecraft.world.entity.Display  [adds callSetTransformation to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
   NO   access.DisplayAccessor#callSetTransformationInterpolationDuration Invoker -> net.minecraft.world.entity.Display  [adds callSetTransformationInterpolationDuration to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
   NO   access.DisplayAccessor#callSetTransformationInterpolationDelay Invoker -> net.minecraft.world.entity.Display  [adds callSetTransformationInterpolationDelay to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
-  NO   access.NativeImageAccessor#getPixels Accessor -> com.mojang.blaze3d.platform.NativeImage  [adds getPixels to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
-  NO   access.NativeImageAccessor#callCheckAllocated Invoker -> com.mojang.blaze3d.platform.NativeImage  [adds callCheckAllocated to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
-  NO   access.ParticleAccessor#getX Accessor -> net.minecraft.client.particle.Particle  [adds getX to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
-  NO   access.ParticleAccessor#getY Accessor -> net.minecraft.client.particle.Particle  [adds getY to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
-  NO   access.ParticleAccessor#getZ Accessor -> net.minecraft.client.particle.Particle  [adds getZ to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
-  NO   access.ParticleAccessor#getXd Accessor -> net.minecraft.client.particle.Particle  [adds getXd to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
-  NO   access.ParticleAccessor#setXd Accessor -> net.minecraft.client.particle.Particle  [adds setXd to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
-  NO   access.ParticleAccessor#getZd Accessor -> net.minecraft.client.particle.Particle  [adds getZd to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
-  NO   access.ParticleAccessor#setZd Accessor -> net.minecraft.client.particle.Particle  [adds setZd to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
-  NO   access.ParticleEngineAccessor#callClearParticles Invoker -> net.minecraft.client.particle.ParticleEngine  [adds callClearParticles to the target class; the binder maps it through the accessor table, which needs the member it names in the name table]
+  ok   access.NativeImageAccessor#getPixels Accessor -> com.mojang.blaze3d.platform.NativeImage  [reads com.mojang.blaze3d.platform.NativeImage#pixels through the accessor table]
+  ok   access.NativeImageAccessor#callCheckAllocated Invoker -> com.mojang.blaze3d.platform.NativeImage  [calls com.mojang.blaze3d.platform.NativeImage#checkAllocated through the accessor table]
+  ok   access.ParticleAccessor#getX Accessor -> net.minecraft.client.particle.Particle  [reads net.minecraft.client.particle.Particle#x through the accessor table]
+  ok   access.ParticleAccessor#getY Accessor -> net.minecraft.client.particle.Particle  [reads net.minecraft.client.particle.Particle#y through the accessor table]
+  ok   access.ParticleAccessor#getZ Accessor -> net.minecraft.client.particle.Particle  [reads net.minecraft.client.particle.Particle#z through the accessor table]
+  ok   access.ParticleAccessor#getXd Accessor -> net.minecraft.client.particle.Particle  [reads net.minecraft.client.particle.Particle#xd through the accessor table]
+  ok   access.ParticleAccessor#setXd Accessor -> net.minecraft.client.particle.Particle  [writes net.minecraft.client.particle.Particle#xd through the accessor table]
+  ok   access.ParticleAccessor#getZd Accessor -> net.minecraft.client.particle.Particle  [reads net.minecraft.client.particle.Particle#zd through the accessor table]
+  ok   access.ParticleAccessor#setZd Accessor -> net.minecraft.client.particle.Particle  [writes net.minecraft.client.particle.Particle#zd through the accessor table]
+  ok   access.ParticleEngineAccessor#callClearParticles Invoker -> net.minecraft.client.particle.ParticleEngine  [calls net.minecraft.client.particle.ParticleEngine#clearParticles through the accessor table]
   ok   render.ClientLevelMixin#hookDoAnimateTick Inject @TAIL -> net.minecraft.client.multiplayer.ClientLevel  [wraps at TAIL]
   ok   render.ClientLevelMixin#overridePrecipitation WrapOperation -> net.minecraft.client.multiplayer.ClientLevel  [call site 138267 is spliced (wrap)]
   NO   render.ClientLevelMixin#hookWeatherSounds Inject @FIELD -> net.minecraft.client.multiplayer.ClientLevel  [injects at FIELD, which is a call site inside a compiled method]
@@ -195,7 +195,7 @@ fabric api: 11 members named — 7 served, 2 pending, 2 refused, 0 not known
   refused  net.fabricmc.fabric.api.client.screen.v1.Screens#getWidgets (Lnet/minecraft/client/gui/screens/Screen;)Ljava/util/List;
            the widget list of a screen is rebuilt by the compiled client each frame and is not exposed at runtime
   this mod's own code calls 2 of those, so it stops at the first of them however many of its mixins are honourable
-mixins: 2 honourable, 6 out of reach  (1 by splicing a marked call)
+mixins: 2 of 8 honourable, 6 out of reach  (1 by splicing a marked call)
   NO   MixinPauseScreen#insertModMenuIconButton Inject @MIXINEXTRAS:EXPRESSION -> net.minecraft.client.gui.screens.PauseScreen  [injects at MIXINEXTRAS:EXPRESSION, which is a call site inside a compiled method]
   NO   MixinPauseScreen#insertModMenuFullButton Inject @INVOKE -> net.minecraft.client.gui.screens.PauseScreen  [injects at INVOKE, which is a call site inside a compiled method]
   ok   MixinTitleScreen#getHorizontalPosition Shadow -> net.minecraft.client.gui.screens.TitleScreen  [member lookup through the name table]
