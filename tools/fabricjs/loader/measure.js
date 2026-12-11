@@ -162,7 +162,7 @@ function main(argv) {
       }
       const errs = attempt.errors || [];
       lines.push('');
-      lines.push(`load: ${attempt.ok ? 'prepared' : 'refused'} — ${attempt.count.sites || 0} site(s) unbound, ` +
+      lines.push(`load: ${attempt.ok ? 'prepared' : 'refused'} — ${(attempt.count || {}).sites || 0} site(s) unbound, ` +
         `${errs.length} error line(s)`);
       errs.slice(0, 6).forEach(line => lines.push(`  ${line}`));
       if (errs.length > 6) lines.push(`  … ${errs.length - 6} more, listed above`);
