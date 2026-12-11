@@ -233,22 +233,37 @@ fabric-api, in total.
 Every one of the eight is accounted for: **7 served, 1 pending, 0 refused**.
 
 The channel is worth being precise about, because it is the difference between "AppleSkin runs"
-and "AppleSkin crashes on its first sync". In singleplayer the server and the client are the same
-page, so `ServerPlayNetworking.send(player, payload)` and `ClientPlayNetworking.registerGlobalReceiver(type, handler)`
-are two ends of one call: the payload object is handed straight to the receiver, on the same tick,
-without being serialised. That is enough for AppleSkin, whose sync is a loopback by nature — its
-`SyncHandler` iterates the level's players on `END_LEVEL_TICK` and sends each one a payload, and its
-`ClientSyncHandler` sets the local player's saturation from what arrives.
+and "AppleSkin crashes on its first sync".
 
-What it is not: a packet. There is no codec call, no socket, and nothing leaves the page. A remote
-server would need the codec and a connection, and the runtime says so instead of pretending. A
-receiver that is registered twice is refused (the second would never be called), and a payload sent
-to a type nobody listens for is refused by its identifier rather than vanishing:
+In singleplayer the integrated server and the client are the same page and the same objects, so
+`ServerPlayNetworking.send(player, payload)` and `ClientPlayNetworking.registerGlobalReceiver(type, handler)`
+are two ends of one call: the payload is handed to the receiver on the same tick, without being
+serialised. That is enough for AppleSkin, whose sync is a loopback by nature — `SyncHandler` walks
+the level's players on `END_LEVEL_TICK` and sends each one a payload, `ClientSyncHandler` sets the
+local player's saturation from what arrives.
+
+Three rules keep the loopback from being a lie about a network:
+
+- **A copy, not the object.** A packet would be deserialised into a new object, so the receiver
+  gets a copy: a mod that mutates its payload after sending cannot watch the receiver's copy change.
+- **An unregistered type is refused**, the way the server refuses a payload whose type was never
+  registered with `PayloadTypeRegistry`.
+- **No receiver is a drop, not an error.** A registered type that nothing listens for is counted
+  (`channel.dropped()`) and the send returns false, which is what a network does with an unknown
+  payload. A receiver registered twice is refused, because the second would never be called.
+
+And the mode is explicit. `createSurface({ mode: 'remote' })` is a page that is only a client: its
+inbound path is `channel.receive(payload)`, and a *server-side* send is refused because the server
+is not in this page and nothing here can encode for it:
 
 ```
-fabricjs: nothing on this client receives appleskin:exhaustion, so the payload was not
-delivered and the mod that sent it would be talking to nothing
+fabricjs: appleskin:saturation was sent from a server that is not in this page —
+this runtime has no connection to carry it, and no codec to encode it with
 ```
+
+That distinction is the whole point of the two modes. Singleplayer: both sides, direct handoff.
+Multiplayer: one side, and a payload from a real Eaglercraft server would need the codec decoded
+here before it can reach a receiver — which is not written, and is named rather than assumed.
 
 The clock is `ServerTickEvents#END_LEVEL_TICK`, and it is wired rather than asserted:
 `installTicks({ patches, names, global })` looks up `net.minecraft.server.level.ServerLevel` and

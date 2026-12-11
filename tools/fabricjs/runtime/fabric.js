@@ -188,9 +188,12 @@ function payloadTypeOf(payload) {
 function createChannel(options = {}) {
   const client = options.client || {};
   const log = options.log || (() => {});
+  /* 'singleplayer' is the integrated server: the same page, the same objects. 'remote' is a
+   * connection to a server that is somewhere else, and then this page is only ever the client. */
+  const mode = options.mode || 'singleplayer';
   const types = new Map();
   const receivers = new Map();
-  let delivered = 0;
+  const counters = { delivered: 0, dropped: 0, unsent: 0 };
 
   const types_ = {
     register(type, codec) {
@@ -203,7 +206,21 @@ function createChannel(options = {}) {
     registerServerbound: (...args) => types_.register(...args)
   };
 
+  /* an arriving payload is copied before it is handed over. A packet would be, so a mod cannot
+   * tell a loopback from a network by watching its own object change under it afterwards. */
+  function snapshot(payload) {
+    if (!payload || typeof payload !== 'object') return payload;
+    const type = payloadTypeOf(payload) || (payload.type ? payload.type() : null);
+    const copy = Object.create(Object.getPrototypeOf(payload));
+    Object.assign(copy, payload);
+    if (type) {
+      try { copy.type = () => type; } catch (e) { /* a frozen payload keeps its own */ }
+    }
+    return copy;
+  }
+
   const channel = {
+    mode: () => mode,
     /** what the client half of the API is: a receiver per type, delivered in this page */
     registerGlobalReceiver(type, handler) {
       const id = typeIdOf(type);
@@ -218,26 +235,60 @@ function createChannel(options = {}) {
 
     /** what a server-side send is here: hand the payload to the receiver, on this tick */
     send(_player, payload) {
-      const type = payloadTypeOf(payload);
-      const id = typeIdOf(type);
-      const handler = id ? receivers.get(id) : undefined;
-      if (!handler) {
-        throw new Error(`fabricjs: nothing on this client receives ${id || 'an untyped payload'}, ` +
-          'so the payload was not delivered and the mod that sent it would be talking to nothing');
+      const id = typeIdOf(payloadTypeOf(payload));
+      if (!id) throw new Error('fabricjs: a payload has to say what type it is before it can be sent');
+      /* Fabric refuses an unregistered type on the way out, and so does this: a payload nothing
+       * has declared cannot be put in a packet either */
+      if (!types.has(id)) {
+        throw new Error(`fabricjs: ${id} is not registered with PayloadTypeRegistry, ` +
+          'so the send is refused the way the server would refuse it');
       }
-      delivered++;
+      if (mode === 'remote') {
+        /* the server is not in this page: its sends are its own business, over its own socket */
+        counters.unsent++;
+        throw new Error(`fabricjs: ${id} was sent from a server that is not in this page — ` +
+          'this runtime has no connection to carry it, and no codec to encode it with');
+      }
+      const handler = receivers.get(id);
+      if (!handler) {
+        /* a packet to a client with no receiver is dropped by the network, not an error */
+        counters.dropped++;
+        log({ event: 'dropped', id });
+        return false;
+      }
+      counters.delivered++;
       const context = {
         player: () => client.player || null,
         client: () => client.player || null,
         responseSender: () => channel
       };
-      handler(payload, context);
-      return undefined;
+      handler(snapshot(payload), context);
+      return true;
+    },
+
+    /** a payload arriving from somewhere else — the client half of a connection */
+    receive(payload) {
+      const id = typeIdOf(payloadTypeOf(payload));
+      const handler = id ? receivers.get(id) : undefined;
+      if (!handler) {
+        counters.dropped++;
+        log({ event: 'dropped', id });
+        return false;
+      }
+      counters.delivered++;
+      handler(snapshot(payload), {
+        player: () => client.player || null,
+        client: () => client.player || null,
+        responseSender: () => channel
+      });
+      return true;
     },
 
     payloadTypes: () => [...types.keys()],
     receivers: () => [...receivers.keys()],
-    delivered: () => delivered
+    delivered: () => counters.delivered,
+    dropped: () => counters.dropped,
+    counters: () => ({ ...counters })
   };
 
   return { channel, types: types_ };
@@ -299,7 +350,7 @@ function createSurface(options = {}) {
   const log = options.log || (() => {});
   const provided = new Map();
   const ticks = new Map();
-  const net = createChannel({ client: options.client || {}, log });
+  const net = createChannel({ client: options.client || {}, log, mode: options.mode || 'singleplayer' });
   const liveTicks = new Set();
   const used = new Map();
 

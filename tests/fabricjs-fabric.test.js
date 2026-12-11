@@ -201,45 +201,78 @@ if (!fs.existsSync(jarPath)) {
     audit.served.filter(r => /networking/.test(r)).map(r => r.split('#')[1].split(' ')[0]).join(', '));
 }
 
-/* ---------- the payload channel, as a loopback ---------- */
+/* ---------- the payload channel, which is a loopback in singleplayer ---------- */
+
+const SEND = 'net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking#send (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V';
+const RECEIVE = 'net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z';
 
 {
   const client = { player: { name: 'the local player' } };
   const s2 = fabric.createSurface({ client });
   const type = { id: () => 'appleskin:saturation' };
+
+  /* the mod declares the type first, as it does in its own initialiser */
+  s2.call('net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry#clientboundPlay ()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;')
+    .register(type, { codec: true });
+
   const got = [];
-  const registered = s2.call('net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z',
-    type, (payload, context) => got.push([payload.value, context.player().name]));
-  s2.call('net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking#send (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/protocol/common/custom/CustomPacketPayload;)V'
-    .replace('net/minecraft/protocol', 'net/minecraft/network/protocol'),
-    { name: 'the server player' }, { type: () => type, value: 7 });
+  const registered = s2.call(RECEIVE, type, (payload, context) => got.push([payload.value, context.player().name]));
+  const sent = { type: () => type, value: 7 };
+  const delivered = s2.call(SEND, { name: 'the server player' }, sent);
 
   check('a receiver registered by the client is called when the server sends that payload',
-    registered === true && got.length === 1 && got[0][0] === 7, JSON.stringify(got));
+    registered === true && delivered === true && got.length === 1 && got[0][0] === 7, JSON.stringify(got));
   check('and the context the handler is given answers with the client player',
     got.length === 1 && got[0][1] === 'the local player', got[0] && got[0][1]);
-  check('the channel remembers what it delivered', s2.channel.delivered() === 1, s2.channel.delivered());
 
-  let threw = null;
-  try { s2.call('net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking#send (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V',
-    { name: 'srv' }, { type: () => ({ id: () => 'appleskin:exhaustion' }) }); }
-  catch (e) { threw = e.message; }
-  check('a payload nobody receives is refused by its identifier instead of vanishing',
-    threw && threw.includes('appleskin:exhaustion') && threw.includes('not delivered'), threw);
+  /* a packet would be a copy: a mod must not be able to watch its own object change after sending */
+  sent.value = 99;
+  check('what the receiver holds is a copy, so mutating the payload afterwards changes nothing',
+    got[0][0] === 7, got[0][0]);
+
+  check('the channel remembers what it delivered', s2.channel.delivered() === 1 && s2.channel.mode() === 'singleplayer',
+    JSON.stringify(s2.channel.counters()));
+
+  let unregistered = null;
+  try { s2.call(SEND, { name: 'srv' }, { type: () => ({ id: () => 'appleskin:exhaustion' }) }); }
+  catch (e) { unregistered = e.message; }
+  check('a type that was never registered is refused, the way a server refuses it',
+    unregistered && unregistered.includes('appleskin:exhaustion') && /not registered/.test(unregistered), unregistered);
+
+  /* registered but nobody listening is a dropped packet, not an error */
+  const other = { id: () => 'appleskin:exhaustion' };
+  s2.call('net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry#clientboundPlay ()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;')
+    .register(other, { codec: true });
+  const droppedResult = s2.call(SEND, { name: 'srv' }, { type: () => other });
+  check('a payload nobody receives is dropped, and counted, instead of breaking the send',
+    droppedResult === false && s2.channel.dropped() === 1, JSON.stringify(s2.channel.counters()));
 
   let twice = null;
-  try {
-    s2.call('net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z',
-      type, () => {});
-  } catch (e) { twice = e.message; }
+  try { s2.call(RECEIVE, type, () => {}); } catch (e) { twice = e.message; }
   check('a second receiver for the same type is refused, because it would never be called',
     twice && twice.includes('appleskin:saturation'), twice);
+}
 
-  const registry = s2.call('net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry#clientboundPlay ()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;');
-  registry.register(type, { codec: true });
-  check('the payload type registry records a type and hands itself back, as the API does',
-    s2.channel.payloadTypes().includes('appleskin:saturation') && registry.register === registry.register,
-    s2.channel.payloadTypes().join(', '));
+/* a page that is only a client: the server half is somewhere else, so its sends are refused */
+{
+  const remote = fabric.createSurface({ client: { player: { name: 'me' } }, mode: 'remote' });
+  remote.call('net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry#clientboundPlay ()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;')
+    .register({ id: () => 'appleskin:saturation' }, { codec: true });
+  remote.call('net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z',
+    { id: () => 'appleskin:saturation' }, () => {});
+  let threw = null;
+  try {
+    remote.channel.send({}, { type: () => ({ id: () => 'appleskin:saturation' }) });
+  } catch (e) { threw = e.message; }
+  check('in a connection to a server elsewhere, a server-side send is refused with a reason',
+    threw && /not in this page/.test(threw), threw);
+
+  const got = [];
+  remote.call('net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z',
+    { id: () => 'appleskin:exhaustion' }, payload => got.push(payload.value));
+  remote.channel.receive({ type: () => ({ id: () => 'appleskin:exhaustion' }), value: 3 });
+  check('and a payload arriving over that connection reaches its receiver',
+    got.length === 1 && got[0] === 3, JSON.stringify(got));
 }
 
 const modmenuPath = path.join(__dirname, '..', 'tools', 'eagler-modloader', 'mods', 'modmenu-20.0.3.jar');
