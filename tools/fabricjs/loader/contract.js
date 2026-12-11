@@ -28,6 +28,9 @@ const isFabric = n => /^net\.fabricmc\./.test(n);
 const isMixinLib = n => /^org\.spongepowered\./.test(n);
 const isLwjgl = n => /^org\.lwjgl/.test(n);
 const isJdk = n => /^(java|javax|jdk|sun)\./.test(n);
+/* the classes the loader hands to mixin code itself: a CallbackInfo is an object this runtime
+ * makes, and an Operation is the one the splice passes, so neither is a symbol to resolve */
+const isShim = n => /^org\.spongepowered\.asm\.mixin\./.test(n) || /^com\.llamalad7\.mixinextras\./.test(n);
 
 /* classfile.js writes a member reference as "owner#name (desc)" */
 function splitRef(ref) {
@@ -101,7 +104,7 @@ function contract(files, opts = {}) {
       /* fabric-api is audited member by member below, and answered by the runtime's surface:
        * counting its classes as "unresolved" made a report say a mod's fabric-api use was served
        * and, in the same breath, that the jar could not resolve it */
-      if (names && !isJdk(cls) && !own.has(cls) && !isFabric(cls)) {
+      if (names && !isJdk(cls) && !own.has(cls) && !isFabric(cls) && !isShim(cls)) {
         const mapped = remap(cls);
         const hit = table.classes[mapped];
         if (!hit) unresolved.classes.push(cls);
@@ -112,7 +115,7 @@ function contract(files, opts = {}) {
       const r = splitRef(ref);
       if (!r || own.has(r.owner) || r.owner.startsWith('[')) return;
       refsTotal++;
-      if (names && !isJdk(r.owner) && !isFabric(r.owner)) {
+      if (names && !isJdk(r.owner) && !isFabric(r.owner) && !isShim(r.owner)) {
         const owner = remap(r.owner);
         const hit = kind === 'method'
           ? (table.staticMethods[`${owner}#${r.name}${r.desc}`] || table.instanceMethods[`${r.name}${r.desc}`])
