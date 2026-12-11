@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+/* What the jars in this repository can actually do against a build's own table and sidecar.
+ *
+ *   node tools/fabricjs/loader/measure.js --names out/names.json --spans out/spans.tsv *.jar
+ *
+ * This is the same reading `contract.js` does, run against the artifacts a real build produced
+ * rather than against an empty table: which of a jar's mixin handlers can be wrapped, which have a
+ * marked call site in the client that a splice can reach, which accessors the table answers, and
+ * which fabric-api members are served. Every number here is measured, and a jar that cannot run
+ * says so with the reason rather than being left out.
+ *
+ * It is meant to be run where the artifacts are — inside the workflow that downloads them — so
+ * the report is a file somebody can read, not a log line that scrolls past.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const jar = require('./jar');
+const contract = require('./contract');
+const survey = require('./survey');
+const spans = require('./spans');
+const accessors = require('../runtime/accessors');
+
+function main(argv) {
+  const args = argv.slice(2);
+  const value = flag => {
+    const at = args.indexOf(flag);
+    return at >= 0 ? args[at + 1] : null;
+  };
+  const namesPath = value('--names');
+  const spansPath = value('--spans');
+  const out = value('--out');
+  const jars = args.filter((a, i) => !a.startsWith('--') &&
+    a !== namesPath && a !== spansPath && a !== out);
+
+  if (!jars.length) {
+    console.error('usage: measure.js --names <names.json> [--spans <spans.tsv>] [--out report.txt] <jar>...');
+    process.exit(2);
+  }
+
+  const names = namesPath && fs.existsSync(namesPath) ? JSON.parse(fs.readFileSync(namesPath, 'utf8')) : null;
+  const sidecar = spansPath && fs.existsSync(spansPath) ? spans.fromTsv(fs.readFileSync(spansPath, 'utf8')) : null;
+
+  const lines = [];
+  lines.push('# measured against this build');
+  lines.push('');
+  lines.push(`names table: ${names ? `${Object.keys(names.classes || {}).length} classes, ` +
+    `${Object.keys(names.instanceMethods || {}).length} instance methods, ` +
+    `${Object.keys(names.staticMethods || {}).length} static methods` : 'none'}`);
+  lines.push(`sidecar: ${sidecar ? `${sidecar.sites.size} marked call sites` : 'none — a call-site handler cannot be located without it'}`);
+  if (names && names.mc) lines.push(`build: ${names.mc}${names.source ? ` (${names.source})` : ''}`);
+  lines.push('');
+
+  const rows = [];
+  for (const file of jars) {
+    const name = path.basename(file);
+    let files;
+    try { files = jar.read(fs.readFileSync(file)); } catch (e) {
+      lines.push(`## ${name}`);
+      lines.push(`not a jar this reader understands: ${e.message}`);
+      lines.push('');
+      continue;
+    }
+
+    const report = contract.contract(files, { file: name, names, spans: sidecar });
+    lines.push(`## ${name}`);
+    String(contract.render(report)).split('\n').forEach(line => lines.push(line));
+
+    /* the accessor plan is stated on its own, because "mapped" is the number that decides whether
+     * a mod's custom content can reach its own members */
+    if (names && report.accessors && report.accessors.length) {
+      const plan = accessors.plan(report.accessors, names);
+      accessors.render(plan).forEach(line => lines.push(line));
+    }
+    lines.push('');
+
+    rows.push({ file, name, report });
+  }
+
+  /* the summary a person reads first */
+  const summary = ['## summary', ''];
+  rows.forEach(({ name, report }) => {
+    const handlers = report.mixins ? report.mixins.handlers.length : 0;
+    const spliced = report.spliced ? report.spliced.length : 0;
+    const ok = handlers - (report.mixins ? report.mixins.blocked : 0) + spliced;
+    const fab = report.fabric || null;
+    summary.push(`${name}: ${handlers} handlers — ${Math.min(ok, handlers)} honourable` +
+      (spliced ? ` (${spliced} by splicing a marked call)` : '') +
+      (fab ? `; fabric-api ${fab.served}/${fab.members} served` : ''));
+  });
+
+  const text = lines.concat(summary).join('\n') + '\n';
+  if (out) {
+    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+    fs.writeFileSync(out, text);
+    console.log(`measured ${rows.length} jars -> ${out}`);
+  } else {
+    console.log(text);
+  }
+
+  /* the survey is the other half: it says how the repo as a whole looks, with the table in hand */
+  if (names) {
+    const surveyed = survey.render(survey.collect(jars, names));
+    if (out) fs.appendFileSync(out, '\n' + surveyed + '\n');
+  }
+}
+
+if (require.main === module) main(process.argv);
+
+module.exports = { main };
