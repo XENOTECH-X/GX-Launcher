@@ -165,6 +165,22 @@ const surface = fabric.createSurface({ mods: [{ id: 'appleskin', version: '3.0.1
     refused2.refused[0] && refused2.refused[0].why);
 }
 
+/* a client-only page must not install a server-side tick it cannot fire */
+{
+  const remote = fabric.createSurface({ mode: 'remote' });
+  remote.tickEvent('END_LEVEL_TICK').register(() => {});
+  function level() {}
+  level.prototype.b = () => {};
+  const out = remote.installTicks({
+    patches,
+    names: { classes: { 'net/minecraft/server/level/ServerLevel': 'a3f' }, instanceMethods: { 'tick()V': 'b' } },
+    global: { a3f: level }
+  });
+  check('a page that is only a client refuses to install a server tick, even with a table that matches',
+    out.installed.length === 0 && out.refused.length === 1 && /client only/.test(out.refused[0].why),
+    out.refused[0] && out.refused[0].why);
+}
+
 /* ---------- the measurement ---------- */
 
 const jarPath = path.join(__dirname, '..', 'appleskin-fabric-mc26.2-3.0.10.jar');

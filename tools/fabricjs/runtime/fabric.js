@@ -314,6 +314,14 @@ function installTicks(options) {
   for (const [member, target] of TICK_TARGETS) {
     const event = surface.tickEvent(member);
     if (!event.listeners().length) continue;
+    /* a page that is only a client has no server level to tick, whatever the table says. A hook
+     * installed here would fire for a level that does not exist, or worse, for a client level
+     * that happens to share the alias — so it is refused by name instead. */
+    if (surface.mode && surface.mode() === 'remote') {
+      refused.push({ member, why: 'this page is a client only: there is no server level here to tick, ' +
+        'so a server-side listener would never run and is refused rather than installed' });
+      continue;
+    }
     const alias = names.classes && names.classes[target.cls];
     if (!alias) {
       refused.push({ member, why: `the name table has no ${target.cls.replace(/\//g, '.')}` });
@@ -350,7 +358,8 @@ function createSurface(options = {}) {
   const log = options.log || (() => {});
   const provided = new Map();
   const ticks = new Map();
-  const net = createChannel({ client: options.client || {}, log, mode: options.mode || 'singleplayer' });
+  const mode = options.mode || 'singleplayer';
+  const net = createChannel({ client: options.client || {}, log, mode });
   const liveTicks = new Set();
   const used = new Map();
 
@@ -450,6 +459,7 @@ function createSurface(options = {}) {
     /** an event nobody fires yet is still an object a mod can register on */
     events,
     tickEvent,
+    mode: () => mode,
     markTickLive: member => liveTicks.add(member),
     liveTicks: () => [...liveTicks],
     used: () => Object.fromEntries(used),
