@@ -309,6 +309,28 @@ if (fs.existsSync(modmenuPath)) {
     `${members.size} named, ${audit.served.length} served, ${audit.pending.length} pending, ${audit.refused.length} refused`);
 }
 
+/* ---------- Particle Rain: a client-side mod measured, not guessed at ---------- */
+
+const particleRainPath = path.join(__dirname, '..', 'particlerain-4.0.4+26.2-fabric.jar');
+if (fs.existsSync(particleRainPath)) {
+  const files = jar.read(fs.readFileSync(particleRainPath));
+  const own = new Set([...files.keys()].filter(n => n.endsWith('.class')).map(n => n.slice(0, -6).replace(/\//g, '.')));
+  const members = new Set();
+  for (const [name, buf] of files) {
+    if (!name.endsWith('.class')) continue;
+    const parsed = parse(buf);
+    [parsed.refs.methods, parsed.refs.fields].forEach(refs => refs.forEach(ref => {
+      if (/^net\.fabricmc\./.test(ref) && !own.has(ref.split('#')[0])) members.add(ref);
+    }));
+  }
+  const audit = surface.audit([...members].sort());
+  check('Particle Rain names seven members of fabric-api, and every one is accounted for',
+    members.size === 7 && audit.unknown.length + audit.served.length + audit.pending.length === 7,
+    `${members.size} named, ${audit.served.length} served, ${audit.pending.length} pending, ${audit.unknown.length} unknown`);
+  check('and the four it cannot have are refused rather than stubbed, each with a name',
+    audit.unknown.length === 4, audit.unknown.map(r => r.split('#')[1].split(' ')[0]).join(', '));
+}
+
 /* ---------- hooks: pending ones have a name, refused ones have a sentence ---------- */
 
 {

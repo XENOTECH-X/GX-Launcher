@@ -126,6 +126,36 @@ check('nothing in this folder is refused', survey.summary(rows).refused === 0);
 check('the rendered survey states the handler split', /1 honourable \(13%\)/.test(survey.render(rows)),
   survey.render(rows).split('\n').pop());
 
+/* ---------------- Particle Rain, from its jar: where its 32 handlers actually land -------- */
+{
+  const prPath = path.join(ROOT, 'particlerain-4.0.4+26.2-fabric.jar');
+  if (!fs.existsSync(prPath)) {
+    console.log('SKIP Particle Rain is not in the checkout: its handlers go unmeasured here');
+  } else {
+    const files = jar.read(fs.readFileSync(prPath));
+    const mod = ensure.read(files);
+    const report = mixins.read(files, mod.mod.mixins);
+    const kinds = {};
+    report.handlers.forEach(h => { kinds[h.injector] = (kinds[h.injector] || 0) + 1; });
+    check('Particle Rain declares 32 mixin handlers and nine of them can be honoured today',
+      report.handlers.length === 32 && report.wrappable === 9,
+      `${report.handlers.length} handlers, ${report.wrappable} ok, ${report.blocked} blocked`);
+    check('its handlers are counted by kind, not lumped together',
+      kinds.Inject === 10 && kinds.Shadow === 1 && kinds.Accessor === 8 &&
+      kinds.Invoker === 6 && kinds.WrapOperation === 6 && kinds.ModifyExpressionValue === 1,
+      JSON.stringify(kinds));
+    const blockedKinds = {};
+    report.handlers.filter(h => !h.ok).forEach(h => { blockedKinds[h.injector] = (blockedKinds[h.injector] || 0) + 1; });
+    check('and the 23 it cannot have are fourteen accessors, seven call sites and two INVOKE points',
+      blockedKinds.Accessor === 8 && blockedKinds.Invoker === 6 && blockedKinds.WrapOperation === 6 &&
+      blockedKinds.Inject === 2 && blockedKinds.ModifyExpressionValue === 1,
+      JSON.stringify(blockedKinds));
+    check('and every blocked handler carries a reason of its own',
+      report.handlers.filter(h => !h.ok).every(h => typeof h.why === 'string' && h.why.length > 10),
+      report.handlers.find(h => !h.ok).why);
+  }
+}
+
 /* ---------------- accessors: a method added to the target, not a member lookup ---------------- */
 {
   const acc = mixins_classify({

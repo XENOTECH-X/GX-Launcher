@@ -200,12 +200,21 @@ Measured so far, and not extrapolated beyond what was measured:
 | Fabric API, 44 modules | 467 | 244 (52%) |
 | Mod Menu 20.0.3 | 8 | 2 (25%) |
 | AppleSkin `3.0.10+mc26.2`, all mixins | 10 | 10 (all `@Inject` HEAD/RETURN/TAIL) |
+| Particle Rain `4.0.4+26.2`, all mixins | 32 | 9 — 14 accessors, 7 call sites and 2 INVOKE points are refused by name |
 
 Roughly half of modern Fabric mixin handlers ask for a call site — `@WrapOperation` and
 MixinExtras expressions are the idiomatic choice now, which is worse for us than the old
 `@Inject(at = @At("HEAD"))` style. That is a fact about handlers, not about mods: one
 `@ModifyConstant` can sink a jar that is otherwise fully wrappable, which is why the per-jar
 verdict is the number that matters and a percentage of the catalogue is not.
+
+Particle Rain is the useful contrast to AppleSkin, because it is exactly the mod someone would
+expect to be easy: client-only, particles, no networking, no registries. Measured from its jar:
+32 mixin handlers, 9 honourable. The other 23 are not rendering complexity — they are 8
+`@Accessor` and 6 `@Invoker` methods (a binder that maps an accessor interface call to the member
+behind it does not exist yet), 6 `@WrapOperation` and 1 `@ModifyExpressionValue` (call sites, which
+the built client can now support: 409,257 span markers survive into it), and 2 `@Inject` at
+`INVOKE`. Its fabric-api use is seven members, four of them registries or hooks it cannot have.
 
 The Mod Menu row is 2 of 8 now, not 1: `@ModifyArg` on a marked call is honoured by rewriting the
 argument in the call expression, and the other six ask for a local, a MixinExtras expression, or
