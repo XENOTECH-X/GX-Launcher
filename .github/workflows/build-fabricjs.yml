@@ -375,8 +375,17 @@ jobs:
             report "the client build exited $status: $(tail -3 workspace/build.log | tr '\n' ' ' | cut -c1-300)"
             exit 1
           fi
-          ls -la target_teavm/build/generated/teavm/js/ 2>/dev/null || echo "no classes.js: the JavaScript target produced nothing"
-          echo "js output: $(find target_teavm -name '*.js' -size +1M 2>/dev/null | head -5 | tr '\n' ' ')"
+          # An exit code of 0 is not the same as a client: gradle is happy to run a task that
+          # compiles nothing, and a task that compiled nothing never asks the compiler for a
+          # single alias, so the recorder has nothing to record. The bundle is therefore
+          # required here, and the tasks gradle actually ran are printed either way.
+          ls -la workspace/target_teavm/build/generated/teavm/js/ 2>/dev/null || echo "no generated/teavm/js"
+          JS=$(find workspace -name 'classes.js' -size +1M 2>/dev/null | head -5 | tr '\n' ' ')
+          echo "js output: $JS"
+          if [ -z "$JS" ]; then
+            report "the JavaScript target produced no classes.js. tasks run: $(grep -E '^> Task' workspace/build.log 2>/dev/null | tr '\n' ' ' | cut -c1-500). tail: $(tail -6 workspace/build.log 2>/dev/null | tr '\n' ' ' | cut -c1-400)"
+            exit 1
+          fi
           ls -la fabricjs-names.tsv 2>/dev/null || echo "the table was not written where it was told to be"
 
       # The recorder is told where to write with -Dfabricjs.names, but that property has to
