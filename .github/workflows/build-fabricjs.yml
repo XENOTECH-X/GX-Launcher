@@ -382,19 +382,10 @@ jobs:
             exit 1
           fi
           echo "the JavaScript target is :target_teavm:$JS_TASK"
-          # strict mode. The workspace's own wasm linker passes strict=true (its banner says so)
-          # and the gradle JS target does not, so the JS graph is the non-strict one: every type
-          # it touches can also be reached reflectively, which is a much larger model for the
-          # dependency analyzer to hold. Kept only if the project still configures with it.
-          cp target_teavm/build.gradle.kts target_teavm/build.gradle.kts.orig
-          printf '%s\n' '' '// fabricjs: strict, the way the workspace linker builds the client' 'teavm {' '\tall {' '\t\tstrict = true' '\t}' '}' >> target_teavm/build.gradle.kts
-          if ./gradlew --no-daemon --console=plain -q :target_teavm:tasks --all > strict-check.log 2>&1; then
-            echo "strict mode accepted"
-          else
-            echo "strict mode refused by the build script, building without it"
-            echo "::error::strict refused: $(grep -A3 'What went wrong' strict-check.log | tr '\n' ' ' | cut -c1-400)"
-            cp target_teavm/build.gradle.kts.orig target_teavm/build.gradle.kts
-          fi
+          # strict mode was tried here and refused: the block this step appended was written with
+          # printf %s, which does not interpret \t, so the build script got a literal backslash-t
+          # and kotlin refused the file. It was not retried, because it is not what fixed the link:
+          # thirteen gigabytes of heap did, with the target exactly as its author configured it.
           # The workspace caps the Gradle JVM at 4 GiB because ordinary javac tasks peak around
           # 2 GiB, and its own expensive links override that per task; a full client compiled to
           # JavaScript is one of those, and it is not a task this checkout can size. 4 GiB is
@@ -484,11 +475,23 @@ jobs:
           fi
           ls -la target_teavm/build/web/ || true
           cd ..
+          # the packer writes its failure to stderr, which is the log and nothing else, and the
+          # log is not reachable after the run: so it is caught and said in an annotation.
+          set +e
           node tools/fabricjs/names/pack-single-html.js \
             --template workspace/target_teavm/src/web/index.html \
             --classes "$CLASSES" \
             --web workspace/target_teavm/build/web \
-            --output out/client.html
+            --output out/client.html > pack.log 2>&1
+          packed=$?
+          set -e
+          cat pack.log || true
+          if [ "$packed" -ne 0 ]; then
+            echo "::error::pack failed ($packed): $(tail -4 pack.log | tr '\n' ' ' | cut -c1-700)"
+            echo "::error::inputs: classes=$(stat -c %s "$CLASSES" 2>/dev/null || echo missing) template=$(test -f workspace/target_teavm/src/web/index.html && echo present || echo missing) web=$(ls workspace/target_teavm/build/web 2>/dev/null | tr '\n' ' ' | cut -c1-300)"
+            exit 1
+          fi
+          ls -la out/
 
       - name: Turn the table into names.json
         run: |
@@ -527,9 +530,14 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # always: a run that compiled the client and wrote the table but then failed to pack has
+      # produced the two things this job exists for, and the next attempt should not have to
+      # compile for forty minutes to look at them.
       - name: Upload the client and its table
+        if: always()
         uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: warn
           name: fabricjs-${{ env.CLIENT_ID }}
           path: |
             out/

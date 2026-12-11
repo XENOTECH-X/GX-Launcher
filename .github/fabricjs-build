@@ -1,2 +1,2 @@
-run: strict (apostrophe gone, shell syntax checked before pushing)
-at: 2026-12-11T07:09:42Z
+run: heap-only build (13 GiB); pack failure names itself; artifacts always uploaded
+at: 2026-12-11T07:53:46Z
