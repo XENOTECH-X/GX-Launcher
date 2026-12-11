@@ -1,2 +1,2 @@
-run: dry-run + --info so a no-op build says why; annotations split into readable pieces
-at: 2026-12-11T05:53:17Z
+run: find the task that compiles JavaScript instead of assuming :target_teavm:teavm
+at: 2026-12-11T06:03:38Z

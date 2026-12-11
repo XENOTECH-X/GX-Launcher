@@ -369,7 +369,20 @@ jobs:
           # a 20-second BUILD SUCCESSFUL cannot tell you on its own: a task that compiled
           # nothing still exits 0, and the alias providers it never asked are never patched in.
           set +e
-          ./gradlew --no-daemon --console=plain :target_teavm:tasks --all > tasks.log 2>&1 || true
+          ./gradlew --no-daemon --console=plain -q :target_teavm:tasks --all > tasks.log 2>&1 || true
+          # `:target_teavm:teavm` is the source set's lifecycle task (compileTeavmJava, teavmClasses)
+          # and it has no actions of its own, so it exits 0 having compiled nothing. The task
+          # that actually runs the compiler is named after the target, so it is found rather
+          # than assumed — the last three runs each exited 0 and produced nothing.
+          JS_TASK=$(awk '{print $1}' tasks.log 2>/dev/null \
+            | grep -E '^(generateJavaScript|teavmJs|teavmJavaScript|javascript|js)$' | head -1 || true)
+          if [ -z "$JS_TASK" ]; then
+            echo "::error::no task compiles JavaScript in :target_teavm. tasks mentioning js: $(grep -i 'js\|javascript' tasks.log | head -20 | tr '\n' ' ' | cut -c1-700)"
+            echo "::error::first tasks: $(grep -E '^[a-z][A-Za-z]+ - ' tasks.log | head -20 | tr '\n' ' ' | cut -c1-700)"
+            exit 1
+          fi
+          echo "the JavaScript target is :target_teavm:$JS_TASK"
+          BUILD_COMMAND="./gradlew --no-daemon --console=plain :target_teavm:$JS_TASK"
           $BUILD_COMMAND --dry-run > dryrun.log 2>&1
           $BUILD_COMMAND --info 2>&1 | tee -a build.log
           status=${PIPESTATUS[0]}
