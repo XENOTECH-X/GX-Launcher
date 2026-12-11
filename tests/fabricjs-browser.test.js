@@ -53,6 +53,12 @@ const JARS = ['particlerain-4.0.4+26.2-fabric.jar', 'appleskin-fabric-mc26.2-3.0
     check('a slice shares its parent, so a method body is not copied per use',
       (() => { const base = JsBuffer.from([1, 2, 3]); const view = base.slice(1); base[1] = 7; return view[0] === 7; })());
     check('utf8 decodes across a multi-byte character', JsBuffer.from('é☃').toString('utf8') === 'é☃');
+    /* a class file is read as `buf.subarray(at, at + n).toString('utf8')`: if subarray answers a
+     * plain Uint8Array, that call ignores the encoding and returns "100,101,…", which is a class
+     * name nothing can match. It cost a whole afternoon once; it is a check now. */
+    check('a subarray is still a buffer, so it still decodes',
+      JsBuffer.from('hi there').subarray(0, 2).toString('utf8') === 'hi' &&
+      JsBuffer.isBuffer(JsBuffer.from('x').subarray(0, 1)));
   }
 
   /* ---------------- the inflate is the same inflate ---------------- */

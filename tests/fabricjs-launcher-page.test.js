@@ -196,6 +196,63 @@ function fakeMount() {
       /refused {2}particlerain: PRMixin\.foo/.test(detail) && /not wrapped {2}particlerain: PRMixin\.bar/.test(detail), detail.split('\n')[2]);
   }
 
+  /* ---------------- the page, the real runtime, and a real jar: end to end --------------
+   * Everything above drives the page with a stubbed runtime, which checks the order but not the
+   * result. This runs the page exactly as a browser would — the real bundle, the demo mod jar
+   * produced by tools/fabricjs/page/demo.js, and a window whose document.write actually evaluates
+   * what is written — and then looks at what the client computed. If this passes, the page works;
+   * the only thing a browser adds is a canvas. */
+  {
+    const bundlePath = require.resolve('../tools/fabricjs/runtime/bundle');
+    const bundleMod = require(bundlePath);
+    const api = bundleMod.load(bundleMod.build().code);
+    const demo = require('../tools/fabricjs/page/demo');
+    const zipWriter = require('../tools/mod2efi/lib/zip');
+
+    const { window: pageWindow } = makeContext();
+    const vm = require('vm');
+    const child = vm.createContext({ console });
+    child.window = child;
+    let scriptError = null;
+    child.document = {
+      getElementById: () => ({ set textContent(v) { child.__out = v; }, get textContent() { return child.__out; } }),
+      open() {},
+      close() {},
+      write(html) {
+        const js = /<script>([\s\S]*)<\/script>/.exec(html);
+        if (!js) { scriptError = 'the written client has no script'; return; }
+        try { vm.runInContext(js[1], child); } catch (e) { scriptError = e.message; }
+      }
+    };
+    child.addEventListener = (name, fn) => { if (name === 'load') Promise.resolve().then(fn); };
+
+    let outcome = null;
+    let threw = null;
+    try {
+      outcome = await pageWindow.fabricjsPage.load({
+        api,
+        mount: { contentWindow: child },
+        clientText: demo.clientHtml,
+        namesText: demo.namesJson,
+        spansText: demo.spansText,
+        jars: [new Uint8Array(zipWriter.writeAll(demo.demoJar()))]
+      });
+    } catch (e) { threw = e; }
+
+    check('the page boots a real jar against a real client', !threw && outcome && outcome.booted.mods.length === 1,
+      threw ? threw.message : outcome && outcome.booted.installed.length + ' installed');
+    check('the client script ran without throwing', scriptError === null, scriptError);
+    check('both call sites were spliced and hooked', outcome && outcome.booted.spliced.length === 2 &&
+      outcome.booted.installed.length === 2, outcome && outcome.booted.spliced.join(','));
+    check('the mod changed what the client did: the cancelled call never reached it',
+      child.calls && child.calls.join(',') === 'sub(5,1)', child.calls && child.calls.join(','));
+    check('and the client computed the other call itself',
+      child.first === undefined && child.second === 4, `${child.first} / ${child.second}`);
+    check('the page says so in a sentence, not in a log',
+      /demoinject is in the client/.test(outcome.summary) && /Hooked 2 call sites/.test(outcome.summary),
+      outcome.summary.split('\n').slice(0, 3).join(' | '));
+  }
+
   /* a boot that throws is reported as a sentence, not as a blank page */
   {
     const { window } = makeContext();

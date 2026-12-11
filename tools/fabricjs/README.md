@@ -172,6 +172,14 @@ handler" instead of "loaded".
 The page needs `out/fabricjs.bundle.js`, which is generated (`node tools/fabricjs/runtime/bundle.js`)
 and published with each build as a release asset; it is not committed.
 
+To try it without a 160 MB client, `node tools/fabricjs/page/demo.js` writes four small files to
+`out/demo`: a client that adds and subtracts two numbers at two marked call sites, the name table,
+the sidecar, and a jar whose mixin cancels the first call. Pick those four and the page prints
+`demoinject is in the client. Hooked 2 call sites, wrapped 0 methods. Nothing was refused.` — and
+the client in the frame shows `calls that reached the client: sub(5,1)`, which is the mod's effect
+and not a log line. `tests/fabricjs-launcher-page.test.js` runs exactly that, in Node, with the
+real bundle and the real jar, so the demo is a check rather than a screenshot.
+
 ## Status
 
 | # | piece | state |

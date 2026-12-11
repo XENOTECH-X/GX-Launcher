@@ -17,10 +17,12 @@
 
 const decoder = new TextDecoder('utf-8');
 
+/* A subclass, not a wrapper, so `subarray` keeps working — and it has to keep returning one of
+ * these. `code.js` reads a class file as `buf.subarray(at, at + n).toString('utf8')`: a plain
+ * Uint8Array ignores that argument and answers "100,101,109,…", which is a class name that
+ * matches nothing. That is how the first version of this file broke binding, and the demo in
+ * tests/fabricjs-launcher-page.test.js is what caught it. */
 class JsBuffer extends Uint8Array {
-  /* `subarray` and friends go through the species constructor; keeping it plain means a view
-   * is a view, not another layer that has to be unwrapped */
-  static get [Symbol.species]() { return Uint8Array; }
 
   toString(encoding = 'utf8') {
     const enc = String(encoding).toLowerCase();
