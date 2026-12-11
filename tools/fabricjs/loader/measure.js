@@ -179,6 +179,15 @@ function main(argv) {
       }
       const top = [...byFamily].sort((a, b) => b[1] - a[1]).slice(0, 6);
       if (top.length) lines.push('  by family: ' + top.map(([k, n]) => `${k} ${n}`).join(', '));
+      /* the exact members, so the next shim is chosen from data and not from a hunch */
+      const byMember = new Map();
+      for (const line of errs) {
+        const m = /^cannot bind ([^:\s]+)/.exec(line);
+        if (!m) continue;
+        byMember.set(m[1], (byMember.get(m[1]) || 0) + 1);
+      }
+      const members = [...byMember].sort((a, b) => b[1] - a[1]).slice(0, 12);
+      if (members.length) lines.push('  busiest members: ' + members.map(([k, n]) => `${k} ×${n}`).join(', '));
       const owners = [...byOwner].sort((a, b) => b[1] - a[1]).slice(0, 8);
       if (owners.length) lines.push('  busiest: ' + owners.map(([k, n]) => `${k.split('/').pop()} ${n}`).join(', '));
       errs.slice(0, 6).forEach(line => lines.push(`  ${line}`));
