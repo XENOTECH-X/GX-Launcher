@@ -107,9 +107,14 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
     and no need to: a TeaVM bundle calls a method by looking its alias up on the object, so
     replacing that property replaces every call to it. The wrapper is installed once the client
     is up, keeps the original, and has the same shape as the method it replaced.
-  - `@ModifyArg`, `@ModifyVariable`, `@ModifyConstant`, `@ModifyReceiver`, and a MixinExtras
-    expression point that names no callee — refused by name: each addresses a part of the
-    expression a splice has no slot for.
+  - `@ModifyArg` — the argument *is* part of the marked call expression, so the splice rewrites
+    it there: the handler returns the replacement, and the receiver, the other arguments and the
+    value the call returns are untouched. `index` says which argument; an index the call does not
+    have, or a handler that does not take that argument's type, is refused by name.
+  - `@ModifyVariable`, `@ModifyConstant`, `@ModifyReceiver`, `@ModifyArgs`, and a MixinExtras
+    expression point that names no callee — refused by name: each addresses something a call
+    expression does not contain — a local, a constant, a receivers *expression* — and a splice
+    has no text of that to rewrite.
 
   Measured on the mod this project started for, AppleSkin's `1.21.11-fabric` branch: its four
   client mixins are `@Inject` at `HEAD`/`RETURN` of `InGameHud#renderFood`,
@@ -185,14 +190,18 @@ Measured so far, and not extrapolated beyond what was measured:
 | corpus | handlers | honourable |
 |---|---|---|
 | Fabric API, 44 modules | 467 | 244 (52%) |
-| Mod Menu 20.0.3 | 8 | 1 (13%) |
+| Mod Menu 20.0.3 | 8 | 2 (25%) |
 | AppleSkin `1.21.11-fabric`, client mixins | 4 | 4 (all `@Inject` HEAD/RETURN) |
 
 Roughly half of modern Fabric mixin handlers ask for a call site — `@WrapOperation` and
 MixinExtras expressions are the idiomatic choice now, which is worse for us than the old
 `@Inject(at = @At("HEAD"))` style. That is a fact about handlers, not about mods: one
-`@ModifyArg` can sink a jar that is otherwise fully wrappable, which is why the per-jar
+`@ModifyConstant` can sink a jar that is otherwise fully wrappable, which is why the per-jar
 verdict is the number that matters and a percentage of the catalogue is not.
+
+The Mod Menu row is 2 of 8 now, not 1: `@ModifyArg` on a marked call is honoured by rewriting the
+argument in the call expression, and the other six ask for a local, a MixinExtras expression, or
+more values than the call offers.
 
 ## Three ways around a call site
 
