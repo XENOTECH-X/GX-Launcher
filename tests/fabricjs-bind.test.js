@@ -283,6 +283,13 @@ check('and the mixin class binds every one of its sites',
   let wrong = null;
   try { size.call({}); } catch (e) { wrong = e.message; }
   check('an object without the name fails at the call, naming it', /receiver has no 'sz'/.test(wrong || ''), wrong);
+  /* a JDK owner takes a different branch (the runtime's own JAVA table, then the client), so the
+   * descriptor lookup has to be there too — that branch is where java.lang and java.util land */
+  const jdk = bind.resolveSite({ id: 93, kind: 'virtual', owner: 'java/lang/StringBuilder', name: 'toString', desc: '()Ljava/lang/String;' },
+    { names: { ...globalNames, instanceMethods: { ...globalNames.instanceMethods, 'toString()Ljava/lang/String;': 'ts' } }, client });
+  check('a JDK member is found by its descriptor as well',
+    typeof jdk.call === 'function' && jdk.call({ ts: () => 'built' }) === 'built', jdk.reason || jdk.from);
+
   check('a field is found the same way', (() => {
     const field = bind.resolveField({ id: 92, kind: 'virtual', owner: 'java/util/List', name: 'count' }, { names: globalNames, client });
     return field.call({ c0: 5 }) === 5;

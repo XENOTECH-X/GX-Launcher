@@ -274,6 +274,24 @@ function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
     if (site.owner === 'java/lang/Object' || site.owner.startsWith('java/')) {
       const java = JAVA[`${keys.owner}.${keys.method}`];
       if (java) return java;
+      /* a JDK member is not in `classes` (the compiler never emitted a class for java.util.List),
+       * but its *name* is in the table whenever the client called that method from anywhere --
+       * `size()I` has one name in the whole program. Looking it up here is what turns the JDK
+       * surface from 793 refused sites into calls. */
+      const named = alias ? null : descriptorName(names, site, keys.owner);
+      if (named) {
+        return {
+          call: (self, args) => {
+            if (self == null) throw new Error(`fabricjs: ${keys.owner}.${keys.method} called on null`);
+            const fn = self[named];
+            if (typeof fn !== 'function') {
+              throw new Error(`fabricjs: ${keys.owner}.${keys.method} — the receiver has no '${named}', so the table's name for that descriptor is not on this object`);
+            }
+            return fn.apply(self, args || []);
+          },
+          from: `descriptor name '${named}' for ${keys.method}, whose class the table does not carry`
+        };
+      }
     }
     const fn = client.instanceMethod && client.instanceMethod(alias, site.name, site.desc, site.kind);
     if (!fn) {
