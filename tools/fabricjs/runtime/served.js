@@ -18,6 +18,29 @@
  * handful of vanilla and library members mods call that a compiled client does not carry.
  */
 
+const { runtimeList } = require('./jdk');
+
+/** the ids a mod may ask about; the loader itself is the only thing that is certainly there */
+const PRESENT = new Set(['minecraft', 'fabricloader', 'fabric', 'java']);
+
+/**
+ * Fabric's loader, as far as a client-side mod needs it.
+ *
+ * `FabricLoader` is not compiled into the client at all, so every call into it is refused today —
+ * and the first thing a mod does with it is ask which optional mods are here. The honest answer on
+ * our client is "none of them": the guards then skip integrations we cannot serve, instead of
+ * throwing in the middle of an initialiser.
+ */
+function fabricLoader({ names }) {
+  const loader = { $fabricLoader: true };
+  return {
+    loader,
+    isModLoaded: id => PRESENT.has(String(id).toLowerCase()),
+    containers: () => runtimeList(names, []),
+    mods: () => runtimeList(names, [])
+  };
+}
+
 /** a logger object shaped like the slf4j Logger AppleSkin and half of Fabric call into */
 function consoleLogger(global) {
   const out = (global && global.console) || console;
@@ -103,6 +126,102 @@ const ENTRIES = [
     build({ global }) { return { call: () => consoleLogger(global), staticCall: () => consoleLogger(global) }; }
   },
   {
+    owner: 'net/minecraft/resources/Identifier',
+    name: 'fromNamespaceAndPath',
+    arity: 2,
+    what: 'a new Identifier(namespace, path), through the client\'s own constructor',
+    build(context) {
+      const alias = context.names.classes && context.names.classes['net.minecraft.resources.Identifier'];
+      if (!alias || !context.client || !context.client.newObject) return { why: 'the client has no Identifier class to build one with' };
+      const init = context.client.instanceMethod
+        && context.client.instanceMethod(alias, '<init>', '(Ljava/lang/String;Ljava/lang/String;)V', 'special');
+      if (!init) return { why: 'the client has no Identifier(String, String) constructor' };
+      return {
+        staticCall: args => {
+          const made = context.client.newObject(alias);
+          init(made, String(args[0]), String(args[1]));
+          return made;
+        }
+      };
+    }
+  },
+  {
+    owner: 'net/minecraft/resources/Identifier',
+    name: 'withDefaultNamespace',
+    arity: 1,
+    what: 'a new Identifier("minecraft", path), which is what the source says it returns',
+    build(context) {
+      const alias = context.names.classes && context.names.classes['net.minecraft.resources.Identifier'];
+      if (!alias || !context.client || !context.client.newObject) return { why: 'the client has no Identifier class to build one with' };
+      const init = context.client.instanceMethod
+        && context.client.instanceMethod(alias, '<init>', '(Ljava/lang/String;Ljava/lang/String;)V', 'special');
+      if (!init) return { why: 'the client has no Identifier(String, String) constructor' };
+      return {
+        staticCall: args => {
+          const made = context.client.newObject(alias);
+          init(made, 'minecraft', String(args[0]));
+          return made;
+        }
+      };
+    }
+  },
+  {
+    owner: 'net/fabricmc/loader/api/FabricLoader',
+    name: 'getInstance',
+    arity: 0,
+    what: 'the loader object itself: FabricLoader is not compiled into a client at all',
+    build(context) { const made = fabricLoader(context); return { staticCall: () => made.loader, direct: () => made.loader }; }
+  },
+  {
+    owner: 'net/fabricmc/loader/api/FabricLoader',
+    name: 'isModLoaded',
+    arity: 1,
+    what: 'whether a mod is present: only the loader itself and the game are, so a guard skips',
+    build() { return { direct: (self, args) => PRESENT.has(String(args[0]).toLowerCase()) }; }
+  },
+  {
+    owner: 'net/fabricmc/loader/api/FabricLoader',
+    name: 'getModContainer',
+    arity: 1,
+    what: 'no mod container for a mod that is not loaded, which is what a guard checks for',
+    build() { return { direct: () => null }; }
+  },
+  {
+    owner: 'net/fabricmc/loader/api/FabricLoader',
+    name: 'getAllMods',
+    arity: 0,
+    what: 'the list of loaded mods, as a List the runtime made out of the client\'s own names',
+    build(context) { return { direct: () => fabricLoader(context).mods() }; }
+  },
+  {
+    owner: 'net/fabricmc/loader/api/FabricLoader',
+    name: 'getEntrypointContainers',
+    arity: 2,
+    what: 'no entrypoints but our own, so an integration lookup finds none and does nothing',
+    build(context) { return { direct: () => fabricLoader(context).containers() }; }
+  },
+  {
+    owner: 'net/fabricmc/loader/api/FabricLoader',
+    name: 'getEnvironmentType',
+    arity: 0,
+    what: 'CLIENT, because that is what this is',
+    build() { return { direct: () => 'CLIENT' }; }
+  },
+  {
+    owner: 'net/fabricmc/loader/api/FabricLoader',
+    name: 'isDevelopmentEnvironment',
+    arity: 0,
+    what: 'not a development environment',
+    build() { return { direct: () => false }; }
+  },
+  {
+    owner: 'net/fabricmc/loader/api/entrypoint/EntrypointContainer',
+    name: 'getEntrypoint',
+    arity: 0,
+    what: 'no entrypoint: the container list this runtime hands out is empty',
+    build() { return { direct: () => null }; }
+  },
+  {
     owner: 'org/joml/Matrix3x2fStack',
     name: 'translate',
     arity: 2,
@@ -154,7 +273,7 @@ function served(site, context = {}) {
   }
   const from = `served: ${owner.split('/').pop()}#${site.name} — ${entry.what}`;
   if (site.kind === 'static' && built.staticCall) return { call: (self, args) => built.staticCall(args || []), from };
-  if (built.staticCall && site.kind === 'static') return { call: (self, args) => built.staticCall(args || []), from };
+  if (built.direct) return { call: (self, args) => built.direct(self, args || []), from };
   return { call: (self, args) => built.call(self)(...(args || [])), from };
 }
 

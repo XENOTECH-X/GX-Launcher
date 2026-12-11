@@ -32,7 +32,7 @@
  * that map onto JavaScript itself, and they are listed here so the mapping is visible.
  */
 /* the JDK members the runtime answers, in runtime/jdk.js */
-const { JAVA } = require('./jdk');
+const { JAVA, ARRAYS } = require('./jdk');
 
 /**
  * Objects the loader itself hands to mixin code. A mixin handler's `Operation.call()` is an
@@ -148,6 +148,14 @@ function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
   if (jdk) {
     return {
       call: (self, args) => jdk(self, ...(args || [])),
+      from: `the runtime's own ${keys.owner}.${site.name} (JDK member)`
+    };
+  }
+  /* the few JDK members that have to build an object out of the name table */
+  const arrays = ARRAYS[`${keys.owner}.${keys.method}`];
+  if (arrays) {
+    return {
+      call: (self, args) => arrays(self, args || [], { names }),
       from: `the runtime's own ${keys.owner}.${site.name} (JDK member)`
     };
   }

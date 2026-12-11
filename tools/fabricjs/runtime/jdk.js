@@ -320,7 +320,70 @@ const JAVA = {
   'java.lang.System.gc()V': () => undefined
 };
 
+/**
+ * A List the runtime made, carrying the client's own names for the interface methods.
+ *
+ * A mod calls `size()`, `get(i)`, `iterator()` through sites bound to whatever names the build gave
+ * those descriptors, so an object the runtime hands back has to answer *those* names — a plain JS
+ * array would bind and then fail at the first call. That is the whole trick: the names are in the
+ * table, the values are ours.
+ */
+function runtimeList(names, values = []) {
+  const table = names.instanceMethods || {};
+  const put = (object, descriptor, fn) => {
+    const jsName = table[descriptor];
+    if (jsName) object[jsName] = fn;
+  };
+  const list = { $runtimeList: true, $values: values };
+  put(list, 'size()I', () => values.length);
+  put(list, 'isEmpty()Z', () => values.length === 0);
+  put(list, 'get(I)Ljava/lang/Object;', i => values[i | 0]);
+  put(list, 'contains(Ljava/lang/Object;)Z', v => values.includes(v));
+  put(list, 'indexOf(Ljava/lang/Object;)I', v => values.indexOf(v));
+  put(list, 'lastIndexOf(Ljava/lang/Object;)I', v => values.length - 1 - values.slice().reverse().indexOf(v));
+  put(list, 'toArray()[Ljava/lang/Object;', () => values.slice());
+  put(list, 'iterator()Ljava/util/Iterator;', () => runtimeIterator(names, values));
+  put(list, 'stream()Ljava/util/stream/Stream;', undefined);
+  put(list, 'forEach(Ljava/util/function/Consumer;)V', consumer => {
+    const accept = table['accept(Ljava/lang/Object;)V'];
+    if (!accept) throw new Error('fabricjs: a List the runtime made cannot call forEach — the client has no name for Consumer.accept');
+    values.forEach(value => consumer[accept](value));
+  });
+  return list;
+}
+
+/** the Iterator half of the same object */
+function runtimeIterator(names, values) {
+  const table = names.instanceMethods || {};
+  let at = 0;
+  const iterator = { $runtimeIterator: true };
+  const put = (descriptor, fn) => {
+    const jsName = table[descriptor];
+    if (jsName) iterator[jsName] = fn;
+  };
+  put('hasNext()Z', () => at < values.length);
+  put('next()Ljava/lang/Object;', () => {
+    if (at >= values.length) throw new Error('fabricjs: NoSuchElementException — next() past the end of a list the runtime made');
+    return values[at++];
+  });
+  put('remove()V', () => { throw new Error('fabricjs: a list the runtime made does not support remove()'); });
+  return iterator;
+}
+
+/** entries that need the name table to build their answer: `(self, args, { names })` */
+const ARRAYS = {
+  'java.util.Arrays.asList([Ljava/lang/Object;)Ljava/util/List;': (self, args, context) =>
+    runtimeList(context.names || {}, asArray(args[0])),
+  'java.util.Arrays.toString([Ljava/lang/Object;)Ljava/lang/String;': (self, args) =>
+    `[${asArray(args[0]).map(v => (v == null ? 'null' : String(v))).join(', ')}]`,
+  'java.util.Arrays.equals([Ljava/lang/Object;[Ljava/lang/Object;)Z': (self, args) => {
+    const one = asArray(args[0]);
+    const two = asArray(args[1]);
+    return one.length === two.length && one.every((v, i) => v === two[i]);
+  }
+};
+
 /** the entries as a function `(self, args)` takes, which is how the binder calls a site */
 const callOf = entry => entry;
 
-module.exports = { JAVA, javaFormat, callOf, charCode, asArray };
+module.exports = { JAVA, ARRAYS, runtimeList, runtimeIterator, javaFormat, callOf, charCode, asArray };
