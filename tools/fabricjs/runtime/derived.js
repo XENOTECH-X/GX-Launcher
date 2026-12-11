@@ -27,6 +27,7 @@
  */
 
 const { methodKey, fieldKey } = require('./receiver');
+const { JAVA } = require('./jdk');
 
 /** how many arguments a JVM descriptor takes: `(Lfoo;I[BI)V` is 4 */
 function descriptorArity(desc) {
@@ -65,6 +66,23 @@ function arityIndex(table) {
     byArity.set(at, list);
   }
   return byArity;
+}
+
+/** a cast the source wrote in front of a delegated call: `(int)Math.floor(v)` */
+function castOf(value, cast) {
+  if (!cast) return value;
+  if (cast === 'long') return BigInt(Math.trunc(Number(value)));
+  if (cast === 'float' || cast === 'double') return Number(value);
+  return Math.trunc(Number(value));
+}
+
+/** the runtime's own entry for `owner.name` with that many arguments, if it has one */
+function javaStatic(ownerDot, name, arity) {
+  for (const [key, fn] of Object.entries(JAVA)) {
+    if (!key.startsWith(`${ownerDot}.${name}(`)) continue;
+    if (descriptorArity(key.slice(ownerDot.length + 1 + name.length)) === arity) return fn;
+  }
+  return null;
 }
 
 function uniqueAlias(list) {
@@ -162,6 +180,32 @@ function createDerived(options = {}) {
         },
         from: `${from} <- argument ${body.from || 0}`
       };
+    }
+
+    if (body.op === 'static') {
+      /* `return (int)Math.floor(v);` — answer it from the runtime's own JDK table when the class it
+       * names is one of those, and otherwise from a static the client does carry. */
+      const targetArity = body.args.length;
+      const values = body.args.map(a => ('param' in a ? { param: a.param } : { value: a.value }));
+      const pickArgs = args => values.map(a => ('param' in a ? (args || [])[a.param] : a.value));
+      const from = `${found.owner}#${site.name}${site.desc || ''} (source: ${dot(body.owner)}.${body.name}` +
+        `${body.cast ? ` cast to ${body.cast}` : ''})`;
+
+      const mine = javaStatic(dot(body.owner), body.name, targetArity);
+      if (mine) {
+        return { call: (self, args) => castOf(mine(undefined, ...pickArgs(args)), body.cast), from };
+      }
+      const pick = uniqueAlias(statics.get(`${body.name}/${targetArity}`));
+      const targetAlias = aliasOf(dot(body.owner)) || aliasOf(body.owner);
+      if (pick.alias && pick.key && targetAlias && client && client.staticMethod) {
+        const key = pick.key;                       /* `name(desc)return` */
+        const desc = key.slice(body.name.length);
+        const call = client.staticMethod(targetAlias, body.name, desc, { owner: dot(body.owner) });
+        if (call) return { call: (self, args) => castOf(call(...pickArgs(args)), body.cast), from };
+      }
+      refused.push({ owner: found.owner, name: site.name,
+        why: `delegates to ${dot(body.owner)}.${body.name}/${targetArity}, which neither the runtime nor the client answers` });
+      return null;
     }
 
     if (body.op === 'call') {

@@ -177,6 +177,20 @@ const site = (owner, name, desc, kind = 'virtual') => ({ id: 1, kind, owner, nam
   check('a name with no field behind it is still a refusal', none === null);
 }
 
+/* ---------------- a delegation to another class's static, with a cast ---------------- */
+
+{
+  const { client } = makeClient();
+  const names0 = { ...names, classes: { ...names.classes, 'net.minecraft.util.Mth': 'nmc_Mth' } };
+  const derivedLayer = createDerived({ table: require('../tools/fabricjs/runtime/derived-data'), names: names0, client });
+  const out = derivedLayer.resolve({ kind: 'static', name: 'floor', desc: '(D)I', owner: 'net/minecraft/util/Mth' },
+    'net.minecraft.util.Mth', {});
+  check('Mth.floor is answered from the source', out !== null, out && out.from);
+  check('as Math.floor with the cast the source wrote', out && out.call(undefined, [2.7]) === 2 && out.call(undefined, [-2.7]) === -3,
+    out && `${out.call(undefined, [2.7])} ${out.call(undefined, [-2.7])}`);
+  check('and says what it did', /source: java\.lang\.Math\.floor cast to int/.test(out.from || ''), out.from);
+}
+
 /* ---------------- the generated table itself ---------------- */
 
 check('the table is generated and says what produced it', Object.keys(table.bodies).length > 5000, Object.keys(table.bodies).length);

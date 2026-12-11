@@ -242,6 +242,44 @@ const JAVA = {
   'java.lang.Character.valueOf(C)Ljava/lang/Character;': (self, c) => c,
   'java.lang.Character.charValue()C': self => self,
 
+  'java.lang.Character.isDigit(I)Z': (self, c) => /[0-9]/.test(String.fromCharCode(c)),
+  'java.lang.Character.isLetter(I)Z': (self, c) => /[A-Za-z]/.test(String.fromCharCode(c)),
+  'java.lang.Character.isLetterOrDigit(I)Z': (self, c) => /[A-Za-z0-9]/.test(String.fromCharCode(c)),
+  'java.lang.Character.isWhitespace(I)Z': (self, c) => /\s/.test(String.fromCharCode(c)),
+  'java.lang.Character.isUpperCase(I)Z': (self, c) => /[A-Z]/.test(String.fromCharCode(c)),
+  'java.lang.Character.toLowerCase(I)I': (self, c) => charCode(String.fromCharCode(c).toLowerCase()),
+  'java.lang.Character.toUpperCase(I)I': (self, c) => charCode(String.fromCharCode(c).toUpperCase()),
+
+  'java.lang.Short.valueOf(S)Ljava/lang/Short;': (self, v) => v,
+  'java.lang.Short.shortValue()S': self => self,
+  'java.lang.Byte.valueOf(B)Ljava/lang/Byte;': (self, v) => v,
+  'java.lang.Byte.byteValue()B': self => self,
+  'java.lang.Float.isFinite(F)Z': (self, f) => Number.isFinite(Number(f)),
+  'java.lang.Double.isFinite(D)Z': (self, f) => Number.isFinite(Number(f)),
+  'java.lang.Long.parseUnsignedLong(Ljava/lang/String;I)J': (self, s, radix) => {
+    let value = 0n;
+    const base = BigInt(radix | 0);
+    for (const ch of String(s).trim()) value = value * base + BigInt(Number.parseInt(ch, radix));
+    return value;
+  },
+  'java.nio.charset.Charset.forName(Ljava/lang/String;)Ljava/nio/charset/Charset;': (self, name) =>
+    ({ $charset: String(name).toUpperCase() }),
+  'java.nio.charset.Charset.defaultCharset()Ljava/nio/charset/Charset;': () => ({ $charset: 'UTF-8' }),
+  'java.nio.charset.Charset.name()Ljava/lang/String;': self => (self && self.$charset) || 'UTF-8',
+
+  /* ---------------- reflection's Modifier: a mask of the class file's flags ---------------- */
+  'java.lang.reflect.Modifier.isPublic(I)Z': (self, m) => (m & 0x0001) !== 0,
+  'java.lang.reflect.Modifier.isPrivate(I)Z': (self, m) => (m & 0x0002) !== 0,
+  'java.lang.reflect.Modifier.isProtected(I)Z': (self, m) => (m & 0x0004) !== 0,
+  'java.lang.reflect.Modifier.isStatic(I)Z': (self, m) => (m & 0x0008) !== 0,
+  'java.lang.reflect.Modifier.isFinal(I)Z': (self, m) => (m & 0x0010) !== 0,
+  'java.lang.reflect.Modifier.isSynchronized(I)Z': (self, m) => (m & 0x0020) !== 0,
+  'java.lang.reflect.Modifier.isVolatile(I)Z': (self, m) => (m & 0x0040) !== 0,
+  'java.lang.reflect.Modifier.isTransient(I)Z': (self, m) => (m & 0x0080) !== 0,
+  'java.lang.reflect.Modifier.isNative(I)Z': (self, m) => (m & 0x0100) !== 0,
+  'java.lang.reflect.Modifier.isInterface(I)Z': (self, m) => (m & 0x0200) !== 0,
+  'java.lang.reflect.Modifier.isAbstract(I)Z': (self, m) => (m & 0x0400) !== 0,
+
   /* ---------------- Math ---------------- */
   'java.lang.Math.abs(I)I': (self, a) => Math.abs(a | 0),
   'java.lang.Math.abs(J)J': (self, a) => bigAbs(a),
@@ -280,6 +318,13 @@ const JAVA = {
   'java.lang.Math.floorDiv(II)I': (self, a, b) => Math.floor(a / b),
   'java.lang.Math.floorMod(II)I': (self, a, b) => ((a % b) + b) % b,
   'java.lang.Math.hypot(DD)D': (self, a, b) => Math.hypot(a, b),
+  'java.lang.Math.nextUp(F)F': (self, a) => {
+    const view = new DataView(new ArrayBuffer(4));
+    view.setFloat32(0, a);
+    view.setInt32(0, view.getInt32(0) + 1);
+    return view.getFloat32(0);
+  },
+  'java.lang.Math.copySign(DD)D': (self, magnitude, sign) => (sign < 0 ? -Math.abs(magnitude) : Math.abs(magnitude)),
 
   /* ---------------- Objects ---------------- */
   'java.util.Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;': (self, value) => {
@@ -299,6 +344,14 @@ const JAVA = {
   'java.util.Objects.toString(Ljava/lang/Object;)Ljava/lang/String;': (self, value) => (value == null ? 'null' : String(value)),
   'java.util.Objects.toString(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;': (self, value, empty) =>
     (value == null ? String(empty) : String(value)),
+  'java.util.Objects.hash([Ljava/lang/Object;)I': (self, values) => {
+    let h = 1;
+    for (const value of asArray(values)) {
+      const one = value == null ? 0 : (typeof value === 'string' ? JAVA['java.lang.String.hashCode()I'](value) : (value.__hash || 0));
+      h = (31 * h + one) | 0;
+    }
+    return h;
+  },
 
   /* ---------------- System ---------------- */
   'java.lang.System.currentTimeMillis()J': () => BigInt(Date.now()),
@@ -370,6 +423,23 @@ function runtimeIterator(names, values) {
   return iterator;
 }
 
+/** `List.of(...)` and `Set.of(...)`: an immutable collection, as a List the runtime makes */
+const COLLECTIONS = {};
+for (const [owner, iface] of [['java/util/List', 'Ljava/util/List;'], ['java/util/Set', 'Ljava/util/Set;']]) {
+  const types = ['', 'Ljava/lang/Object;', 'Ljava/lang/Object;Ljava/lang/Object;',
+    'Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;',
+    'Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;'];
+  types.forEach((params, count) => {
+    COLLECTIONS[`${owner.replace(/\//g, '.')}.of(${params})${iface}`] =
+      (self, args, context) => runtimeList(context.names || {}, args.slice(0, count));
+  });
+  /* the nine-object overload a mod's enum table uses */
+  COLLECTIONS[`${owner.replace(/\//g, '.')}.of(${'Ljava/lang/Object;'.repeat(9)})${iface}`] =
+    (self, args, context) => runtimeList(context.names || {}, args.slice(0, 9));
+  COLLECTIONS[`${owner.replace(/\//g, '.')}.copyOf(Ljava/util/Collection;)${iface}`] =
+    (self, args, context) => runtimeList(context.names || {}, asArray(args[0]));
+}
+
 /** entries that need the name table to build their answer: `(self, args, { names })` */
 const ARRAYS = {
   'java.util.Arrays.asList([Ljava/lang/Object;)Ljava/util/List;': (self, args, context) =>
@@ -386,4 +456,4 @@ const ARRAYS = {
 /** the entries as a function `(self, args)` takes, which is how the binder calls a site */
 const callOf = entry => entry;
 
-module.exports = { JAVA, ARRAYS, runtimeList, runtimeIterator, javaFormat, callOf, charCode, asArray };
+module.exports = { JAVA, ARRAYS, COLLECTIONS, runtimeList, runtimeIterator, javaFormat, callOf, charCode, asArray };

@@ -115,7 +115,7 @@ function literalOf(arg, params) {
 }
 
 /** a method body, or null when it is not one of the shapes this tool claims */
-function classify(body, fields, params, selfName) {
+function classify(body, fields, params, selfName, context = {}) {
   /* only a body with no locals, no branches and one statement */
   if (/[{}]/.test(body)) return null;
   const stmts = body.split(';').map(s => s.trim()).filter(Boolean);
@@ -136,6 +136,18 @@ function classify(body, fields, params, selfName) {
   if (m) {
     const args = splitTop(m[2]).map(a => literalOf(a, params));
     if (args.every(Boolean)) return { op: 'call', on: 'this', name: m[1], args, void: true };
+  }
+
+  /* a call to another class's static method, with or without a cast in front of it:
+   * `return Math.floor(v);` and `return (int)Math.floor(v);` — the cast is part of the meaning
+   * (floor returns a double, this member returns an int), so it is carried rather than dropped. */
+  const staticCall = /^return (?:\((int|long|short|byte|char|float|double)\))?([A-Z][\w$]*)\.([\w$]+)\((.*)\)$/.exec(one);
+  if (staticCall) {
+    const args = splitTop(staticCall[4]).map(a => literalOf(a, params));
+    if (args.every(Boolean) && context.resolveType) {
+      const owner = context.resolveType(staticCall[2]);
+      if (owner) return { op: 'static', owner, name: staticCall[3], args, cast: staticCall[1] || null };
+    }
   }
 
   m = /^return (this|super)\.([A-Za-z_$][\w$]*)\((.*)\)$/.exec(one);
@@ -303,12 +315,15 @@ function derive(sourceRoots) {
       }
 
       /* what this type extends and implements, by qualified name where the source says it */
-      const resolveType = simple => {
+      const resolveType = (simple, { javaLang = false } = {}) => {
         const clean = simple.trim().replace(/<.*$/, '').replace(/\[\]/g, '');
         if (!clean) return null;
         if (clean.includes('.')) return clean.replace(/\./g, '/');
         if (imports.has(clean)) return imports.get(clean);
         if (pkg && fs.existsSync(path.join(sourceRoots[0], pkg, `${clean}.java`))) return `${pkg}/${clean}`;
+        /* Java's own rule: a name that is neither imported nor in this package is in java.lang.
+         * That is what makes `return (int)Math.floor(v);` readable — Math is never imported. */
+        if (javaLang) return `java/lang/${clean}`;
         return null;
       };
       const supers = [];
@@ -320,7 +335,8 @@ function derive(sourceRoots) {
 
       const selfNames = new Set(methods.map(m => m.name));
       for (const method of methods) {
-        const shape = classify(method.body, fields, method.params, selfNames);
+        const shape = classify(method.body, fields, method.params, selfNames,
+        { resolveType: (simple) => resolveType(simple, { javaLang: true }) });
         if (!shape) continue;
         const key = `${type.owner}#${method.name}/${method.params.length}`;
         if (bodies[key]) continue;

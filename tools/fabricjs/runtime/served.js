@@ -41,6 +41,29 @@ function fabricLoader({ names }) {
   };
 }
 
+/**
+ * Fabric's event and networking surfaces, as a client can honestly have them.
+ *
+ * An event the loader made has no listeners, and a packet nothing sends cannot arrive. Both are
+ * recorded instead of thrown at, so a mod's initialister finishes and the feature that depends on
+ * them simply never fires. That is the same answer a single-player client gives a mod that wants
+ * a server: the registration succeeds and nothing comes back.
+ */
+function fabricEvents() {
+  const created = new Map();
+  const receivers = new Map();
+  /** an invoker answers every method with a function that returns nothing */
+  const invoker = () => new Proxy({}, {
+    get() { return () => undefined; }
+  });
+  const event = key => {
+    if (!created.has(key)) created.set(key, { $event: key, invoker });
+    return created.get(key);
+  };
+  const registry = name => ({ $registry: name, registered: new Map() });
+  return { event, invoker, receivers, registry };
+}
+
 /** a logger object shaped like the slf4j Logger AppleSkin and half of Fabric call into */
 function consoleLogger(global) {
   const out = (global && global.console) || console;
@@ -213,6 +236,83 @@ const ENTRIES = [
     arity: 0,
     what: 'not a development environment',
     build() { return { direct: () => false }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/event/Event',
+    name: 'invoker',
+    arity: 0,
+    what: 'an invoker for an event that has no listeners: every method it answers returns nothing',
+    build() { return { direct: () => fabricEvents().invoker() }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/event/EventFactory',
+    name: 'createArrayBacked',
+    arity: 2,
+    what: 'an event with no listeners, which is what a client-only loader can offer',
+    build() { return { direct: (self, args) => fabricEvents().event(String(args[0]) + ':' + args.length) }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/event/EventFactory',
+    name: 'createWithPhases',
+    arity: 3,
+    what: 'an event with no listeners',
+    build() { return { direct: () => fabricEvents().event('phased') }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry',
+    name: 'clientboundPlay',
+    arity: 0,
+    what: 'the registry itself: a payload type is recorded and nothing is sent',
+    build() { return { direct: () => fabricEvents().registry('clientboundPlay') }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry',
+    name: 'serverboundPlay',
+    arity: 0,
+    what: 'the registry itself',
+    build() { return { direct: () => fabricEvents().registry('serverboundPlay') }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry',
+    name: 'clientboundConfiguration',
+    arity: 0,
+    what: 'the registry itself',
+    build() { return { direct: () => fabricEvents().registry('clientboundConfiguration') }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry',
+    name: 'register',
+    arity: 2,
+    what: 'a payload type is accepted and recorded; the answer is the type and its codec',
+    build() { return { direct: (self, args) => ({ type: args[0], codec: args[1] }) }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking',
+    name: 'registerGlobalReceiver',
+    arity: 2,
+    what: 'a receiver is recorded; on a client nothing addresses it, so it never fires',
+    build() { return { direct: () => true }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking',
+    name: 'canSend',
+    arity: 1,
+    what: 'nothing can be sent: there is no channel to a server here',
+    build() { return { direct: () => false }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking',
+    name: 'send',
+    arity: 2,
+    what: 'a dropped send, which is what a client with no channel does',
+    build() { return { direct: () => false }; }
+  },
+  {
+    owner: 'net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking',
+    name: 'send',
+    arity: 2,
+    what: 'a dropped send: nothing here is a server',
+    build() { return { direct: () => undefined }; }
   },
   {
     owner: 'net/fabricmc/loader/api/entrypoint/EntrypointContainer',

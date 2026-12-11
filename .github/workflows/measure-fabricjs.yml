@@ -23,6 +23,7 @@ on:
         required: false
         default: ''
 
+# measured after the JDK, source and fabric surfaces
 permissions:
   contents: write
 
