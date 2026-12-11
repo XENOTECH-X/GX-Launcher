@@ -150,6 +150,28 @@ a module that requires `zlib` is refused by the bundler at build time, by name.
 What is still Node-only is the *launcher*: a page that takes the client, `names.json`, `spans.tsv`
 and a jar, and boots the pair in a window. The pieces it needs are all in the table above.
 
+### `fabricjs.html` — the page that runs one
+
+At the repository root: pick the built client, `names.json`, `spans.tsv` and one or more jars, and
+it loads the mod into the client in an iframe and prints what happened — how many call sites were
+spliced, how many methods wrapped, and every refusal by name.
+
+Three things happen in a fixed order, and the order is the whole design:
+
+1. `$fj` is put on the client's window **before** its document is written — a spliced call is
+   `$fj(site, receiver, args, original)`, and one that runs without it throws.
+2. the spliced client text is written into that window, unchanged.
+3. the method hooks are applied and the mods' entrypoints started **after** the client loads,
+   because the classes they wrap and call do not exist before that.
+
+`tests/fabricjs-launcher-page.test.js` runs the page's own script in a bare context with a fake
+window and checks that order (22 checks), including that a client which never fires `load` is
+given up on rather than waited on forever, and that a refusal makes the summary say "Refused 1
+handler" instead of "loaded".
+
+The page needs `out/fabricjs.bundle.js`, which is generated (`node tools/fabricjs/runtime/bundle.js`)
+and published with each build as a release asset; it is not committed.
+
 ## Status
 
 | # | piece | state |

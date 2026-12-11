@@ -23,6 +23,7 @@ const zip = require('./zip');
 const page = require('./page');
 const ensure = require('../loader/mod');
 const mixins = require('../loader/mixins');
+const spans = require('../loader/spans');
 
 /** A jar's bytes as Map<name, Buffer>. */
 function openJar(bytes) {
@@ -74,4 +75,9 @@ async function boot(options = {}) {
   return Object.assign({}, result, { files });
 }
 
-module.exports = { openJar, inspect, boot, page, zip, Buffer: require('./buffer').Buffer };
+module.exports = {
+  openJar, inspect, boot, page, zip, spans,
+  /** the sidecar a build publishes, as text, turned into what `boot` wants */
+  sidecar: text => spans.fromTsv(text),
+  Buffer: require('./buffer').Buffer
+};
