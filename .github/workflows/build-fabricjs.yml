@@ -382,7 +382,11 @@ jobs:
             exit 1
           fi
           echo "the JavaScript target is :target_teavm:$JS_TASK"
-          BUILD_COMMAND="./gradlew --no-daemon --console=plain :target_teavm:$JS_TASK"
+          # The workspace caps the Gradle JVM at 4 GiB because ordinary javac tasks peak around
+          # 2 GiB, and its own expensive links override that per task; a full client compiled to
+          # JavaScript is one of those, and it is not a task this checkout can size. 4 GiB is
+          # what a nine-minute link ends in, so the heap is raised on the command line.
+          BUILD_COMMAND="./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs=-Xmx12G :target_teavm:$JS_TASK"
           $BUILD_COMMAND --dry-run > dryrun.log 2>&1
           $BUILD_COMMAND --info 2>&1 | tee -a build.log
           status=${PIPESTATUS[0]}
@@ -390,7 +394,10 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           ls -la out
           if [ "$status" -ne 0 ]; then
-            report "the client build exited $status: $(tail -3 workspace/build.log | tr '\n' ' ' | cut -c1-300)"
+            report "the client build exited $status ($JS_TASK)"
+            echo "::error::what went wrong: $(grep -A4 'What went wrong' workspace/build.log 2>/dev/null | tr '\n' ' ' | cut -c1-700)"
+            echo "::error::errors: $(grep -E '^e: |error:|Caused by|OutOfMemory|heap space' workspace/build.log 2>/dev/null | head -8 | tr '\n' ' ' | cut -c1-700)"
+            echo "::error::tasks: $(grep -E '^> Task' workspace/build.log 2>/dev/null | tail -10 | tr '\n' ' ' | cut -c1-600)"
             exit 1
           fi
           # An exit code of 0 is not the same as a client: gradle is happy to run a task that

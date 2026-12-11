@@ -1,2 +1,2 @@
-run: find the task that compiles JavaScript instead of assuming :target_teavm:teavm
-at: 2026-12-11T06:03:38Z
+run: raise the Gradle heap for the JS link (4 GiB is where it ended); report the compile error
+at: 2026-12-11T06:23:33Z
