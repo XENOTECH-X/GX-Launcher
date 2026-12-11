@@ -79,7 +79,9 @@ function load(files, options = {}) {
 
   let bound;
   try {
-    bound = bind.bind(emitted, { names, client, strict: false });
+    /* fabric-api is answered by the surface: without it every Fabric mod is unbound at load,
+     * because none of the API was compiled into the client */
+    bound = bind.bind(emitted, { names, client, strict: false, fabric: options.fabric || null });
   } catch (e) {
     return { ok: false, mod: read.mod, errors: [...problems, e.message], warnings: [], classes: emitted.classes, $c: null };
   }

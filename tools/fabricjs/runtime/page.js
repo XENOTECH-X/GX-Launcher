@@ -25,6 +25,7 @@ const bytecode = require('../loader/bytecode');
 const runtime = require('./index');
 const { createHook } = require('./hook');
 const patches = require('./patches');
+const fabricApi = require('./fabric');
 const shape = require('./shape');
 const {
   paramsOf, OPERATION, CALLBACK_INFO, CALLBACK_RETURNABLE, fills,
@@ -180,6 +181,9 @@ function boot(options) {
   }
 
   const hook = options.hook || createHook({ log });
+  /* one surface for the page: what a mod asks of fabric-api is answered here, and what has to be
+   * installed later (the tick wrappers, the particle provider hook) is installed from it */
+  const fabric = options.fabric || fabricApi.createSurface({ mods, log });
   const sites = sidecar ? sidecar.sites : new Map();
   const loaded = [];
   const refused = [];
@@ -189,13 +193,14 @@ function boot(options) {
   const pending = [];
   const patched = [];
   const patchErrors = [];
+  let apiInstalled = null;
 
   for (const files of mods) {
     let prepared;
     try {
       /* `client` is the adapter when the launcher has one; `global` is the window the bundle
        * defines its classes on, and the runtime builds the adapter from it */
-      prepared = runtime.load(files, { client, global, names, hook, log: m => log(m) });
+      prepared = runtime.load(files, { client, global, names, hook, fabric, log: m => log(m) });
     } catch (e) {
       refused.push({ mod: '?', reason: e.message });
       continue;
@@ -308,10 +313,23 @@ function boot(options) {
     /** method hooks waiting for the client to exist */
     pending: pending.map(p => p.describe),
     installPatches,
+    fabric,
+    /** the wrappers fabric-api asked for: the tick events, the particle providers */
+    installApi() {
+      const out = { ticks: null, particles: null };
+      if (!global) return out;
+      try { out.ticks = fabric.installTicks({ patches, names, global }); } catch (e) { out.ticks = { installed: [], refused: [{ member: 'ticks', why: e.message }] }; }
+      try { out.particles = fabric.installParticles({ patches, names, global }); } catch (e) { out.particles = { ok: false, why: e.message }; }
+      return out;
+    },
+    get api() { return apiInstalled; },
     get patched() { return patched; },
     get patchErrors() { return patchErrors; },
     start() {
       installPatches();
+      /* the API's own wrappers go on before the mods run: a mod's initialiser registers on an
+       * event or a particle type, and the wrapper that fires it has to be in place by then */
+      apiInstalled = this.installApi();
       return loaded.map(mod => ({ mod: mod.mod.id, ...mod.run() }));
     }
   };

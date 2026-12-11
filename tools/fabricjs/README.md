@@ -286,7 +286,33 @@ build runs it on the jars in this checkout once it has written the table. Agains
 from Particle Rain's own members the count moves from 9 of 32 to 23 of 32, and the row changes
 from "blocked" to "blocked by nine call sites"; against a table missing one field, the getter and
 setter of that field are refused by name. What the shipped table carries is the remaining
-question, and it is answered per member rather than by a percentage. Its fabric-api use is seven members, four of them registries or hooks it cannot have.
+question, and it is answered per member rather than by a percentage.
+
+Its fabric-api use is seven members, and all seven are now accounted for: **four served, three
+pending, none unknown** — it was two served, one pending and four unknown.
+
+| member | state |
+|---|---|
+| `FabricLoader#getInstance` | served |
+| `Event#register` | served |
+| `FabricParticleTypes#simple(Z)` | served — the type is made by the runtime, marked `$fabricjs`, and reached on the way back through the wrapped engine call |
+| `ParticleProviderRegistry#getInstance` | served — providers are stored here and called from the wrapper |
+| `ClientCommandRegistrationCallback#EVENT` | pending — the client builds and dispatches its own command tree; the event is handed out and never fired |
+| `ClientTickEvents#END_CLIENT_TICK` | pending — the wrapper that would fire it is not installed |
+| `ResourceManagerHelper#get(PackType)` | pending — a helper a listener can be registered on; nothing calls the listener, so a mod's own resource files are not loaded |
+
+`simple()` and the registry are answered rather than imitated: a registered provider is called from
+a wrapper around `ParticleEngine.createParticle` (`installParticles`), which finds the method
+through the name table by name and by its first parameter. A provider that throws is caught, the
+call falls through to the engine, and the failure is recorded — a broken mod does not take the
+client's own particles with it.
+
+The seam that made these matter: none of fabric-api was compiled into the client, so a call site
+naming it had no class to bind to, and every Fabric mod was unbound at load whatever the runtime
+could answer. `bind()` now takes the surface and routes `net.fabricmc.*` sites to it — served and
+pending members bind, unknown ones fail at load with the sentence, and `page.boot` installs the
+tick and particle wrappers before the mods' entrypoints run. Without that wiring these members
+were a table, not a capability.
 
 The Mod Menu row is 2 of 8 now, not 1: `@ModifyArg` on a marked call is honoured by rewriting the
 argument in the call expression, and the other six ask for a local, a MixinExtras expression, or

@@ -93,7 +93,35 @@ function lookupKeys(site) {
  * Resolve one site against a name table and an adapter. Returns {call, reason} — a callable
  * or a named reason it could not be built. Never returns undefined silently.
  */
-function resolveSite(site, { names, client, own, accessors }) {
+/** a member of fabric-api is answered by the surface, not by the client */
+const FABRIC = 'net.fabricmc.';
+
+/**
+ * What a call into fabric-api binds to.
+ *
+ * fabric-api is Java, and none of it was compiled into the client, so a site naming it has no
+ * class to look up — which used to make every Fabric mod unbound at load, whatever the runtime
+ * could answer for it. What answers now is the surface, by the same spelling the audit uses, and
+ * only for a member the surface says it answers: an unknown member is still a refusal, named at
+ * load time rather than thrown the first time the mod calls it.
+ */
+function fabricCall(site, keys, fabric) {
+  const ref = `${keys.owner}#${site.name}${site.desc ? ' ' + site.desc : ''}`;
+  const verdict = fabric.audit([ref]);
+  if (!verdict.served.length && !verdict.pending.length) {
+    const why = (verdict.refused[0] && verdict.refused[0].why) ||
+      (verdict.unknown.length ? `${ref} is not part of the Fabric API this runtime knows, so it is refused rather than stubbed` : 'the runtime cannot answer it');
+    return { reason: why };
+  }
+  if (verdict.pending.length) {
+    /* answered, but the listener it feeds may never run: the call still has to work, and the
+     * pending sentence is kept so a report can say what was parked */
+    return { call: (self, args) => fabric.call(ref, ...(args || [])), pending: verdict.pending[0].why };
+  }
+  return { call: (self, args) => fabric.call(ref, ...(args || [])) };
+}
+
+function resolveSite(site, { names, client, own, accessors, fabric }) {
   const keys = lookupKeys(site);
   const java = JAVA[`${keys.owner}.${keys.method}`];
   if (java) return java;
@@ -102,6 +130,8 @@ function resolveSite(site, { names, client, own, accessors }) {
    * write or a call to something that does exist. It is checked before the jar's own classes,
    * because the accessor interface *is* one of the jar's own classes and would otherwise be
    * looked for as a method on itself. */
+  if (fabric && keys.owner.startsWith(FABRIC)) return fabricCall(site, keys, fabric);
+
   const accessor = accessors && accessors.calls && accessors.calls.get(`${keys.owner}#${keys.method}`);
   if (accessor) {
     if (accessor.kind === 'invoke') {
@@ -168,8 +198,18 @@ function resolveSite(site, { names, client, own, accessors }) {
   return { reason: `unknown call kind ${site.kind}` };
 }
 
-function resolveField(site, { names, client, own }) {
+function resolveField(site, { names, client, own, fabric }) {
   const keys = lookupKeys(site);
+  if (fabric && keys.owner.startsWith(FABRIC)) {
+    const ref = `${keys.owner}#${site.name}`;
+    const verdict = fabric.audit([ref]);
+    if (!verdict.served.length && !verdict.pending.length) {
+      const why = (verdict.refused[0] && verdict.refused[0].why) ||
+        `${ref} is not part of the Fabric API this runtime knows, so it is refused rather than stubbed`;
+      return { reason: why };
+    }
+    return { call: (self, ...values) => fabric.field(ref) };
+  }
   const java = JAVA[`${keys.owner}.${keys.method}`];
   if (java) return java;
   if (own && own.has(keys.owner)) {
@@ -201,7 +241,7 @@ function resolveField(site, { names, client, own }) {
  * Returns `{ $c, unbound, classes }`. `unbound` is a list of named failures, so the loader
  * can refuse a jar by saying which symbol is missing rather than crashing somewhere later.
  */
-function bind(emitted, { names, client, strict = true, accessors = null }) {
+function bind(emitted, { names, client, strict = true, accessors = null, fabric = null }) {
   const unbound = [];
   const bound = {};
   // the jar's own classes are ours: their calls and fields are JavaScript properties
@@ -218,8 +258,8 @@ function bind(emitted, { names, client, strict = true, accessors = null }) {
   };
 
   for (const cls of emitted.classes || [emitted]) {
-    (cls.sites || []).forEach(site => take(site, resolveSite(site, { names, client, own, accessors })));
-    (cls.fieldSites || []).forEach(site => take(site, resolveField(site, { names, client, own })));
+    (cls.sites || []).forEach(site => take(site, resolveSite(site, { names, client, own, accessors, fabric })));
+    (cls.fieldSites || []).forEach(site => take(site, resolveField(site, { names, client, own, fabric })));
   }
 
   if (strict && unbound.length) {

@@ -150,6 +150,20 @@ const surface = fabric.createSurface({ mods: [{ id: 'appleskin', version: '3.0.1
   world.b();
   check('and removing the hook puts the method back, so a page can be rebuilt', seen.length === 0);
 
+  /* names.json keys classes the Java way; a loader that writes them the bytecode way has to be
+   * able to ask anyway — accepting only one spelling is how the tick installer found nothing on a
+   * real table while its fixture, which was slashed, passed */
+  const dotted = fabric.createSurface();
+  dotted.tickEvent('END_LEVEL_TICK').register(() => {});
+  const dottedInstall = dotted.installTicks({
+    patches,
+    names: { classes: { 'net.minecraft.server.level.ServerLevel': 'a3f' }, instanceMethods: { 'tick()V': 'b' } },
+    global: { a3f: level }
+  });
+  check('a table that spells the class the Java way installs the same hook',
+    dottedInstall.installed.length === 1 && dottedInstall.refused.length === 0,
+    JSON.stringify(dottedInstall.refused));
+
   const nothing = fabric.createSurface();
   nothing.tickEvent('END_LEVEL_TICK').register(() => {});
   const refused = nothing.installTicks({ patches, names: { classes: {}, instanceMethods: {} }, global: {} });
@@ -179,6 +193,188 @@ const surface = fabric.createSurface({ mods: [{ id: 'appleskin', version: '3.0.1
   check('a page that is only a client refuses to install a server tick, even with a table that matches',
     out.installed.length === 0 && out.refused.length === 1 && /client only/.test(out.refused[0].why),
     out.refused[0] && out.refused[0].why);
+}
+
+/* ---------- custom particles: a type the mod made, a provider it registered ---------- */
+
+{
+  const surface = fabric.createSurface();
+  const TYPE_REF = 'net.fabricmc.fabric.api.particle.v1.FabricParticleTypes#simple (Z)Lnet/minecraft/core/particles/SimpleParticleType;';
+  const REGISTRY_REF = 'net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry#getInstance ()Lnet/fabricmc/fabric/api/client/particle/v1/ParticleProviderRegistry;';
+
+  const type = surface.call(TYPE_REF, false);
+  check('simple() answers with a type, and says it is this runtime\'s own',
+    type && type.$fabricjs === 'SimpleParticleType' && /^fabricjs:particle\/\d+$/.test(type.id) &&
+    type.overrideLimiter === false, type && String(type));
+  check('two types are two objects, and compare by identity the way the game does',
+    surface.call(TYPE_REF, false) !== type);
+
+  /* the mod's provider: an emitted object with a createParticle method */
+  const drawn = [];
+  const provider = { createParticle: (t, level, x, y, z) => { drawn.push([t.id, x, y, z]); return { spawned: true }; } };
+  const registry = surface.call(REGISTRY_REF);
+  check('the registry is the object the API hands out, and register() takes the type and the provider',
+    registry.register(type, provider) === registry && registry.providerFor(type) === provider && registry.size() === 1);
+
+  let twice = null;
+  try { registry.register(type, provider); } catch (e) { twice = e.message; }
+  check('a second provider for one type is refused by name, because the first would never be beaten',
+    /two providers for fabricjs:particle/.test(twice || ''), twice);
+
+  /* the client the table describes: a class with an alias and the engine's createParticle */
+  function engine() {}
+  engine.prototype.b = function (options) { this.asked = options; return 'the engine made a particle'; };
+  const global = { e1: engine };
+  const names = { classes: { 'net/minecraft/client/particle/ParticleEngine': 'e1' },
+    instanceMethods: { 'createParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)Lnet/minecraft/client/particle/Particle;': 'b' } };
+
+  /* no provider registered yet: the engine is left alone rather than wrapped for nothing */
+  const empty = fabric.createParticles();
+  const skipped = empty.install({ global, names, patches });
+  check('with nothing registered the engine is not wrapped, and the reason says so',
+    skipped.ok === false && /no provider was registered/.test(skipped.why), skipped.why);
+
+  const install = surface.installParticles({ global, names, patches });
+  check('with a provider registered the engine call is wrapped where the table says it is',
+    install.ok === true && install.alias === 'e1' && install.key === 'b' && install.providers === 1,
+    JSON.stringify(install.why || install.key));
+
+  const e = new engine();
+  /* the mod's own ParticleOptions class: the type is behind a call, not the argument itself */
+  const options = { type: () => type };
+  const made = e.b(options, 1, 2, 3, 0, 0, 0);
+  check('a particle of a registered type is drawn by the provider the mod registered',
+    made && made.spawned === true && drawn.length === 1 && drawn[0].join(',') === 'fabricjs:particle/1,1,2,3',
+    JSON.stringify(drawn));
+
+  /* a type nobody registered goes to the engine, untouched */
+  const other = surface.call(TYPE_REF, true);
+  const answered = e.b({ type: () => other }, 0, 0, 0, 0, 0, 0);
+  check('a type with no provider falls through to the engine\'s own behaviour',
+    answered === 'the engine made a particle', answered);
+
+  /* a provider that throws: the client keeps its particles, and the failure is named */
+  const brokenBy = fabric.createSurface();
+  const brokenType = brokenBy.call(TYPE_REF, false);
+  brokenBy.call(REGISTRY_REF).register(brokenType, { createParticle() { throw new Error('no level to spawn into'); } });
+  function engine2() {}
+  engine2.prototype.b = () => 'the engine made a particle';
+  const broken = brokenBy.installParticles({ global: { e1: engine2 }, names, patches });
+  const failure = new engine2().b({ type: () => brokenType });
+  check('a provider that throws does not take the client\'s particles with it',
+    broken.ok === true && failure === 'the engine made a particle', failure);
+  check('and what it threw is recorded, not swallowed',
+    brokenBy.particles.failures().length === 1 && /no level to spawn into/.test(brokenBy.particles.failures()[0].why),
+    JSON.stringify(brokenBy.particles.failures()));
+
+  check('a table without the engine is refused by name, not guessed at',
+    /ParticleEngine/.test(fabric.createSurface().particles.install({ global: {}, names: { classes: {}, instanceMethods: {} }, patches }).why || ''));
+}
+
+/* ---------- the mod's own resources, and its client commands: both pending, both answered ---------- */
+
+{
+  const surface = fabric.createSurface();
+  const RESOURCE_REF = 'net.fabricmc.fabric.api.resource.ResourceManagerHelper#get (Lnet/minecraft/server/packs/PackType;)Lnet/fabricmc/fabric/api/resource/ResourceManagerHelper;';
+  const COMMAND_REF = 'net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback#EVENT Lnet/fabricmc/fabric/api/event/Event;';
+
+  const helper = surface.call(RESOURCE_REF, 'CLIENT_RESOURCES');
+  const listener = { getFabricId: () => 'particlerain:particles' };
+  check('the resource helper is an object a listener can be registered on',
+    helper && helper.registerReloadListener(listener) === listener && surface.resources.count() === 1);
+  check('registering the same listener twice does not add it twice',
+    helper.registerReloadListenerIfAbsent(listener) && surface.resources.count() === 1);
+
+  const commands = surface.field(COMMAND_REF);
+  const seen = [];
+  commands.register(() => seen.push('a command'));
+  check('the client command event is an event a listener can be registered on',
+    commands.listeners().length === 1 && seen.length === 0);
+
+  const audit = surface.audit([RESOURCE_REF, COMMAND_REF]);
+  check('both are pending, and each says what is missing rather than being called served',
+    audit.pending.length === 2 && audit.served.length === 0 &&
+    audit.pending.some(p => /not loaded/.test(p.why)) && audit.pending.some(p => /dispatcher/.test(p.why)),
+    audit.pending.map(p => p.why.slice(0, 40)).join(' | '));
+}
+
+/* ---------- and the mod's own code can reach all of it ----------
+ * A member being in the surface is not the same as a mod being able to call it. None of
+ * fabric-api was compiled into the client, so a site naming it has no class to look up; before
+ * this wiring, every Fabric mod was unbound at load whatever the runtime could answer. These
+ * four checks are that seam: a class whose bytecode calls fabric-api, bound and run. */
+{
+  const { Assembler, classFile, ACCESS } = require('../tools/fabricjs/loader/assemble');
+  const emit = require('../tools/fabricjs/loader/emit');
+  const bindModule = require('../tools/fabricjs/runtime/bind');
+  const EMPTY = { classes: {}, instanceMethods: {}, staticMethods: {}, instanceFields: {}, staticFields: {} };
+
+  function callsFabric() {
+    const body = new Assembler({ maxLocals: 1, maxStack: 2 });
+    body.iconst(0);
+    body.op('invokestatic', {
+      owner: 'net/fabricmc/fabric/api/particle/v1/FabricParticleTypes',
+      name: 'simple', desc: '(Z)Lnet/minecraft/core/particles/SimpleParticleType;'
+    });
+    body.op('areturn');
+    const field = new Assembler({ maxLocals: 1, maxStack: 1 });
+    field.op('getstatic', {
+      owner: 'net/fabricmc/fabric/api/client/command/v2/ClientCommandRegistrationCallback',
+      name: 'EVENT', desc: 'Lnet/fabricmc/fabric/api/event/Event;'
+    });
+    field.op('areturn');
+    return classFile({
+      name: 'demo/Calls',
+      methods: [
+        { name: 'make', desc: '()Ljava/lang/Object;', code: body, access: ACCESS.PUBLIC | ACCESS.STATIC },
+        { name: 'event', desc: '()Ljava/lang/Object;', code: field, access: ACCESS.PUBLIC | ACCESS.STATIC }
+      ]
+    });
+  }
+
+  const jarFiles = new Map([['demo/Calls.class', Buffer.from(callsFabric())]]);
+  const emitted = emit.emitJar(jarFiles);
+  const surface = fabric.createSurface();
+
+  const without = bindModule.bind(emitted, { names: EMPTY, client: {}, strict: false });
+  check('without a surface, a call into fabric-api has no class to bind to and says so',
+    without.unbound.length === 2 && /fabric/.test(without.unbound[0].reason),
+    without.unbound.map(u => u.reason).join(' | '));
+
+  const bound = bindModule.bind(emitted, { names: EMPTY, client: {}, strict: false, fabric: surface });
+  check('with one, the same two sites bind', bound.unbound.length === 0,
+    JSON.stringify(bound.unbound.map(u => u.reason)));
+
+  const cls = emitted.classes.find(c => String(c.name).includes('demo/Calls'));
+  const code = name => {
+    const method = cls.methods.find(m => m.name === name);
+    return new Function('$c', `return (${method.code});`)(bound.$c);
+  };
+  const type = code('make')();
+  check('and the mod gets the type the runtime made, not undefined',
+    type && type.$fabricjs === 'SimpleParticleType', type && String(type));
+
+  const pendingEvent = code('event')();
+  check('a pending member binds too, and is the object the mod registers on',
+    pendingEvent && typeof pendingEvent.register === 'function', typeof pendingEvent);
+  check('the binding says what was parked, so a report can repeat it',
+    surface.audit(['net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback#EVENT']).pending.length === 1);
+
+  /* a member nobody has heard of is refused at load, with the runtime's sentence, not at the call */
+  const unknown = new Assembler({ maxLocals: 1, maxStack: 1 });
+  unknown.op('invokestatic', {
+    owner: 'net/fabricmc/fabric/api/transfer/v1/transaction/Transaction', name: 'open',
+    desc: '()Lnet/fabricmc/fabric/api/transfer/v1/transaction/Transaction;'
+  });
+  unknown.op('areturn');
+  const unknownJar = new Map([['demo/Unknown.class', Buffer.from(classFile({
+    name: 'demo/Unknown',
+    methods: [{ name: 'go', desc: '()Ljava/lang/Object;', code: unknown, access: ACCESS.PUBLIC | ACCESS.STATIC }]
+  }))]]);
+  const refusedBind = bindModule.bind(emit.emitJar(unknownJar), { names: EMPTY, client: {}, strict: false, fabric: surface });
+  check('a fabric-api member the runtime does not answer fails to bind, with the reason',
+    refusedBind.unbound.length === 1 && /refused rather than stubbed/.test(refusedBind.unbound[0].reason),
+    refusedBind.unbound[0] && refusedBind.unbound[0].reason.slice(0, 90));
 }
 
 /* ---------- the measurement ---------- */
@@ -327,8 +523,13 @@ if (fs.existsSync(particleRainPath)) {
   check('Particle Rain names seven members of fabric-api, and every one is accounted for',
     members.size === 7 && audit.unknown.length + audit.served.length + audit.pending.length === 7,
     `${members.size} named, ${audit.served.length} served, ${audit.pending.length} pending, ${audit.unknown.length} unknown`);
-  check('and the four it cannot have are refused rather than stubbed, each with a name',
-    audit.unknown.length === 4, audit.unknown.map(r => r.split('#')[1].split(' ')[0]).join(', '));
+  /* what used to be four unknowns: the particle pair is answered, and the resource helper and the
+   * client command event are pending with the piece that is missing named */
+  check('the particle pair is answered, and the other two are pending with their missing piece named',
+    audit.served.filter(r => /Particle/.test(r)).length === 2 && audit.pending.length === 3 &&
+    /not loaded/.test(audit.pending.find(p => /ResourceManagerHelper/.test(p.ref)).why) &&
+    /dispatcher/.test(audit.pending.find(p => /ClientCommandRegistration/.test(p.ref)).why),
+    audit.pending.map(p => p.ref.split('#')[1].split(' ')[0]).join(', '));
 }
 
 /* ---------- hooks: pending ones have a name, refused ones have a sentence ---------- */

@@ -80,6 +80,56 @@ const TICK_TARGETS = new Map([
   ['START_WORLD_TICK', { cls: 'net/minecraft/server/MinecraftServer', method: 'tickServer()V', before: true }]
 ]);
 
+/* Custom particles, and the two members that make one.
+ *
+ *   SimpleParticleType type = FabricParticleTypes.simple(false);
+ *   ParticleProviderRegistry.getInstance().register(type, provider);
+ *
+ * `simple()` has to answer with something a `ParticleOptions` can hold, and the type has to be
+ * recognised when the client asks what to spawn. On a compiled client there is no registry to
+ * insert into — `ParticleTypes` is a static table that was built at compile time — so the type
+ * this makes is *ours*, marked `$fabricjs`, and it is recognised on the way back in: the engine's
+ * `createParticle` is wrapped, and an options object holding one of our types is answered by the
+ * provider the mod registered. That is a real answer to the call, and it is not the same as the
+ * type being in the game's registry — which is said in the audit's note, not hidden here.
+ *
+ * A provider that throws is caught and logged, and the call falls through to the engine's own
+ * behaviour: a broken mod does not take the client's particles with it, and the failure is named
+ * in `failures()` rather than swallowed. */
+const PARTICLE_ENGINE = 'net.minecraft.client.particle.ParticleEngine';
+const PARTICLE_OPTIONS = 'Lnet/minecraft/core/particles/ParticleOptions;';
+
+const FABRIC_PARTICLE_SIMPLE =
+  'net.fabricmc.fabric.api.particle.v1.FabricParticleTypes#simple (Z)Lnet/minecraft/core/particles/SimpleParticleType;';
+const FABRIC_PARTICLE_REGISTRY =
+  'net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry#getInstance ()Lnet/fabricmc/fabric/api/client/particle/v1/ParticleProviderRegistry;';
+
+/* The mod's own resources. `get(PackType)` is answered with a helper a listener can be registered
+ * on — registering has to work, because the mod does it at initialisation — but nothing calls the
+ * listener: the compiled client reads its own packs, and serving a jar's files into that pipeline
+ * is not wired. So the member is pending, and the sentence says what is missing. */
+const RESOURCE_HELPER_GET =
+  'net.fabricmc.fabric.api.resource.ResourceManagerHelper#get (Lnet/minecraft/server/packs/PackType;)Lnet/fabricmc/fabric/api/resource/ResourceManagerHelper;';
+
+/* Calls this runtime answers with a real object (not a stub), each of which has a note, because
+ * "answered" and "the same as the API" are not the same sentence. */
+const ANSWERED_CALLS = new Set([FABRIC_PARTICLE_SIMPLE, FABRIC_PARTICLE_REGISTRY]);
+
+const CAVEATS = new Map([
+  [FABRIC_PARTICLE_SIMPLE,
+    'the type is made by this runtime, not inserted into the client\'s particle registry — a provider ' +
+    'reaches it because the engine\'s createParticle is wrapped, and `simple()` says so on the object'],
+  [FABRIC_PARTICLE_REGISTRY,
+    'a provider is registered here and called from the wrapped engine call; a type that never goes ' +
+    'through createParticle is not seen']
+]);
+
+const PENDING_CALLS = new Map([
+  [RESOURCE_HELPER_GET,
+    'the helper exists and a listener can be registered on it, but the client reads its own packs: ' +
+    'nothing calls the listener, so a mod\'s own resource files are not loaded']
+]);
+
 /* A field reference carries the field's type after the name (`Owner#NAME Ltype;`), and a mod
  * may name any of the four tick events by its own descriptor: the lookup is by `Owner#NAME`. */
 const fieldKey = ref => String(ref).split(' ')[0];
@@ -143,6 +193,9 @@ const PENDING_FIELDS = new Map([
  * the object is handed out (a mod must be able to register where Fabric would let it) and the
  * member is pending with the missing wrapper named. */
 const PENDING_HOOKS = new Map([
+  ['net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback#EVENT',
+    'the client builds its command tree in the compiled client and dispatches from it, and nothing ' +
+    'in this runtime reaches that dispatcher, so a listener registered here is never called'],
   ['net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents#END_CLIENT_TICK',
     'the client tick exists in the compiled client, but the wrapper that fires this event is not installed'],
   ['net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents#START_CLIENT_TICK',
@@ -294,6 +347,169 @@ function createChannel(options = {}) {
   return { channel, types: types_ };
 }
 
+/* The particle half: a type the mod made, a provider it registered, and the engine call that asks.
+ *
+ * The type is an object, not a registry entry, so the identifier is ours (`fabricjs:particle/1`)
+ * and says so. It answers `toString`, keeps its `overrideLimiter`, and compares by identity —
+ * which is how the game compares types too, so a mod's own `==` checks keep working.
+ */
+function createParticles(options = {}) {
+  const log = options.log || (() => {});
+  const providers = new Map();
+  const failures = [];
+  let counter = 0;
+
+  function simple(overrideLimiter) {
+    counter++;
+    const id = `fabricjs:particle/${counter}`;
+    return {
+      /* the marker that says this type came from here and not from the game's registry */
+      $fabricjs: 'SimpleParticleType',
+      id,
+      overrideLimiter: Boolean(overrideLimiter),
+      toString: () => id
+    };
+  }
+
+  const registry = {
+    /** `registry.register(type, provider)` — the provider is the object the mod emitted */
+    register(type, provider) {
+      if (!type) throw new Error('fabricjs: ParticleProviderRegistry.register needs a type');
+      if (!provider) throw new Error(`fabricjs: ParticleProviderRegistry.register(${type.id || type}) needs a provider`);
+      if (providers.has(type)) {
+        throw new Error(`fabricjs: two providers for ${type.id || type} — the second would never be called`);
+      }
+      providers.set(type, provider);
+      log({ event: 'particle-provider', type: type.id || String(type), known: providers.size });
+      return registry;
+    },
+    providerFor: type => providers.get(type) || null,
+    size: () => providers.size,
+    types: () => [...providers.keys()],
+    failures: () => failures.slice()
+  };
+
+  /* The type inside whatever the engine was handed: our type, or a ParticleOptions holding it.
+   * A mod writes its own ParticleOptions class, so the engine sees that class and never the type
+   * directly — the lookup has to go through `.type()` / `.getType()`, and only twice, because
+   * beyond that it is a cycle or a guess. */
+  function typeOf(value, depth = 0) {
+    if (!value || typeof value !== 'object' || depth > 2) return null;
+    if (providers.has(value)) return value;
+    let inner = null;
+    try {
+      if (typeof value.type === 'function') inner = value.type();
+      else if (typeof value.getType === 'function') inner = value.getType();
+      else inner = value.type || value.getType || null;
+    } catch (e) { return null; }
+    return inner && inner !== value ? typeOf(inner, depth + 1) : null;
+  }
+
+  /**
+   * Wrap the engine's `createParticle` so a registered type is answered by its provider.
+   *
+   * The method is found through the name table by name and by its first parameter — the client
+   * has no `ParticleEngine.createParticle` spelled that way, it has an alias — and a table that
+   * has none, or more than one, is refused by name rather than guessed at.
+   */
+  function install({ global, names, patches }) {
+    if (!names || !global) throw new Error('fabricjs: installing particle providers needs the name table and the client');
+    const alias = classAlias(names, PARTICLE_ENGINE);
+    if (!alias) {
+      return { ok: false, why: `the name table has no ${PARTICLE_ENGINE.replace(/\//g, '.')}` };
+    }
+    const table = (names && names.instanceMethods) || {};
+    const matching = Object.keys(table).filter(k => k.startsWith('createParticle(') && k.includes(PARTICLE_OPTIONS));
+    if (!matching.length) {
+      return { ok: false, why: `${PARTICLE_ENGINE.replace(/\//g, '.')} has no createParticle(ParticleOptions…) in the name table` };
+    }
+    if (matching.length > 1) {
+      return { ok: false, why: `${PARTICLE_ENGINE.replace(/\//g, '.')} has ${matching.length} createParticle overloads that fit and this runtime does not know which` };
+    }
+    const key = table[matching[0]];
+    /* no providers were registered: wrapping the engine would cost every particle a call and
+     * answer nothing, so the hook is not installed and the reason is said */
+    if (!providers.size) {
+      return { ok: false, why: 'no provider was registered, so the engine was left alone' };
+    }
+    const hook = patches.install({
+      global,
+      target: { kind: 'virtual', alias, key },
+      wrapperFor: original => function (...args) {
+        const type = typeOf(args[0]);
+        if (!type) return original.apply(this, args);
+        const provider = providers.get(type);
+        const create = provider && (typeof provider.createParticle === 'function' ? provider.createParticle
+          : typeof provider.create === 'function' ? provider.create : null);
+        if (!create) {
+          failures.push({ type: type.id, why: 'the provider has no createParticle method to call' });
+          log({ event: 'particle-provider-missing', type: type.id });
+          return original.apply(this, args);
+        }
+        try {
+          /* Fabric's contract: the type, the level, then the position and velocity. The engine's
+           * call carries no level of its own here, so what is passed is the engine's — a provider
+           * that reads it gets the client's level, and one that does not never looks. */
+          const level = this && this.level ? this.level : null;
+          return create.call(provider, type, level, ...args.slice(1));
+        } catch (e) {
+          failures.push({ type: type.id, why: e && e.message ? e.message : String(e) });
+          log({ event: 'particle-provider-failed', type: type.id, error: e && e.message });
+          return original.apply(this, args);
+        }
+      }
+    });
+    if (!hook.ok) return { ok: false, why: hook.why };
+    log({ event: 'particle-provider-hook', alias, key, providers: providers.size });
+    return { ok: true, alias, key, providers: providers.size, remove: hook.remove };
+  }
+
+  return { simple, registry, install, typeOf, size: () => providers.size, failures: () => failures.slice() };
+}
+
+/* The resource half: a helper a listener can be registered on, and the count of what is waiting.
+ * It answers the API's shape — `get(PackType)` returns a helper, `registerReloadListener` returns
+ * the listener — and nothing calls the listener, which is what `PENDING_CALLS` says out loud. */
+function createResources(options = {}) {
+  const log = options.log || (() => {});
+  const listeners = [];
+
+  function helper(packType) {
+    return {
+      $packType: packType || null,
+      registerReloadListener(listener) {
+        if (!listener) throw new Error('fabricjs: registerReloadListener needs a listener');
+        listeners.push({ listener, packType });
+        log({ event: 'resource-listener', packType: String(packType), waiting: listeners.length });
+        return listener;
+      },
+      registerReloadListenerIfAbsent(listener) {
+        if (!listener) throw new Error('fabricjs: registerReloadListenerIfAbsent needs a listener');
+        if (!listeners.some(l => l.listener === listener)) listeners.push({ listener, packType });
+        return listener;
+      }
+    };
+  }
+
+  return { helper, listeners: () => listeners.slice(), count: () => listeners.length };
+}
+
+/**
+ * The alias of a Java class, however the table spells it.
+ *
+ * `names.json` keys `classes` the Java way (`net.minecraft.client.Minecraft`), and a loader that
+ * writes its target the bytecode way (`net/minecraft/client/Minecraft`) has to be able to ask.
+ * Both spellings are accepted here because both are correct in their own file — and the first
+ * version of the tick installer accepted only the slashed one, which meant it found nothing on a
+ * real table and would have said "the name table has no ServerLevel" about a table that had it.
+ */
+function classAlias(names, javaName) {
+  const classes = (names && names.classes) || {};
+  const dotted = String(javaName).replace(/\//g, '.');
+  const slashed = String(javaName).replace(/\./g, '/');
+  return classes[dotted] || classes[slashed] || null;
+}
+
 /* Fire a tick event from the client's own tick.
  *
  * The event object was already handed out; this is the half that makes it fire. The method is
@@ -322,7 +538,7 @@ function installTicks(options) {
         'so a server-side listener would never run and is refused rather than installed' });
       continue;
     }
-    const alias = names.classes && names.classes[target.cls];
+    const alias = classAlias(names, target.cls);
     if (!alias) {
       refused.push({ member, why: `the name table has no ${target.cls.replace(/\//g, '.')}` });
       continue;
@@ -358,6 +574,8 @@ function createSurface(options = {}) {
   const log = options.log || (() => {});
   const provided = new Map();
   const ticks = new Map();
+  const particles = createParticles({ log });
+  const resources = createResources({ log });
   const mode = options.mode || 'singleplayer';
   const net = createChannel({ client: options.client || {}, log, mode });
   const liveTicks = new Set();
@@ -398,6 +616,12 @@ function createSurface(options = {}) {
     if (kind === 'loader') return loader;
     if (kind === 'version') return SemanticVersion.parse(args[0]);
     if (REFUSED_HOOKS.has(ref)) throw new Error(`fabricjs: ${ref} — ${REFUSED_HOOKS.get(ref)}`);
+    /* a custom particle: the type is this runtime's own, and the provider is reached through the
+     * wrapped engine call (see createParticles) */
+    if (ref === FABRIC_PARTICLE_SIMPLE) return particles.simple(args[0]);
+    if (ref === FABRIC_PARTICLE_REGISTRY) return particles.registry;
+    /* pending, but answered: the helper is a real object a mod registers on, and nothing calls it */
+    if (ref === RESOURCE_HELPER_GET) return resources.helper(args[0]);
     const channelKind = SERVED_CHANNEL.get(ref);
     if (channelKind === 'receiver') return net.channel.registerGlobalReceiver(args[0], args[1]);
     if (channelKind === 'send') return net.channel.send(args[0], args[1]);
@@ -435,7 +659,11 @@ function createSurface(options = {}) {
     refs.forEach(ref => {
       const key = String(ref);
       const field = fieldKey(key);
-      if (SERVED.has(key) || SERVED_CHANNEL.has(key) || SERVED_ENUMS.has(field)) served.push(key);
+      if (PENDING_CALLS.has(key)) {
+        pending.push({ ref: key, why: PENDING_CALLS.get(key) });
+      }
+      else if (SERVED.has(key) || SERVED_CHANNEL.has(key) || SERVED_ENUMS.has(field) ||
+        ANSWERED_CALLS.has(key)) served.push(key);
       else if (SERVED_FIELDS.has(field) && liveTicks.has(SERVED_FIELDS.get(field))) served.push(key);
       else if (SERVED_FIELDS.has(field) || PENDING_HOOKS.has(field)) {
         pending.push({ ref: key, why: PENDING_FIELDS.get(field) || PENDING_HOOKS.get(field) || 'nothing fires this yet' });
@@ -455,6 +683,10 @@ function createSurface(options = {}) {
     installTicks: opts => installTicks({ surface: api, patches: opts.patches, names: opts.names, global: opts.global }),
     channel: net.channel,
     payloadTypes: net.types,
+    particles,
+    resources,
+    /** wrap the engine's createParticle so a registered provider answers for its type */
+    installParticles: opts => particles.install(opts),
     audit,
     /** an event nobody fires yet is still an object a mod can register on */
     events,
@@ -475,7 +707,11 @@ function render(audit) {
   if (!total) return lines;
   lines.push(`fabric api: ${total} members named — ${audit.served.length} served, ` +
     `${pending.length} pending, ${audit.refused.length} refused, ${audit.unknown.length} not known`);
-  audit.served.forEach(ref => lines.push(`  served   ${ref}`));
+  audit.served.forEach(ref => {
+    lines.push(`  served   ${ref}`);
+    const note = CAVEATS.get(ref);
+    if (note) lines.push(`           note: ${note}`);
+  });
   pending.forEach(p => {
     lines.push(`  pending  ${p.ref}`);
     lines.push(`           ${p.why}`);
@@ -489,7 +725,8 @@ function render(audit) {
 }
 
 module.exports = {
-  createSurface, createEvent, render,
+  createSurface, createEvent, render, createParticles, createResources,
   SERVED, SERVED_CHANNEL, SERVED_FIELDS, SERVED_ENUMS, PENDING_FIELDS, PENDING_HOOKS,
-  REFUSED, REFUSED_HOOKS, SemanticVersion, createChannel, installTicks, TICK_TARGETS
+  REFUSED, REFUSED_HOOKS, SemanticVersion, createChannel, installTicks, TICK_TARGETS,
+  PENDING_CALLS, CAVEATS, PARTICLE_ENGINE
 };
