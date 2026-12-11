@@ -1,2 +1,2 @@
-run: require a classes.js from the JavaScript target; report which gradle tasks ran
-at: 2026-12-11T05:40:42Z
+run: dry-run + --info so a no-op build says why; annotations split into readable pieces
+at: 2026-12-11T05:53:17Z

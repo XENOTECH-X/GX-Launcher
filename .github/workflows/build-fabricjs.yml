@@ -365,8 +365,13 @@ jobs:
             *node*) npm install --no-audit --no-fund 2>&1 | tee build.log ;;
             *) : > build.log ;;
           esac
+          # A dry run says which tasks the command actually schedules, which is the one thing
+          # a 20-second BUILD SUCCESSFUL cannot tell you on its own: a task that compiled
+          # nothing still exits 0, and the alias providers it never asked are never patched in.
           set +e
-          $BUILD_COMMAND 2>&1 | tee -a build.log
+          ./gradlew --no-daemon --console=plain :target_teavm:tasks --all > tasks.log 2>&1 || true
+          $BUILD_COMMAND --dry-run > dryrun.log 2>&1
+          $BUILD_COMMAND --info 2>&1 | tee -a build.log
           status=${PIPESTATUS[0]}
           set -e
           cd "$GITHUB_WORKSPACE"
@@ -383,7 +388,13 @@ jobs:
           JS=$(find workspace -name 'classes.js' -size +1M 2>/dev/null | head -5 | tr '\n' ' ')
           echo "js output: $JS"
           if [ -z "$JS" ]; then
-            report "the JavaScript target produced no classes.js. tasks run: $(grep -E '^> Task' workspace/build.log 2>/dev/null | tr '\n' ' ' | cut -c1-500). tail: $(tail -6 workspace/build.log 2>/dev/null | tr '\n' ' ' | cut -c1-400)"
+            report "the JavaScript target produced no classes.js"
+            echo "::error::would run: $(grep -E '^:' workspace/dryrun.log 2>/dev/null | tr '\n' ' ' | cut -c1-700) $(grep -iE 'no|nothing|skipp' workspace/dryrun.log 2>/dev/null | head -2 | tr '\n' ' ' | cut -c1-200)"
+            echo "::error::teavm tasks in the project: $(grep -iE '^teavm' workspace/tasks.log 2>/dev/null | tr '\n' ' ' | cut -c1-700)"
+            echo "::error::ran: $(grep -E '^> Task' workspace/build.log 2>/dev/null | tail -20 | tr '\n' ' ' | cut -c1-700)"
+            echo "::error::why: $(grep -E ':target_teavm:teavm|Skipping task .target_teavm' workspace/build.log 2>/dev/null | head -6 | tr '\n' ' ' | cut -c1-700)"
+            echo "::error::tail: $(tail -8 workspace/build.log 2>/dev/null | tr '\n' ' ' | cut -c1-700)"
+            ls -la workspace/target_teavm/build 2>/dev/null | head -6 || true
             exit 1
           fi
           ls -la fabricjs-names.tsv 2>/dev/null || echo "the table was not written where it was told to be"
