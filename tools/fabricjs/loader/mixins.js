@@ -109,9 +109,8 @@ function classifyMethod(method) {
         member: a.values && a.values.value !== undefined ? String(a.values.value) : '',
         /* the binder can map this kind now, but only to a member the name table carries: the
          * sentence says what it takes rather than claiming the thing is impossible */
-        why: `adds ${method.name} to the target class; the binder maps it to ` +
-          `${methodName(a) || method.name}#${a.values && a.values.value !== undefined ? String(a.values.value) : method.name} ` +
-          'through the accessor table, which needs that member in the name table'
+        why: `adds ${method.name} to the target class; the binder maps it through the accessor ` +
+          'table, which needs the member it names in the name table'
       });
     } else if (MEMBER.has(name)) {
       found.push({ injector: name, at: '', ok: true, why: 'member lookup through the name table' });
@@ -144,7 +143,8 @@ function accessorOf(mixin, targets, method) {
     if (name !== 'Accessor' && name !== 'Invoker') return;
     const values = a.values || {};
     const named = values.value !== undefined ? String(values.value) : '';
-    const bare = method.name.replace(/^(get|set|is)/, '');
+    /* Mixin's own default: an accessor drops get/set/is, an invoker drops `call` */
+    const bare = method.name.replace(name === 'Invoker' ? /^call/ : /^(get|set|is)/, '');
     const member = named || (bare ? bare[0].toLowerCase() + bare.slice(1) : method.name);
     const isStatic = values.static === true || values.static === 'true';
     const setter = name === 'Accessor' && values.value === undefined &&

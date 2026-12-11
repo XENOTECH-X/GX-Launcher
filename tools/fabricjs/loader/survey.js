@@ -4,6 +4,7 @@
  *   node tools/fabricjs/loader/survey.js mods/            # a folder of jars
  *   node tools/fabricjs/loader/survey.js a.jar b.jar
  *   node tools/fabricjs/loader/survey.js mods/ --json
+ *   node tools/fabricjs/loader/survey.js mods/ --names names.json   # with @Accessor mapping
  *
  * Per jar: what it declares, and how many of its mixin handlers can be honoured on
  * a compiled client (wrapping a function, or a member lookup) versus how many ask
@@ -28,6 +29,10 @@ const ensure = require('./mod');
 const mixins = require('./mixins');
 const { parse } = require('../../mod2efi/lib/classfile');
 const fabricApi = require('../runtime/fabric');
+const accessors = require('../runtime/accessors');
+
+/* the binder asks for owners the way Java writes them, and the mixin reader gives them that way */
+const dot = name => String(name || '').replace(/\//g, '.');
 
 /* What the jar asks of fabric-api, counted the way everything else here is counted: a member
  * is either answered by the runtime or refused by it, and the survey says which. A jar that
@@ -57,7 +62,7 @@ function fabricUse(files) {
   };
 }
 
-function surveyJar(file) {
+function surveyJar(file, names) {
   let files;
   try {
     files = jar.read(fs.readFileSync(file));
@@ -84,29 +89,43 @@ function surveyJar(file) {
     };
   }
   const mx = mixins.read(files, m.mod.mixins);
-  const bucket = !mx.handlers.length ? 'additive' : mx.blocked ? 'blocked' : 'wrappable';
+  /* with a name table in hand, an @Accessor or @Invoker is no longer out of reach: it is a
+   * member the table either carries or does not. Without one, those stay blocked, which is the
+   * resting state of a fresh checkout and is reported as such rather than assumed away. */
+  const plan = names ? accessors.plan(mx.accessors, names) : null;
+  const mapped = plan ? plan.calls : null;
+  const stillBlocked = mx.handlers.filter(h => {
+    if (h.ok) return false;
+    if (!mapped) return true;
+    return !mapped.has(`${dot(h.mixin)}#${h.method}${h.desc}`);
+  });
+  const bucket = !mx.handlers.length ? 'additive' : stillBlocked.length ? 'blocked' : 'wrappable';
   return {
     file: path.basename(file),
     id: m.mod.id,
     bucket,
     handlers: mx.handlers.length,
-    ok: mx.wrappable,
-    blocked: mx.blocked,
+    ok: mx.handlers.length - stillBlocked.length,
+    blocked: stillBlocked.length,
+    accessors: mx.accessors.length
+      ? { declared: mx.accessors.length, mapped: plan ? plan.calls.size : 0,
+          refused: plan ? plan.refused.length : mx.accessors.length }
+      : null,
     classes: [...files.keys()].filter(n => n.endsWith('.class')).length,
     fabric: fabricUse(files),
-    why: bucket === 'blocked' ? mx.handlers.filter(h => !h.ok).slice(0, 2).map(h => h.injector).join(', ') : ''
+    why: bucket === 'blocked' ? stillBlocked.slice(0, 2).map(h => h.injector).join(', ') : ''
   };
 }
 
-function collect(targets) {
+function collect(targets, names) {
   const out = [];
   targets.forEach(t => {
     const st = fs.statSync(t);
     if (st.isDirectory()) {
       fs.readdirSync(t).filter(f => f.endsWith('.jar')).sort()
-        .forEach(f => out.push(surveyJar(path.join(t, f))));
+        .forEach(f => out.push(surveyJar(path.join(t, f), names)));
     } else if (t.endsWith('.jar')) {
-      out.push(surveyJar(t));
+      out.push(surveyJar(t, names));
     }
   });
   return out;
@@ -129,6 +148,8 @@ function summary(rows) {
     fabricServed: rows.reduce((n, r) => n + (r.fabric ? r.fabric.served : 0), 0),
     fabricPending: rows.reduce((n, r) => n + (r.fabric ? r.fabric.pending : 0), 0),
     fabricRefused: rows.reduce((n, r) => n + (r.fabric ? r.fabric.refused + r.fabric.unknown : 0), 0),
+    accessorsDeclared: rows.reduce((n, r) => n + (r.accessors ? r.accessors.declared : 0), 0),
+    accessorsMapped: rows.reduce((n, r) => n + (r.accessors ? r.accessors.mapped : 0), 0),
     honourable: ok,
     outOfReach: blocked,
     shareHonourable: handlers ? Math.round((ok / handlers) * 100) : 0,
@@ -139,7 +160,8 @@ function summary(rows) {
 function render(rows) {
   const width = Math.max(4, ...rows.map(r => r.file.length));
   const lines = rows.map(r => {
-    const tally = r.handlers ? `${r.ok}/${r.handlers} ok` : '-';
+    const tally = (r.handlers ? `${r.ok}/${r.handlers} ok` : '-') +
+      (r.accessors ? ` (${r.accessors.mapped}/${r.accessors.declared} accessors)` : '');
     const parts = [
       r.fabric && r.fabric.pending ? `${r.fabric.pending} pending` : '',
       r.fabric && r.fabric.refused ? `${r.fabric.refused} refused` : '',
@@ -157,6 +179,10 @@ function render(rows) {
   if (s.handlers) {
     lines.push(`${s.handlers} mixin handlers: ${s.honourable} honourable (${s.shareHonourable}%), ${s.outOfReach} out of reach`);
   }
+  if (s.accessorsDeclared) {
+    lines.push(`${s.accessorsDeclared} accessors: ${s.accessorsMapped} mapped against this table` +
+      (s.accessorsMapped < s.accessorsDeclared ? `, ${s.accessorsDeclared - s.accessorsMapped} refused` : ''));
+  }
   if (s.fabricMembers) {
     lines.push(`${s.fabricMembers} fabric-api members named: ${s.fabricServed} served, ` +
       `${s.fabricPending} pending, ${s.fabricRefused} refused or not known`);
@@ -167,12 +193,15 @@ function render(rows) {
 function main(argv) {
   const args = argv.slice(2);
   const asJson = args.includes('--json');
-  const targets = args.filter(a => !a.startsWith('--'));
+  const at = args.indexOf('--names');
+  const namesPath = at >= 0 ? args[at + 1] : null;
+  const targets = args.filter((a, i) => !a.startsWith('--') && (at < 0 || i !== at + 1));
   if (!targets.length) {
-    console.error('usage: survey.js <dir-or-jar>... [--json]');
+    console.error('usage: survey.js <dir-or-jar>... [--json] [--names names.json]');
     process.exit(2);
   }
-  const rows = collect(targets);
+  const names = namesPath ? JSON.parse(fs.readFileSync(namesPath, 'utf8')) : null;
+  const rows = collect(targets, names);
   if (asJson) console.log(JSON.stringify({ rows, summary: summary(rows) }, null, 1));
   else console.log(render(rows));
 }

@@ -220,7 +220,14 @@ read of the field the annotation names, a `set` a write, an `Invoker` a call of 
 through the same alias the name table gives that member. So the useful question is now per member —
 does the table carry `ParticleEngine#particles`, `Particle#xd` and the rest — and the answer comes
 from the table of the build that shipped, not from an opinion. A static accessor (one that names a
-member on the class object) is still refused, with its own sentence. Its fabric-api use is seven members, four of them registries or hooks it cannot have.
+member on the class object) is still refused, with its own sentence.
+
+`survey.js <jars> --names out/names.json` asks that question of every jar given to it, and the
+build runs it on the jars in this checkout once it has written the table. Against a table built
+from Particle Rain's own members the count moves from 9 of 32 to 23 of 32, and the row changes
+from "blocked" to "blocked by nine call sites"; against a table missing one field, the getter and
+setter of that field are refused by name. What the shipped table carries is the remaining
+question, and it is answered per member rather than by a percentage. Its fabric-api use is seven members, four of them registries or hooks it cannot have.
 
 The Mod Menu row is 2 of 8 now, not 1: `@ModifyArg` on a marked call is honoured by rewriting the
 argument in the call expression, and the other six ask for a local, a MixinExtras expression, or

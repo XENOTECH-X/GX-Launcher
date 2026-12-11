@@ -524,6 +524,23 @@ jobs:
           print("::notice::" + summary)
           PY
 
+      # The table only matters if it answers the questions real jars ask of it. Every jar in the
+      # checkout is measured against the table this run just wrote: how many of its mixin handlers
+      # can be honoured, and how many of its @Accessor/@Invoker members the table actually carries.
+      # This is printed, not enforced — a jar with call-site mixins is blocked for reasons the
+      # table cannot fix, and a build should say so rather than fail on it.
+      - name: What the table binds, measured on this repo's jars
+        run: |
+          JARS=$(ls ./*.jar 2>/dev/null || true)
+          if [ -z "$JARS" ]; then echo "no jars in the checkout to measure"; exit 0; fi
+          node tools/fabricjs/loader/survey.js $JARS --names out/names.json | tee out/survey.txt
+          {
+            echo "### what this table binds"
+            echo '```'
+            cat out/survey.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: What came out
         if: always()
         run: |

@@ -126,6 +126,54 @@ check('nothing in this folder is refused', survey.summary(rows).refused === 0);
 check('the rendered survey states the handler split', /1 honourable \(13%\)/.test(survey.render(rows)),
   survey.render(rows).split('\n').pop());
 
+/* ---------------- with a name table, the accessor half stops being out of reach -------------
+ * The table is built here from the jar's own accessors, one alias per member, because this
+ * checkout does not carry the table the build produces. What is being checked is the rule, not
+ * the aliases: a member the table names lifts its handler, a member it lacks keeps it blocked. */
+{
+  const prPath = path.join(ROOT, 'particlerain-4.0.4+26.2-fabric.jar');
+  if (!fs.existsSync(prPath)) {
+    console.log('SKIP Particle Rain is not in the checkout: its accessors go unmeasured here');
+  } else {
+    const accessors = require('../tools/fabricjs/runtime/accessors');
+    const files = jar.read(fs.readFileSync(prPath));
+    const mod = ensure.read(files);
+    const report = mixins.read(files, mod.mod.mixins);
+    /* names.json is three flat maps — class -> alias, `name+desc` -> alias, field -> alias —
+     * because TeaVM hands every member of a shape the same alias */
+    const names = { classes: {}, instanceMethods: {}, instanceFields: {}, staticMethods: {} };
+    let n = 0;
+    report.accessors.forEach(a => {
+      const owner = String(a.target).replace(/\//g, '.');
+      names.classes[owner] = 'c' + (n++);
+      if (a.kind === 'invoke') names.instanceMethods[a.member + a.desc] = 'm' + n;
+      else names.instanceFields[a.member] = 'f' + n;
+      n++;
+    });
+    const planned = accessors.plan(report.accessors, names);
+    check('every one of Particle Rain\'s 14 accessors maps once the table carries its member',
+      planned.calls.size === 14 && planned.refused.length === 0,
+      `${planned.calls.size} mapped, ${planned.refused.length} refused`);
+
+    const withoutTable = survey.collect([prPath])[0];
+    const withTable = survey.collect([prPath], names)[0];
+    check('a table turns 9 of 32 honourable into 23 of 32', withoutTable.ok === 9 && withTable.ok === 23,
+      `${withoutTable.ok} -> ${withTable.ok}`);
+    check('and the jar stops being blocked by its accessors, only by its call sites',
+      withoutTable.bucket === 'blocked' && withTable.bucket === 'blocked' && withTable.blocked === 9,
+      `${withoutTable.bucket} ${withoutTable.blocked} -> ${withTable.bucket} ${withTable.blocked}`);
+
+    /* one member removed: that accessor goes back to being refused, by name, and the count says so */
+    delete names.instanceFields['xd'];
+    const missing = accessors.plan(report.accessors, names);
+    /* both the getter and the setter of that one field go with it, and each says so by name */
+    check('a member the table lacks is refused with the class and the member named',
+      missing.refused.length === 2 &&
+      missing.refused.every(r => /net\.minecraft\.client\.particle\.Particle#xd\b/.test(r.why)),
+      missing.refused.length ? missing.refused.map(r => r.method).join(' ') : '(nothing refused)');
+  }
+}
+
 /* ---------------- Particle Rain, from its jar: where its 32 handlers actually land -------- */
 {
   const prPath = path.join(ROOT, 'particlerain-4.0.4+26.2-fabric.jar');
