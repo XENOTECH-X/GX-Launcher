@@ -162,6 +162,38 @@ function modifyArgShape(desc, index, types) {
 }
 
 /**
+ * `@ModifyReturnValue`: the handler is handed what the method computed and returns what to
+ * return instead.
+ *
+ * This is MixinExtras' spelling of "at RETURN, but the value is a parameter": no
+ * CallbackInfoReturnable, no cancel, just a value in and a value out. It reaches the method, not
+ * a call inside it, so a wrapper can honour it — and unlike the CallbackInfo form it cannot
+ * decline to change anything by accident, because whatever it returns is the result.
+ */
+function modifyReturnShape(desc, returnType) {
+  const params = paramsOf(desc);
+  const ret = desc.slice(desc.lastIndexOf(')') + 1);
+  if (!returnType || returnType === 'V') {
+    return { reason: 'the method returns nothing, so there is no return value to modify' };
+  }
+  if (params.length !== 1 && params.length !== 2) {
+    return {
+      reason: `@ModifyReturnValue handler takes ${params.length} values; it needs the return value,` +
+        ' and at most the instance in front of it'
+    };
+  }
+  const takesSelf = params.length === 2;
+  const valueType = takesSelf ? params[1] : params[0];
+  if (valueType !== returnType) {
+    return { reason: `handler takes ${valueType} and the method returns ${returnType}` };
+  }
+  if (ret !== returnType) {
+    return { reason: `handler returns ${ret} and the method returns ${returnType}` };
+  }
+  return { ok: true, mode: 'modifyReturn', takesSelf };
+}
+
+/**
  * The values a call site's descriptor says it takes: `(I, Lnet/minecraft/ItemStack;)V` ->
  * `{ self, args: ['I', 'Lnet/minecraft/ItemStack;'] }`. The instance is the call's owner, and a
  * static call has none — the sidecar's call type says which, and the callee carries the owner.
@@ -237,5 +269,5 @@ function returnOf(site) {
 
 module.exports = {
   paramsOf, OPERATION, CALLBACK_INFO, CALLBACK_RETURNABLE, PRIMITIVES, isRef, fills,
-  callShape, modifyArgShape, typesOf, callbackInfo, defaultOf, returnOf
+  callShape, modifyArgShape, modifyReturnShape, typesOf, callbackInfo, defaultOf, returnOf
 };

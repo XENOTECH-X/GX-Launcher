@@ -111,9 +111,12 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
     it there: the handler returns the replacement, and the receiver, the other arguments and the
     value the call returns are untouched. `index` says which argument; an index the call does not
     have, or a handler that does not take that argument's type, is refused by name.
+  - `@ModifyReturnValue` (MixinExtras) — the method's return value. This is "at RETURN, but the
+    value is a parameter": the wrapper runs the body, hands the handler what it computed, and
+    answers with whatever the handler returns.
   - `@ModifyVariable`, `@ModifyConstant`, `@ModifyReceiver`, `@ModifyArgs`, and a MixinExtras
     expression point that names no callee — refused by name: each addresses something a call
-    expression does not contain — a local, a constant, a receivers *expression* — and a splice
+    expression does not contain — a local, a constant, a receiver *expression* — and a splice
     has no text of that to rewrite.
 
   Measured on the mod this project started for, AppleSkin's `1.21.11-fabric` branch: its four

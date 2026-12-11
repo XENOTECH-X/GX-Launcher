@@ -18,10 +18,10 @@
 
 const { parse } = require('../../mod2efi/lib/classfile');
 
-const WRAPPING = new Set(['Inject', 'Overwrite']);
+const WRAPPING = new Set(['Inject', 'Overwrite', 'ModifyReturnValue']);
 const MEMBER = new Set(['Shadow', 'Accessor', 'Invoker', 'Final', 'Mutable']);
 const CALLSITE = new Set(['Redirect', 'ModifyArg', 'ModifyVariable', 'ModifyConstant', 'WrapOperation',
-  'ModifyExpressionValue', 'ModifyReturnValue', 'ModifyReceiver']);
+  'ModifyExpressionValue', 'ModifyReceiver']);
 const OK_POINTS = new Set(['HEAD', 'RETURN', 'TAIL']);
 
 /* the parser hands back dotted names; a fixture or a hand-made annotation may use the
@@ -74,10 +74,14 @@ function classifyMethod(method) {
   (method.annotations || []).forEach(a => {
     const name = simple(a.type);
     if (WRAPPING.has(name)) {
-      const at = name === 'Inject' ? pointOf(a) : '';
+      const at = (name === 'Inject' || name === 'ModifyReturnValue') ? pointOf(a) : '';
       const locals = !!(a.values && (a.values.locals === true || a.values.locals === 'true'));
       const printable = !!(a.values && a.values.print === true);
-      const ok = name === 'Overwrite' || (OK_POINTS.has(at) && !locals && !printable);
+      /* @ModifyReturnValue is MixinExtras' "at RETURN, value as a parameter": it reaches the
+       * method, so it is method-level like an @Inject at RETURN rather than a call site */
+      const returnValue = name === 'ModifyReturnValue';
+      const ok = name === 'Overwrite' ||
+        (returnValue ? (at === 'RETURN' || at === '*') : (OK_POINTS.has(at) && !locals && !printable));
       found.push({
         injector: name, at: at || '*', ok,
         /* an @Overwrite has no `method =`: it replaces the method whose signature it copies */
@@ -85,7 +89,8 @@ function classifyMethod(method) {
         /* an overwrite is named after the method it replaces and copies its signature */
         methodRef: name === 'Overwrite' ? method.name : methodRef(a),
         callee: calleeOf(a),
-        why: ok ? (name === 'Overwrite' ? 'body is replaced' : `wraps at ${at}`)
+        why: ok ? (name === 'Overwrite' ? 'body is replaced'
+          : returnValue ? 'the value at RETURN is rewritten' : `wraps at ${at}`)
           : locals ? 'asks for the target method\'s locals, which do not exist once compiled'
             : printable ? 'asks to print the target method\'s bytecode'
               : at ? `injects at ${at}, which is a call site inside a compiled method`

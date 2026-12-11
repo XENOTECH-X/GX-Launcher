@@ -21,7 +21,7 @@
  * same arguments, the same return — so nothing above it can tell the difference.
  */
 
-const { paramsOf, callShape, callbackInfo, defaultOf, returnOf } = require('./shape');
+const { paramsOf, callShape, callbackInfo, defaultOf, returnOf, modifyReturnShape } = require('./shape');
 
 /* the annotation points that address a method rather than a call inside it */
 const METHOD_POINTS = new Set(['HEAD', 'RETURN', 'TAIL']);
@@ -134,6 +134,14 @@ function wrapper(handler, shape, body, target) {
   const returnType = returnTypeOf(target);
   const picksOf = offered => (shape.picks || offered.map((_, i) => i)).map(i => offered[i]);
 
+  if (shape.mode === 'modifyReturn') {
+    /* the body runs, and what the handler answers is what the method answers */
+    return original => function (...args) {
+      const value = original.apply(this, args);
+      return body(...(shape.takesSelf ? [this, this, value] : [this, value]));
+    };
+  }
+
   if (shape.mode === 'overwrite') {
     return original => function (...args) {
       const offered = target.kind === STATIC ? args : [this, ...args];
@@ -220,6 +228,8 @@ function install(options) {
 function verdict(handler, names) {
   if (handler.injector === 'Overwrite') {
     /* still has to be found in the table, which the lookup below does */
+  } else if (handler.injector === 'ModifyReturnValue') {
+    /* method-level, like an @Inject at RETURN, but the value is a parameter and a return */
   } else if (handler.injector !== 'Inject') {
     return { ok: false, why: `@${handler.injector} is not a method-level hook` };
   } else if (!METHOD_POINTS.has(String(handler.at || '').toUpperCase())) {
@@ -228,6 +238,18 @@ function verdict(handler, names) {
 
   const target = resolve(handler, names);
   if (!target.ok) return { ok: false, why: target.why };
+
+  if (handler.injector === 'ModifyReturnValue') {
+    const shape = modifyReturnShape(handler.desc, returnTypeOf(target));
+    if (shape.reason) return { ok: false, why: shape.reason };
+    return {
+      ok: true,
+      mode: 'modifyReturn',
+      target,
+      shape,
+      why: `wraps ${target.owner}.${String(handler.methodRef || handler.target).trim()} via ${target.alias}.${target.key}`
+    };
+  }
 
   const shape = shapeOf(handler, target);
   if (shape.reason) return { ok: false, why: shape.reason };

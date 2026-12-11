@@ -87,6 +87,23 @@ function onGet() {
   return { name: 'onGet', desc: `(I${RETURNABLE})V`, code: a, access: ACCESS.PUBLIC, annotations: [inject('get', 'RETURN')] };
 }
 
+/* @ModifyReturnValue: the value the method computed arrives as a parameter, and what the
+ * handler returns is what the method returns. MixinExtras' spelling of "at RETURN". */
+function onGetValue() {
+  const a = new Assembler({ maxLocals: 2, maxStack: 2 });
+  a.iload(1);
+  a.iconst(2);
+  a.imul();
+  a.returnInt();
+  return {
+    name: 'doubleGet', desc: '(I)I', code: a, access: ACCESS.PUBLIC,
+    annotations: [{
+      type: 'com/llamalad7/mixinextras/injector/ModifyReturnValue',
+      values: { method: 'get', at: { annotation: { type: AT, values: { value: 'RETURN' } } } }
+    }]
+  };
+}
+
 /* @Overwrite: the handler is the body */
 function onSize() {
   const a = new Assembler({ maxLocals: 2, maxStack: 2 });
@@ -142,7 +159,7 @@ function demoJar() {
       entrypoints: { client: ['demo.DemoMod'] }, mixins: ['demo.mixins.json']
     }))],
     ['demo.mixins.json', Buffer.from(JSON.stringify({ package: 'demo.mixin', mixins: ['HudMixin'] }))],
-    ['demo/mixin/HudMixin.class', Buffer.from(mixinOf('demo/Hud', [onRender(), onTick(), onWidth(), onGet(), onSize()]))],
+    ['demo/mixin/HudMixin.class', Buffer.from(mixinOf('demo/Hud', [onRender(), onTick(), onWidth(), onGet(), onGetValue(), onSize()]))],
     ['demo/DemoMod.class', Buffer.from(main)]
   ]);
 }
@@ -155,16 +172,16 @@ const report = mixins.read(demoJar(), ['demo.mixins.json']);
 const handlerFor = name => report.handlers.find(h => h.method === name);
 
 check('the reader sees the handlers and the points they name',
-  report.handlers.length === 5 && report.problems.length === 0,
+  report.handlers.length === 6 && report.problems.length === 0,
   report.handlers.map(h => `${h.method}:${h.injector}@${h.at}`).join(' '));
 
 {
-  const readings = ['onRender', 'onTick', 'onWidth', 'onGet', 'size']
+  const readings = ['onRender', 'onTick', 'onWidth', 'onGet', 'doubleGet', 'size']
     .map(name => ({ name, verdict: patches.verdict(handlerFor(name), names) }));
   check('every contract is honourable', readings.every(r => r.verdict.ok),
     readings.map(r => `${r.name}: ${r.verdict.ok ? r.verdict.mode : r.verdict.why}`).join(' | '));
   check('each is installed in the mode its point asks for',
-    readings.map(r => r.verdict.mode).join(',') === 'head,head,head,return,overwrite',
+    readings.map(r => r.verdict.mode).join(',') === 'head,head,head,return,modifyReturn,overwrite',
     readings.map(r => r.verdict.mode).join(','));
   check('the target is a property of the bundle, not a name the mod supplies',
     readings.every(r => r.verdict.target.key), readings.map(r => r.verdict.target.key).join(','));
@@ -206,16 +223,16 @@ const booted = page.boot({
 check('the mod loads', booted.mods.length === 1, JSON.stringify(booted.refused[0] || null));
 check('nothing is spliced, because every handler here addresses a method',
   booted.installed.length === 0 && booted.spliced.length === 0, booted.installed.length);
-check('five method hooks are pending', booted.pending.length === 5,
+check('six method hooks are pending', booted.pending.length === 6,
   JSON.stringify(booted.pending.map(p => p.mode)));
 
 const hud = new win.h();
 check('before the hooks are installed the client is untouched', hud.a(3) === 6 && hud.calls === 1, `${hud.a(3)}/${hud.calls}`);
 
 booted.start();                       // the client is up, so the wrappers go on
-check('installing is part of starting', booted.patched.length === 5,
+check('installing is part of starting', booted.patched.length === 6,
   JSON.stringify(booted.patchErrors[0] || null));
-check('installing twice does not wrap twice', (booted.installPatches(), booted.patched.length === 5));
+check('installing twice does not wrap twice', (booted.installPatches(), booted.patched.length === 6));
 
 /* HEAD, cancellable */
 {
@@ -234,7 +251,11 @@ check('installing twice does not wrap twice', (booted.installPatches(), booted.p
 /* RETURN: the value the method computed is visible to the handler */
 {
   win.demo_Probe.seen.length = 0;
-  check('a RETURN hook sees the value the body returned', hud.b(6) === 7, hud.b(6));
+  /* the call is made inside the check: the probe is how the RETURN handler reports what it saw */
+  check('a RETURN hook sees the value the body returned', (hud.b(6), win.demo_Probe.seen[0] === 7),
+    win.demo_Probe.seen.join(','));
+  check('and a @ModifyReturnValue handler replaces it: 7 doubled is what the caller gets',
+    hud.b(6) === 14, hud.b(6));
   check('and the handler received it', win.demo_Probe.seen[0] === 7, win.demo_Probe.seen.join(','));
 }
 
@@ -248,7 +269,7 @@ check('installing twice does not wrap twice', (booted.installPatches(), booted.p
 {
   const before = hud.a(2);
   const other = page.boot({ html: '<script></script>', spans: null, names, global: win, mods: [demoJar()] });
-  check('a second page can be built over the first', other.pending.length === 5);
+  check('a second page can be built over the first', other.pending.length === 6);
   /* the second page installs over the first page's wrappers; both handlers now run, which is
    * what two mods hooking one method means */
   other.installPatches();
@@ -268,7 +289,9 @@ check('installing twice does not wrap twice', (booted.installPatches(), booted.p
   const result = patches.install({ global: win2, target, wrapperFor: original => function (x) { return original.call(this, x) * 2; } });
   check('a second hook on one method installs over the first', result.ok === true, result.why);
   const hud2 = new win2.h();
-  check('and both wrappers run', hud2.b(3) === 8, hud2.b(3));
+  /* b is 3 + 1 = 4, then the page's @ModifyReturnValue doubles it to 8, then this hook doubles
+   * it again to 16: three functions, outermost last, each seeing what the one inside returned */
+  check('and every wrapper runs, each on the value the one inside it returned', hud2.b(3) === 16, hud2.b(3));
   result.remove();
   check('removing it restores exactly the function that was there', win2.h.prototype.b === before,
     win2.h.prototype.b === before ? 'same' : 'different');
