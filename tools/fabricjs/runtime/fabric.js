@@ -7,14 +7,18 @@
  * members of fabric-api in its entire bytecode — an event bus, a loader handle, and four
  * networking calls. Eight is a list a runtime can answer for.
  *
- * So each member is one of two things, and there is no third:
+ * So each member is exactly one of three things:
  *
  *   served   the runtime does what the API would have done (an event bus is an event bus)
+ *   pending  the object exists and can be registered on, but nothing fires it yet — the hook
+ *            that would is named, so a listener that never runs is a known state, not a mystery
  *   refused  named, with the reason, before the mod's first call rather than at it
  *
  * A stand-in that returns undefined would make the mod look loaded and behave wrong, which is
  * the failure mode this whole tree exists to prevent: `call()` throws for a member that was not
- * provided, and the refusal sentence is the error.
+ * provided, and the refusal sentence is the error. A pending member is the quieter version of
+ * the same danger, which is why it is stated rather than counted as served: a mod that registers
+ * on an event nobody fires has not been honoured, it has been parked.
  */
 
 /* Fabric's ArrayBackedEvent invokes listeners in reverse registration order and returns whatever
@@ -47,10 +51,11 @@ const SERVED = new Map([
   ['net.fabricmc.loader.api.FabricLoader#getInstance ()Lnet/fabricmc/loader/api/FabricLoader;', 'loader']
 ]);
 
-/* Field lookups, which bytecode spells without a descriptor. Ticking is a real hook in the
- * compiled client (the server tick exists there); the event is handed out, and the runtime's
- * tick wrapper fires it. Until that wrapper is installed the event simply has no listeners
- * when the game ticks, which is the honest state of it. */
+/* An event object a mod can register on, whose firing depends on a hook in the compiled client
+ * that has not been installed yet. The object is handed out exactly as the API would hand it
+ * out — registering must be possible before the hook lands — and the member is reported as
+ * pending, with the hook said out loud, so a listener that never runs is visible in the table
+ * and not only in a mod's behaviour. */
 const SERVED_FIELDS = new Map([
   ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_LEVEL_TICK', 'tick'],
   ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_WORLD_TICK', 'tick'],
@@ -72,6 +77,18 @@ const REFUSED = new Map([
     'sending a payload needs the same channel, from the server side of a client that has no server socket'],
   ['net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry#clientboundPlay ()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;',
     'a payload registry exists to declare a channel the client does not have']
+]);
+
+/* Members whose object exists but is not fired yet: the reason is the hook that is missing. */
+const PENDING_FIELDS = new Map([
+  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_LEVEL_TICK',
+    'the server tick runs in the compiled client, but the wrapper that fires this event is not installed'],
+  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_WORLD_TICK',
+    'the server tick runs in the compiled client, but the wrapper that fires this event is not installed'],
+  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#START_LEVEL_TICK',
+    'the server tick runs in the compiled client, but the wrapper that fires this event is not installed'],
+  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#START_WORLD_TICK',
+    'the server tick runs in the compiled client, but the wrapper that fires this event is not installed']
 ]);
 
 function createSurface(options = {}) {
@@ -133,15 +150,18 @@ function createSurface(options = {}) {
   /** what a jar asks of fabric-api, split into what is answered and what is refused */
   function audit(refs) {
     const served = [];
+    const pending = [];
     const refused = [];
     const unknown = [];
     refs.forEach(ref => {
       const key = String(ref);
-      if (SERVED.has(key) || SERVED_FIELDS.has(fieldKey(key))) served.push(key);
-      else if (REFUSED.has(key) || REFUSED.has(fieldKey(key))) refused.push({ ref: key, why: REFUSED.get(key) || REFUSED.get(fieldKey(key)) });
+      const field = fieldKey(key);
+      if (SERVED.has(key)) served.push(key);
+      else if (SERVED_FIELDS.has(field)) pending.push({ ref: key, why: PENDING_FIELDS.get(field) || 'nothing fires this yet' });
+      else if (REFUSED.has(key) || REFUSED.has(field)) refused.push({ ref: key, why: REFUSED.get(key) || REFUSED.get(field) });
       else unknown.push(key);
     });
-    return { served, refused, unknown };
+    return { served, pending, refused, unknown };
   }
 
   return {
@@ -159,11 +179,16 @@ function createSurface(options = {}) {
 
 function render(audit) {
   const lines = [];
-  const total = audit.served.length + audit.refused.length + audit.unknown.length;
+  const pending = audit.pending || [];
+  const total = audit.served.length + pending.length + audit.refused.length + audit.unknown.length;
   if (!total) return lines;
   lines.push(`fabric api: ${total} members named — ${audit.served.length} served, ` +
-    `${audit.refused.length} refused, ${audit.unknown.length} not known`);
+    `${pending.length} pending, ${audit.refused.length} refused, ${audit.unknown.length} not known`);
   audit.served.forEach(ref => lines.push(`  served   ${ref}`));
+  pending.forEach(p => {
+    lines.push(`  pending  ${p.ref}`);
+    lines.push(`           ${p.why}`);
+  });
   audit.refused.forEach(r => {
     lines.push(`  refused  ${r.ref}`);
     lines.push(`           ${r.why}`);
@@ -174,5 +199,5 @@ function render(audit) {
 
 module.exports = {
   createSurface, createEvent, render,
-  SERVED, SERVED_FIELDS, REFUSED
+  SERVED, SERVED_FIELDS, PENDING_FIELDS, REFUSED
 };

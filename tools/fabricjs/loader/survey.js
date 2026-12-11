@@ -26,6 +26,36 @@ const path = require('path');
 const jar = require('./jar');
 const ensure = require('./mod');
 const mixins = require('./mixins');
+const { parse } = require('../../mod2efi/lib/classfile');
+const fabricApi = require('../runtime/fabric');
+
+/* What the jar asks of fabric-api, counted the way everything else here is counted: a member
+ * is either answered by the runtime or refused by it, and the survey says which. A jar that
+ * never touches fabric-api gets nothing here, because a zero would read as a measurement. */
+function fabricUse(files) {
+  const own = new Set([...files.keys()].filter(n => n.endsWith('.class'))
+    .map(n => n.slice(0, -6).replace(/\//g, '.')));
+  const members = new Set();
+  const mine = ref => own.has(String(ref).split('#')[0]);
+  for (const [name, buf] of files) {
+    if (!name.endsWith('.class') || name.startsWith('META-INF/versions/')) continue;
+    let parsed;
+    try { parsed = parse(buf); } catch (e) { continue; }
+    /* a jar that contains the API calls its own classes, and that is not a mod reaching into
+     * fabric-api: the question is what a jar needs from something it does not ship */
+    parsed.refs.methods.forEach(ref => { if (/^net\.fabricmc\./.test(ref) && !mine(ref)) members.add(ref); });
+    parsed.refs.fields.forEach(ref => { if (/^net\.fabricmc\./.test(ref) && !mine(ref)) members.add(ref); });
+  }
+  if (!members.size) return null;
+  const audit = fabricApi.createSurface().audit([...members].sort());
+  return {
+    members: members.size,
+    served: audit.served.length,
+    pending: audit.pending.length,
+    refused: audit.refused.length,
+    unknown: audit.unknown.length
+  };
+}
 
 function surveyJar(file) {
   let files;
@@ -49,7 +79,8 @@ function surveyJar(file) {
     return {
       file: path.basename(file), id: m.mod.id, bucket: 'library',
       why: m.mod.nestedJars.length ? `${m.mod.nestedJars.length} nested modules` : 'no entrypoints',
-      handlers: 0, ok: 0, blocked: 0, classes: [...files.keys()].filter(n => n.endsWith('.class')).length
+      handlers: 0, ok: 0, blocked: 0, classes: [...files.keys()].filter(n => n.endsWith('.class')).length,
+      fabric: fabricUse(files)
     };
   }
   const mx = mixins.read(files, m.mod.mixins);
@@ -62,6 +93,7 @@ function surveyJar(file) {
     ok: mx.wrappable,
     blocked: mx.blocked,
     classes: [...files.keys()].filter(n => n.endsWith('.class')).length,
+    fabric: fabricUse(files),
     why: bucket === 'blocked' ? mx.handlers.filter(h => !h.ok).slice(0, 2).map(h => h.injector).join(', ') : ''
   };
 }
@@ -93,6 +125,10 @@ function summary(rows) {
     library: count('library'),
     refused: count('refused'),
     handlers,
+    fabricMembers: rows.reduce((n, r) => n + (r.fabric ? r.fabric.members : 0), 0),
+    fabricServed: rows.reduce((n, r) => n + (r.fabric ? r.fabric.served : 0), 0),
+    fabricPending: rows.reduce((n, r) => n + (r.fabric ? r.fabric.pending : 0), 0),
+    fabricRefused: rows.reduce((n, r) => n + (r.fabric ? r.fabric.refused + r.fabric.unknown : 0), 0),
     honourable: ok,
     outOfReach: blocked,
     shareHonourable: handlers ? Math.round((ok / handlers) * 100) : 0,
@@ -104,7 +140,14 @@ function render(rows) {
   const width = Math.max(4, ...rows.map(r => r.file.length));
   const lines = rows.map(r => {
     const tally = r.handlers ? `${r.ok}/${r.handlers} ok` : '-';
-    return `${r.file.padEnd(width)}  ${r.bucket.padEnd(9)}  ${tally.padEnd(10)}` +
+    const parts = [
+      r.fabric && r.fabric.pending ? `${r.fabric.pending} pending` : '',
+      r.fabric && r.fabric.refused ? `${r.fabric.refused} refused` : '',
+      r.fabric && r.fabric.unknown ? `${r.fabric.unknown} not known` : ''
+    ].filter(Boolean);
+    const fabric = r.fabric ? `  fabric api ${r.fabric.served}/${r.fabric.members}` +
+      (parts.length ? ` (${parts.join(', ')})` : '') : '';
+    return `${r.file.padEnd(width)}  ${r.bucket.padEnd(9)}  ${tally.padEnd(10)}${fabric}` +
       (r.why ? `  ${r.why}` : '');
   });
   const s = summary(rows);
@@ -113,6 +156,10 @@ function render(rows) {
     `${s.blocked} blocked, ${s.library} libraries, ${s.refused} refused`);
   if (s.handlers) {
     lines.push(`${s.handlers} mixin handlers: ${s.honourable} honourable (${s.shareHonourable}%), ${s.outOfReach} out of reach`);
+  }
+  if (s.fabricMembers) {
+    lines.push(`${s.fabricMembers} fabric-api members named: ${s.fabricServed} served, ` +
+      `${s.fabricPending} pending, ${s.fabricRefused} refused or not known`);
   }
   return lines.join('\n');
 }

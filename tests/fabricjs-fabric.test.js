@@ -92,7 +92,13 @@ if (!fs.existsSync(jarPath)) {
 
   check('AppleSkin names eight members of fabric-api, and all eight are accounted for',
     refs.length === 8 && audit.unknown.length === 0,
-    `${refs.length} named, ${audit.served.length} served, ${audit.refused.length} refused, ${audit.unknown.length} unknown`);
+    `${refs.length} named, ${audit.served.length} served, ${audit.pending.length} pending, ` +
+    `${audit.refused.length} refused, ${audit.unknown.length} unknown`);
+
+  check('the tick event is pending, not served: the object exists, nothing fires it yet',
+    audit.pending.length === 1 && /ServerTickEvents#END_LEVEL_TICK/.test(audit.pending[0].ref) &&
+    /wrapper that fires this event is not installed/.test(audit.pending[0].why),
+    audit.pending.map(p => p.why).join(' | ').slice(0, 100));
 
   check('every refusal carries a sentence, not just a name',
     audit.refused.every(r => typeof r.why === 'string' && r.why.split(' ').length >= 4),
@@ -127,8 +133,11 @@ if (!fs.existsSync(jarPath)) {
   const lines = fabric.render({ served: ['a#b ()V'], refused: [{ ref: 'c#d ()V', why: 'because it cannot' }], unknown: ['e#f ()V'] });
   const text = lines.join('\n');
   check('the report says how many of each, and names the refused member with its reason',
-    /1 served, 1 refused, 1 not known/.test(text) && text.includes('because it cannot') && text.includes('e#f'),
+    /1 served, 0 pending, 1 refused, 1 not known/.test(text) && text.includes('because it cannot') && text.includes('e#f'),
     lines.length + ' lines');
+  const withPending = fabric.render({ served: [], pending: [{ ref: 'p#q ()V', why: 'the hook is not installed' }], refused: [], unknown: [] });
+  check('and a pending member is named with the hook that is missing',
+    withPending.join('\n').includes('pending  p#q') && withPending.join('\n').includes('the hook is not installed'));
 }
 
 console.log(failures.length ? `\nFAILURES\n${failures.map(f => '  ' + f).join('\n')}` : `\nALL PASS (${passes} checks)`);

@@ -138,7 +138,7 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
 | 4 | loader: jar → `fabric.mod.json` → entrypoints → mixins → symbol resolve | **done** — `loader/`, 33 checks in `tests/fabricjs-loader.test.js` |
 | 5 | emitter: the jar's classes → JS, calling through the table | **done** — 532 of 532 methods of Mod Menu, longs included |
 | 6 | a real Fabric mod running in the page | method hooks done (`@Inject` HEAD/RETURN, `@Overwrite`); call-site splicing waits on the span sidecar |
-| 7 | fabric-api, as far as a mod actually reaches into it | **measured** — `runtime/fabric.js`, 14 checks in `tests/fabricjs-fabric.test.js`; AppleSkin's 8 members: 5 served, 3 refused by name |
+| 7 | fabric-api, as far as a mod actually reaches into it | **measured** — `runtime/fabric.js`, 16 checks in `tests/fabricjs-fabric.test.js`; AppleSkin's 8 members: 4 served, 1 pending, 3 refused by name |
 
 ## Reading a real jar
 
@@ -224,27 +224,38 @@ fabric-api, in total.
 |---|---|
 | `Event#register`, `Event#invoker` | served — a listener list, invoked back to front as Fabric's array-backed event does |
 | `EventFactory#createArrayBacked` | served — makes one of those |
-| `ServerTickEvents#END_LEVEL_TICK` | served — the event object exists and can be registered on |
+| `ServerTickEvents#END_LEVEL_TICK` | **pending** — the object exists and can be registered on; nothing fires it yet (the wrapper that would is not installed) |
 | `FabricLoader#getInstance` | served — `isModLoaded`, `getAllMods` against the mods that were loaded |
 | `ClientPlayNetworking#registerGlobalReceiver` | **refused** — a custom-payload channel the compiled client does not open |
 | `ServerPlayNetworking#send` | **refused** — the same channel, from the side a browser client does not have |
 | `PayloadTypeRegistry#clientboundPlay` | **refused** — a registry for that channel |
 
-That split is what `runtime/fabric.js` is: a table of members, each either served or refused
-with a sentence. There is no third state, and in particular no stub: `call()` throws for a
-member that was not provided, because a stand-in that returns `undefined` makes a mod look
-loaded and behave wrong. `loader/contract.js` prints the table for any jar:
+That split is what `runtime/fabric.js` is: a table of members, each served, pending or refused
+with a sentence. There is no stub: `call()` throws for a member that was not provided, because a
+stand-in that returns `undefined` makes a mod look loaded and behave wrong. Pending exists
+because the quieter version of that danger is an event a mod registers on that nothing ever
+fires — parked, not honoured — so it is counted apart instead of being called served.
+`loader/contract.js` prints the table for any jar:
 
 ```
 $ node tools/fabricjs/loader/contract.js appleskin-fabric-mc26.2-3.0.10.jar
-fabric api: 8 members named — 5 served, 3 refused, 0 not known
+fabric api: 8 members named — 4 served, 1 pending, 3 refused, 0 not known
   served   net.fabricmc.loader.api.FabricLoader#getInstance ()Lnet/fabricmc/loader/api/FabricLoader;
+  pending  net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_LEVEL_TICK Lnet/fabricmc/fabric/api/event/Event;
+           the server tick runs in the compiled client, but the wrapper that fires this event is not installed
   refused  net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (...)
            registering a global receiver needs a custom-payload channel, and the compiled client opens none
 ```
 
 So AppleSkin's HUD work — ten `@Inject`s, all honourable — is not the part standing between it
 and the screen. Its networking is, and that is one channel to open, not an API to port.
+
+Across the jars in this checkout — Mod Menu, placeholder-api, AppleSkin — 21 members of
+fabric-api are named in total: 7 served, 1 pending, 13 refused or not known. Mod Menu alone
+accounts for nine of those and they are not exotic: `ClientTickEvents#END_CLIENT_TICK`,
+`ScreenEvents#AFTER_INIT`, `Screens#getWidgets`, `KeyMappingHelper#registerKeyMapping` need
+hooks into the compiled client, while `SemanticVersion#parse`, `ModEnvironment#CLIENT`,
+`ModOrigin$Kind#PATH`, `CustomValue$CvType#OBJECT` are value types that could simply be written.
 
 Two consequences worth stating plainly. A mod whose fabric-api use is all init-time
 (`FabricLoader`, `EventFactory`, `*Events`) needs no additional work at all. A mod that
