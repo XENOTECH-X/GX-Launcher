@@ -76,6 +76,7 @@ const SHIMS = new Set([
 
 const { receiver } = require('./receiver');
 const { createDerived } = require('./derived');
+const { served } = require('./served');
 
 /** the tables names.json provides, with the key shapes the build writes */
 function lookupKeys(site) {
@@ -139,6 +140,8 @@ function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
   const keys = lookupKeys(site);
   /* what the game's source says a lost member does; built once per name table */
   const source = () => derived || defaultDerived(names, client);
+  /* a member the runtime writes itself, because the client and the source both have nothing */
+  const handed = () => served(site, { names, client, global: client && client.global });
   const java = JAVA[`${keys.owner}.${keys.method}`];
   if (java) return java;
 
@@ -153,6 +156,8 @@ function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
     if (accessor.kind === 'invoke') {
       const fn = client.instanceMethod && client.instanceMethod(accessor.alias, accessor.member, accessor.memberDesc, 'virtual');
       if (!fn) {
+        const hand = handed();
+        if (hand && hand.call) return hand;
         const viaSource = source().resolve(
           { kind: 'virtual', name: accessor.member, desc: accessor.memberDesc, owner: accessor.owner },
           accessor.owner, keys);
@@ -181,7 +186,14 @@ function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
     } };
   }
   const alias = (names.classes && names.classes[keys.owner]) || (SHIMS.has(site.owner) ? site.owner : null);
-  if (!alias) return { reason: `class ${keys.owner} is not in the name table` };
+  if (!alias) {
+    /* a member the runtime writes itself does not need a class in the client: log4j is nowhere
+     * in a game, and that is exactly why `getLogger` is served rather than looked up */
+    const hand = handed();
+    if (hand && hand.call) return hand;
+    if (hand && hand.why) return { reason: hand.why };
+    return { reason: `class ${keys.owner} is not in the name table` };
+  }
 
   if (site.kind === 'lambda') {
     // the impl method is a static method on the mixin class itself
@@ -193,8 +205,11 @@ function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
   if (site.kind === 'static') {
     const fn = client.staticMethod && client.staticMethod(alias, site.name, site.desc, { owner: keys.owner });
     if (!fn) {
+      const hand = handed();
+      if (hand && hand.call) return hand;
       const viaSource = source().resolve(site, keys.owner, keys);
       if (viaSource) return viaSource;
+      if (hand && hand.why) return { reason: hand.why };
       return { reason: `${keys.owner}.${keys.method} is not a static method in the client` };
     }
     return { call: (self, args) => fn(...args) };
@@ -218,9 +233,12 @@ function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
     }
     const fn = client.instanceMethod && client.instanceMethod(alias, site.name, site.desc, site.kind);
     if (!fn) {
-      /* the table lost it; the game's own source may still say what it does */
+      /* the table lost it; the runtime's own table goes first, then the game's source */
+      const hand = handed();
+      if (hand && hand.call) return hand;
       const viaSource = source().resolve(site, keys.owner, keys);
       if (viaSource) return viaSource;
+      if (hand && hand.why) return { reason: hand.why };
       return { reason: `${keys.owner}.${keys.method} is not an instance method in the client` };
     }
     return { call: (self, args) => fn(self, ...args) };

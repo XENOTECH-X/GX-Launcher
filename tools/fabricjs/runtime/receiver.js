@@ -84,6 +84,8 @@ function receiver(options = {}) {
 
   return {
     misses,
+    /** the object the client defined its classes on: a served member may need it */
+    global,
     /** the client's name for a Java class — what a site's owner maps onto */
     classAlias(javaName) {
       return classes[javaName] || null;

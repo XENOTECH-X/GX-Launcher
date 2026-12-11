@@ -311,20 +311,48 @@ answered  Consumable#onConsumeEffects, TooltipDisplay#hideTooltip, ApplyStatusEf
 answered  MobEffectInstance#getEffect()Lnet/minecraft/core/Holder; — read effect
 ```
 
-Six are not, and they are not one problem either:
+Three more are served by the runtime itself (`runtime/served.js`): members whose meaning is a pure
+function of calls the client *does* answer, so the runtime writes the function.
 
-| member | why the source does not decide it | where it could come from |
-|---|---|---|
-| `Component#nullToEmpty(String)` | a null check and two calls — a branch | a hand shim: `String → empty()/literal()` |
-| `LogManager#getLogger()` | a library, not in the pinned tree | a hand shim onto the page's console |
-| `Matrix3x2fStack#translate(FF)` | joml is not vendored in the workspace | a hand shim onto the client's `translate(FFF)` |
-| `DebugScreenEntries#register(…)` | not a one-liner, and the table has other overloads | needs the body, or a rebuild |
-| `StringDecomposer#iterateFormatted(…)` | a loop over the text | needs the body, or a rebuild |
-| `CustomPacketPayload#codec(…)` | an interface default method | needs the body |
+| member | what the runtime does |
+|---|---|
+| `Component#nullToEmpty(String)` | `s == null ? EMPTY : literal(s)` — through the client's own `literal` and `CommonComponents.EMPTY` |
+| `LogManager#getLogger()` / `Logger#info(…)` … | a logger onto the page console, with slf4j's `{}` placeholders |
+| `Matrix3x2fStack#translate(F,F)` | `translate(x, y, 0)` — the overload the client has |
 
-Four of those six are a table of a few dozen hand-written shims away — the same shape as
-`runtime/fabric.js`, which already serves fabric-api that way. The other two are real bodies the
-client does not contain.
+Every entry says what it means in one sentence, and either finds the client calls it needs or
+refuses by name: `nullToEmpty` without a `Component.literal` in the table is a refusal, not a stub
+returning `undefined`.
+
+That is **15 of 23**. Two client members are left, and both need a real body:
+
+| member | why |
+|---|---|
+| `StringDecomposer#iterateFormatted(FormattedText, Style, FormattedCharSink)` | a loop over the text, calling back into a Java functional interface |
+| `DebugScreenEntries#register(Identifier, DebugScreenEntry)` | not a one-liner; the table has other overloads |
+
+The other five are optional integrations (Configured, Cloth Config, REI). AppleSkin guards every
+one of them with `isModLoaded`, so they are bound to a throwing stub and never called — the
+loader's `strict: false` reports them rather than refusing the mod.
+
+## What happens if you pick AppleSkin today
+
+The loader binds every site, then starts the entrypoint, then installs the mixin handlers as method
+wrappers. Nothing in that path needs a rebuild, so with the client in `game/` and the jar:
+
+1. `runtime.load` prepares the jar — 76 classes emitted, all ten mixin handlers bound, the three
+   unresolved client members bound to a stub that throws *with the symbol in the message*.
+2. `start()` runs `AppleSkin.onInitializeClient`, which registers its listeners. Nothing it calls
+   there is one of the missing members.
+3. The HUD hook fires on the first frame. `getGuiTicks` reads `tickCount`, `blit` hands off to the
+   overload vanilla calls, the food fields are read off the live `FoodData`/`FoodProperties`.
+4. If a path reaches `iterateFormatted` or `DebugScreenEntries#register`, the call throws naming
+   the member — a failed draw, not a failed client.
+
+`measure-fabricjs` prints `load: prepared — N site(s) unbound` per jar from here on, so this stops
+being a story in a README and becomes a number in `measured/latest.md`. What is *not* claimed: it
+has not been run against a live client from this sandbox — the 161 MB build is not reachable here,
+and the honest place to find out is the page, not this paragraph.
 
 ## Status
 
@@ -337,6 +365,7 @@ client does not contain.
 | 5 | emitter: the jar's classes → JS, calling through the table | **done** — 532 of 532 methods of Mod Menu, longs included |
 | 8 | `@Accessor` / `@Invoker`: a method *added* to the target class | **done for the mapping, pending a table** — `runtime/accessors.js` turns an accessor interface into calls on the member behind it (`get`→read the field, `set`→write it, `Invoker`→call the method); a member the name table does not carry is refused by name |
 | 6 | a real Fabric mod running in the page | method hooks done (`@Inject` HEAD/RETURN, `@Overwrite`); call-site splicing waits on the span sidecar |
+| 10 | members the client and the source both lack | **done for three** — `runtime/served.js`: `nullToEmpty`, log4j's logger, joml's `translate(F,F)`; each refuses by name when the client cannot back it (`tests/fabricjs-served.test.js`) |
 | 9 | a member the table lost, answered from the game's source | **done** — `loader/derive.js` → `runtime/derived-data.js` (8,721 bodies, 1,444 records, 5,476 supertypes, pinned at `f73bff9`), `runtime/derived.js` runs them; 21 checks in `tests/fabricjs-derived.test.js` |
 | 7 | fabric-api, as far as a mod actually reaches into it | **measured** — `runtime/fabric.js`, 16 checks in `tests/fabricjs-fabric.test.js`; AppleSkin's 8 members: 4 served, 1 pending, 3 refused by name |
 

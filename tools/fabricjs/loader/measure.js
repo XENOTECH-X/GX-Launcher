@@ -21,6 +21,8 @@ const survey = require('./survey');
 const spans = require('./spans');
 const accessors = require('../runtime/accessors');
 const derived = require('../runtime/derived');
+const served = require('../runtime/served');
+const runtime = require('../runtime/index');
 
 function main(argv) {
   const args = argv.slice(2);
@@ -123,6 +125,13 @@ function main(argv) {
         const arity = derived.descriptorArity(m[3] || '');
         const found = sourceLayer.bodyFor(owner, name, arity == null ? 0 : arity);
         const line = `${m[1]}#${name}${m[3] || ''}`;
+        /* a member the runtime writes itself does not need a body anywhere: log4j is served */
+        const hand = served.ENTRIES.find(e => e.owner.replace(/\//g, '.') === m[1] && e.name === name &&
+          (arity == null || e.arity === arity));
+        if (!found && hand) {
+          answered.push(`${m[1]}#${name}${m[3] || ''} — served by hand: ${hand.what}`);
+          continue;
+        }
         if (found) {
           const shape = found.body.op === 'get' ? `read ${found.owner.split('/').pop()}#${found.body.field}`
             : found.body.op === 'set' ? `write ${found.body.field}`
@@ -134,11 +143,29 @@ function main(argv) {
       }
       if (answered.length || nothing.length) {
         lines.push('');
-        lines.push(`source-derived: ${answered.length} of ${answered.length + nothing.length} unresolved ` +
-          'client methods have a body the game source decides outright');
+        lines.push(`answered: ${answered.length} of ${answered.length + nothing.length} unresolved client ` +
+          'methods — a body the source decides outright, or a member the runtime writes itself');
         answered.forEach(line => lines.push(`  answered  ${line}`));
         nothing.forEach(line => lines.push(`  no body   ${line}`));
       }
+    }
+
+    /* What actually happens when the loader is handed this jar. Not a verdict and not a dry run
+     * in the abstract: the runtime runs, every site is bound, and the failures are the sites it
+     * could not bind — which is exactly what a person sees when they pick the jar. */
+    if (names) {
+      let attempt;
+      try {
+        attempt = runtime.load(files, { names, log: () => {} });
+      } catch (e) {
+        attempt = { ok: false, errors: [`the loader threw: ${e.message}`], count: {} };
+      }
+      const errs = attempt.errors || [];
+      lines.push('');
+      lines.push(`load: ${attempt.ok ? 'prepared' : 'refused'} — ${attempt.count.sites || 0} site(s) unbound, ` +
+        `${errs.length} error line(s)`);
+      errs.slice(0, 6).forEach(line => lines.push(`  ${line}`));
+      if (errs.length > 6) lines.push(`  … ${errs.length - 6} more, listed above`);
     }
 
     /* the accessor plan is stated on its own, because "mapped" is the number that decides whether
