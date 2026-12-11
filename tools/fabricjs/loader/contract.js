@@ -98,7 +98,10 @@ function contract(files, opts = {}) {
       else if (isJdk(cls)) symbols.jdk.add(cls);
       else symbols.other.add(cls);
 
-      if (names && !isJdk(cls) && !own.has(cls)) {
+      /* fabric-api is audited member by member below, and answered by the runtime's surface:
+       * counting its classes as "unresolved" made a report say a mod's fabric-api use was served
+       * and, in the same breath, that the jar could not resolve it */
+      if (names && !isJdk(cls) && !own.has(cls) && !isFabric(cls)) {
         const mapped = remap(cls);
         const hit = table.classes[mapped];
         if (!hit) unresolved.classes.push(cls);
@@ -109,7 +112,7 @@ function contract(files, opts = {}) {
       const r = splitRef(ref);
       if (!r || own.has(r.owner) || r.owner.startsWith('[')) return;
       refsTotal++;
-      if (names && !isJdk(r.owner)) {
+      if (names && !isJdk(r.owner) && !isFabric(r.owner)) {
         const owner = remap(r.owner);
         const hit = kind === 'method'
           ? (table.staticMethods[`${owner}#${r.name}${r.desc}`] || table.instanceMethods[`${r.name}${r.desc}`])
