@@ -224,7 +224,7 @@ fabric-api, in total.
 |---|---|
 | `Event#register`, `Event#invoker` | served — a listener list, invoked back to front as Fabric's array-backed event does |
 | `EventFactory#createArrayBacked` | served — makes one of those |
-| `ServerTickEvents#END_LEVEL_TICK` | **pending** — the object exists and can be registered on; nothing fires it yet (the wrapper that would is not installed) |
+| `ServerTickEvents#END_LEVEL_TICK` | served once installed — `installTicks` wraps `ServerLevel.tick()` through the name table and fires it; pending until then, with the wrapper named |
 | `FabricLoader#getInstance` | served — `isModLoaded`, `getAllMods` against the mods that were loaded |
 | `ClientPlayNetworking#registerGlobalReceiver` | served — the receiver table of a loopback channel |
 | `ServerPlayNetworking#send` | served — same page in singleplayer, so the payload is handed to the receiver |
@@ -250,10 +250,13 @@ fabricjs: nothing on this client receives appleskin:exhaustion, so the payload w
 delivered and the mod that sent it would be talking to nothing
 ```
 
-The one pending member is `ServerTickEvents#END_LEVEL_TICK`, and it is pending for a reason worth
-naming: it is the *clock* AppleSkin's sync runs on. The event object exists and its listeners can be
-registered, but the wrapper that would fire it from the compiled client's own tick is not installed
-yet, so nothing fires. That is the remaining piece between AppleSkin loading and AppleSkin syncing.
+The clock is `ServerTickEvents#END_LEVEL_TICK`, and it is wired rather than asserted:
+`installTicks({ patches, names, global })` looks up `net.minecraft.server.level.ServerLevel` and
+`tick()V` in the name table, wraps the method the table names, fires the event with the level after
+the original runs, and marks the member served. A table without the class, or without the method, is
+refused by name — an event nothing fires is exactly the silence this is meant to end. With that
+installed, AppleSkin's own loop runs: its `SyncHandler` walks the level's players, its
+`ClientSyncHandler` receives, and the HUD's numbers are the game's numbers.
 
 Across the jars in this checkout — Mod Menu, placeholder-api, AppleSkin — 21 members of fabric-api
 are named in total: 15 served, 3 pending, 3 refused or not known. Mod Menu alone accounts for eleven:

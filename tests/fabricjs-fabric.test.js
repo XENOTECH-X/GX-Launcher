@@ -11,6 +11,7 @@ const path = require('path');
 const jar = require('../tools/fabricjs/loader/jar');
 const { parse } = require('../tools/mod2efi/lib/classfile');
 const fabric = require('../tools/fabricjs/runtime/fabric');
+const patches = require('../tools/fabricjs/runtime/patches');
 
 let passes = 0;
 const failures = [];
@@ -109,6 +110,59 @@ const surface = fabric.createSurface({ mods: [{ id: 'appleskin', version: '3.0.1
   const viaCall = surface.call('net.fabricmc.loader.api.SemanticVersion#parse (Ljava/lang/String;)Lnet/fabricmc/loader/api/SemanticVersion;', '3.1.0');
   check('SemanticVersion.parse is answered through the surface, not only by the class',
     viaCall.getVersionComponent(1) === 1, viaCall.toString());
+}
+
+/* ---------- the tick, which is the clock AppleSkin's sync runs on ---------- */
+
+{
+  const surface = fabric.createSurface();
+  const ref = 'net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_LEVEL_TICK Lnet/fabricmc/fabric/api/event/Event;';
+  const event = surface.field(ref);
+  const seen = [];
+  event.register(level => seen.push(level.name));
+
+  check('before anything fires it, a tick event is pending rather than served',
+    surface.audit([ref]).pending.length === 1,
+    surface.audit([ref]).pending.map(p => p.why).join(''));
+
+  /* the client the table describes: a class with an alias, and the method the table names */
+  function level() {}
+  level.prototype.b = function () { this.ticks = (this.ticks || 0) + 1; return 'the original ran'; };
+  const global = { a3f: level };
+  const names = { classes: { 'net/minecraft/server/level/ServerLevel': 'a3f' }, instanceMethods: { 'tick()V': 'b' } };
+
+  const installed = surface.installTicks({ patches, names, global });
+  check('the end-level tick is wrapped where the table says the level ticks',
+    installed.installed.length === 1 && installed.refused.length === 0,
+    JSON.stringify(installed.refused));
+
+  const world = new level();
+  world.name = 'overworld';
+  const answer = world.b();
+  check('the event fires with the level, after the original runs',
+    seen.length === 1 && seen[0] === 'overworld' && world.ticks === 1, JSON.stringify(seen));
+  check('and what the original answered is still the answer', answer === 'the original ran', answer);
+
+  check('a tick that fires is served, not pending', surface.audit([ref]).served.length === 1);
+
+  installed.installed[0].remove();
+  seen.length = 0;
+  world.b();
+  check('and removing the hook puts the method back, so a page can be rebuilt', seen.length === 0);
+
+  const nothing = fabric.createSurface();
+  nothing.tickEvent('END_LEVEL_TICK').register(() => {});
+  const refused = nothing.installTicks({ patches, names: { classes: {}, instanceMethods: {} }, global: {} });
+  check('a table without the level class is refused by name, not silently un-fired',
+    refused.refused.length === 1 && /ServerLevel/.test(refused.refused[0].why),
+    refused.refused[0] && refused.refused[0].why);
+
+  const noMethod = fabric.createSurface();
+  noMethod.tickEvent('END_LEVEL_TICK').register(() => {});
+  const refused2 = noMethod.installTicks({ patches, names: { classes: { 'net/minecraft/server/level/ServerLevel': 'a3f' }, instanceMethods: {} }, global: { a3f: level } });
+  check('and a table with the class but not the tick method is refused by that method',
+    refused2.refused.length === 1 && /tick\(\)V/.test(refused2.refused[0].why),
+    refused2.refused[0] && refused2.refused[0].why);
 }
 
 /* ---------- the measurement ---------- */

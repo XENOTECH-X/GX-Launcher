@@ -64,10 +64,20 @@ const SERVED = new Map([
  * pending, with the hook said out loud, so a listener that never runs is visible in the table
  * and not only in a mod's behaviour. */
 const SERVED_FIELDS = new Map([
-  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_LEVEL_TICK', 'tick'],
-  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_WORLD_TICK', 'tick'],
-  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#START_LEVEL_TICK', 'tick'],
-  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#START_WORLD_TICK', 'tick']
+  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_LEVEL_TICK', 'END_LEVEL_TICK'],
+  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_WORLD_TICK', 'END_WORLD_TICK'],
+  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#START_LEVEL_TICK', 'START_LEVEL_TICK'],
+  ['net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#START_WORLD_TICK', 'START_WORLD_TICK']
+]);
+
+/* Which method in the compiled client is the moment each tick event names. A level tick is
+ * `ServerLevel.tick()`, and the world tick is the server's own tick; the entry is a target the
+ * names table has to resolve before anything can be wrapped. */
+const TICK_TARGETS = new Map([
+  ['END_LEVEL_TICK', { cls: 'net/minecraft/server/level/ServerLevel', method: 'tick()V', before: false }],
+  ['START_LEVEL_TICK', { cls: 'net/minecraft/server/level/ServerLevel', method: 'tick()V', before: true }],
+  ['END_WORLD_TICK', { cls: 'net/minecraft/server/MinecraftServer', method: 'tickServer()V', before: false }],
+  ['START_WORLD_TICK', { cls: 'net/minecraft/server/MinecraftServer', method: 'tickServer()V', before: true }]
 ]);
 
 /* A field reference carries the field's type after the name (`Owner#NAME Ltype;`), and a mod
@@ -233,12 +243,64 @@ function createChannel(options = {}) {
   return { channel, types: types_ };
 }
 
+/* Fire a tick event from the client's own tick.
+ *
+ * The event object was already handed out; this is the half that makes it fire. The method is
+ * found through the name table (the client has no `ServerLevel`, it has whatever alias TeaVM
+ * gave that class), wrapped by patches.install, and the event is fired with the level as its
+ * only argument — which is what the API passes and what a handler reads.
+ *
+ * Nothing here guesses: a class or a method the table does not have is refused by name, so a
+ * listener that will never run is reported at install time rather than discovered as silence. */
+function installTicks(options) {
+  const { surface, patches, names, global } = options;
+  if (!surface || !patches || !names || !global) {
+    throw new Error('fabricjs: installing tick hooks needs the surface, the patches, the name table and the client');
+  }
+  const installed = [];
+  const refused = [];
+
+  for (const [member, target] of TICK_TARGETS) {
+    const event = surface.tickEvent(member);
+    if (!event.listeners().length) continue;
+    const alias = names.classes && names.classes[target.cls];
+    if (!alias) {
+      refused.push({ member, why: `the name table has no ${target.cls.replace(/\//g, '.')}` });
+      continue;
+    }
+    const key = (names.instanceMethods && names.instanceMethods[target.method]) || null;
+    if (!key) {
+      refused.push({ member, why: `the name table has no ${target.cls.replace(/\//g, '.')}#${target.method}` });
+      continue;
+    }
+    const hook = patches.install({
+      global,
+      target: { kind: 'virtual', alias, key },
+      wrapperFor: original => function (...args) {
+        if (target.before) event.invoker()(this);
+        const result = original.apply(this, args);
+        if (!target.before) event.invoker()(this);
+        return result;
+      }
+    });
+    if (!hook.ok) refused.push({ member, why: hook.why });
+    else {
+      /* the member stops being pending the moment something fires it */
+      surface.markTickLive(member);
+      installed.push({ member, alias, key, remove: hook.remove });
+    }
+  }
+
+  return { installed, refused };
+}
+
 function createSurface(options = {}) {
   const mods = options.mods || [];
   const log = options.log || (() => {});
   const provided = new Map();
   const ticks = new Map();
   const net = createChannel({ client: options.client || {}, log });
+  const liveTicks = new Set();
   const used = new Map();
 
   const loader = {
@@ -314,6 +376,7 @@ function createSurface(options = {}) {
       const key = String(ref);
       const field = fieldKey(key);
       if (SERVED.has(key) || SERVED_CHANNEL.has(key) || SERVED_ENUMS.has(field)) served.push(key);
+      else if (SERVED_FIELDS.has(field) && liveTicks.has(SERVED_FIELDS.get(field))) served.push(key);
       else if (SERVED_FIELDS.has(field) || PENDING_HOOKS.has(field)) {
         pending.push({ ref: key, why: PENDING_FIELDS.get(field) || PENDING_HOOKS.get(field) || 'nothing fires this yet' });
       }
@@ -325,19 +388,23 @@ function createSurface(options = {}) {
     return { served, pending, refused, unknown };
   }
 
-  return {
+  const api = {
     call,
     field,
     loader,
+    installTicks: opts => installTicks({ surface: api, patches: opts.patches, names: opts.names, global: opts.global }),
     channel: net.channel,
     payloadTypes: net.types,
     audit,
     /** an event nobody fires yet is still an object a mod can register on */
     events,
     tickEvent,
+    markTickLive: member => liveTicks.add(member),
+    liveTicks: () => [...liveTicks],
     used: () => Object.fromEntries(used),
     provided: () => [...provided.keys()]
   };
+  return api;
 }
 
 function render(audit) {
@@ -363,5 +430,5 @@ function render(audit) {
 module.exports = {
   createSurface, createEvent, render,
   SERVED, SERVED_CHANNEL, SERVED_FIELDS, SERVED_ENUMS, PENDING_FIELDS, PENDING_HOOKS,
-  REFUSED, REFUSED_HOOKS, SemanticVersion, createChannel
+  REFUSED, REFUSED_HOOKS, SemanticVersion, createChannel, installTicks, TICK_TARGETS
 };
