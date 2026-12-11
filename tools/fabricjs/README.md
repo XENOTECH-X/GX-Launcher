@@ -338,12 +338,12 @@ loader's `strict: false` reports them rather than refusing the mod.
 ## What happens if you pick AppleSkin today
 
 Measured on `fabricjs-15` with the loader running against the real table (`load:` in
-`measured/latest.md`): **`prepared`, 223 of ~1,400 call sites unbound.** Not a guess about a
+`measured/latest.md`): **`prepared`, 70 of ~1,400 call sites unbound.** Not a guess about a
 rebuild — the loader runs and every site is either bound or named.
 
-What the 81 are, by family: `java/lang` 21, `me/shedaniel` 11 (AutoConfig, guarded), `java/io` 11,
-`net.minecraft` 10, `com/mrcrayfish` 9 (Configured, guarded), `net.fabricmc` 8. Two thirds of what
-is left is optional integrations that AppleSkin itself guards with `isModLoaded`.
+What the 70 are, by family: `java/lang` 21, `me/shedaniel` 11 (AutoConfig, guarded), `net.minecraft`
+10, `com/mrcrayfish` 9 (Configured, guarded), `net.fabricmc` 8, `java/util` 5. Half of what is left
+is optional integrations that AppleSkin itself guards with `isModLoaded`.
 
 The path there, measured on every step:
 
@@ -352,6 +352,7 @@ The path there, measured on every step:
 | 1,172 | the number as first measured — `bind` refused a site at its *class* before asking whether the *method* had a name, and the loader was given no window, so every lookup failed |
 | 223 | TeaVM names a method per descriptor, so the name is used when the class is absent; a recorded name is trusted even off the interface's prototype; the load measurement got a stub window |
 | 142 | `runtime/jdk.js`: Math, String, the boxes, `Objects`, `System` — pure JDK members a compiled game never carries |
+| 70 | `Writer.append` as `write`, `List.of`/`Set.of` as runtime lists, `Modifier`'s masks, `Character`'s int overloads |
 | 81 | `derive.js` reads `(int)Math.floor(v)` (a static call with a cast), `Identifier`'s factories through the client's `<init>`, `FabricLoader`'s guards, `Writer.append` as `write`, and Fabric's event/networking surfaces as inert registries |
 
 So the honest answer to "would it run": it would load, register its listeners, and the HUD hook
