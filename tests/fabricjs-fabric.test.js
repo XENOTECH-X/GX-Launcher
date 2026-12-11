@@ -144,6 +144,43 @@ if (!fs.existsSync(jarPath)) {
   global.__refused = refused.ref;
 }
 
+const modmenuPath = path.join(__dirname, '..', 'tools', 'eagler-modloader', 'mods', 'modmenu-20.0.3.jar');
+if (fs.existsSync(modmenuPath)) {
+  const files = jar.read(fs.readFileSync(modmenuPath));
+  const own = new Set([...files.keys()].filter(n => n.endsWith('.class')).map(n => n.slice(0, -6).replace(/\//g, '.')));
+  const members = new Set();
+  for (const [name, buf] of files) {
+    if (!name.endsWith('.class')) continue;
+    const parsed = parse(buf);
+    [parsed.refs.methods, parsed.refs.fields].forEach(refs => refs.forEach(ref => {
+      if (/^net\.fabricmc\./.test(ref) && !own.has(ref.split('#')[0])) members.add(ref);
+    }));
+  }
+  const audit = surface.audit([...members].sort());
+  check('every member of fabric-api Mod Menu names is accounted for, none unknown',
+    members.size === 11 && audit.unknown.length === 0,
+    `${members.size} named, ${audit.served.length} served, ${audit.pending.length} pending, ${audit.refused.length} refused`);
+}
+
+/* ---------- hooks: pending ones have a name, refused ones have a sentence ---------- */
+
+{
+  const audit = surface.audit([
+    'net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents#END_CLIENT_TICK Lnet/fabricmc/fabric/api/event/Event;',
+    'net.fabricmc.fabric.api.client.screen.v1.ScreenEvents#AFTER_INIT Lnet/fabricmc/fabric/api/event/Event;',
+    'net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper#registerKeyMapping (Lnet/minecraft/client/KeyMapping;)Lnet/minecraft/client/KeyMapping;',
+    'net.fabricmc.fabric.api.client.screen.v1.Screens#getWidgets (Lnet/minecraft/client/gui/screens/Screen;)Ljava/util/List;'
+  ]);
+  check('a tick or screen event whose wrapper is missing is pending, not unknown',
+    audit.pending.length === 2 && audit.unknown.length === 0,
+    audit.pending.map(p => p.ref.split('#')[1].split(' ')[0]).join(', '));
+  check('and the pending reason names the wrapper that would fire it',
+    audit.pending.every(p => /wrapper that fires this event/.test(p.why)));
+  check('a call that hooks the game is refused with a sentence',
+    audit.refused.length === 2 && audit.refused.every(r => r.why.split(' ').length >= 4),
+    audit.refused.map(r => r.ref.split('#')[1].split(' ')[0]).join(', '));
+}
+
 /* ---------- refusals that are not on the list ---------- */
 
 {

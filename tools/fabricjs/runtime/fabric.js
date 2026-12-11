@@ -110,6 +110,32 @@ const PENDING_FIELDS = new Map([
     'the server tick runs in the compiled client, but the wrapper that fires this event is not installed']
 ]);
 
+/* Screen and client-tick events: the same shape as the server tick. The game has these
+ * moments, and the wrapper that would fire them from the compiled client is not installed, so
+ * the object is handed out (a mod must be able to register where Fabric would let it) and the
+ * member is pending with the missing wrapper named. */
+const PENDING_HOOKS = new Map([
+  ['net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents#END_CLIENT_TICK',
+    'the client tick exists in the compiled client, but the wrapper that fires this event is not installed'],
+  ['net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents#START_CLIENT_TICK',
+    'the client tick exists in the compiled client, but the wrapper that fires this event is not installed']
+]);
+
+['AFTER_INIT', 'BEFORE_INIT', 'BEFORE_TICK', 'AFTER_TICK', 'BEFORE_RENDER', 'AFTER_RENDER',
+  'ALLOW_MOUSE_CLICK', 'ALLOW_MOUSE_SCROLL', 'ALLOW_KEY_PRESS', 'ALLOW_KEY_RELEASE']
+  .forEach(name => PENDING_HOOKS.set(`net.fabricmc.fabric.api.client.screen.v1.ScreenEvents#${name}`,
+    'screens exist in the compiled client, but the wrapper that fires this event from them is not installed'));
+
+/* Calls that are a screen or key-mapping hook rather than a value: refused by name, because a
+ * key binding a mod registers has to end up in the game key list and this runtime cannot put it
+ * there yet. Named so that the gap is a row in the table, not a surprise at runtime. */
+const REFUSED_HOOKS = new Map([
+  ['net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper#registerKeyMapping (Lnet/minecraft/client/KeyMapping;)Lnet/minecraft/client/KeyMapping;',
+    'registering a key binding needs an entry in the game key list, which the compiled client does not expose'],
+  ['net.fabricmc.fabric.api.client.screen.v1.Screens#getWidgets (Lnet/minecraft/client/gui/screens/Screen;)Ljava/util/List;',
+    'the widget list of a screen is rebuilt by the compiled client each frame and is not exposed at runtime']
+]);
+
 function createSurface(options = {}) {
   const mods = options.mods || [];
   const log = options.log || (() => {});
@@ -162,6 +188,8 @@ function createSurface(options = {}) {
     used.set(ref, (used.get(ref) || 0) + 1);
     const key = fieldKey(ref);
     if (SERVED_FIELDS.has(key)) return tickEvent(SERVED_FIELDS.get(key));
+    if (PENDING_HOOKS.has(key)) return tickEvent(key);
+    if (REFUSED_HOOKS.has(key)) throw new Error(`fabricjs: ${ref} — ${REFUSED_HOOKS.get(key)}`);
     if (SERVED_ENUMS.has(key)) {
       const constant = SERVED_ENUMS.get(key);
       const type = key.split('#')[0];
@@ -183,8 +211,12 @@ function createSurface(options = {}) {
       const key = String(ref);
       const field = fieldKey(key);
       if (SERVED.has(key) || SERVED_ENUMS.has(field)) served.push(key);
-      else if (SERVED_FIELDS.has(field)) pending.push({ ref: key, why: PENDING_FIELDS.get(field) || 'nothing fires this yet' });
-      else if (REFUSED.has(key) || REFUSED.has(field)) refused.push({ ref: key, why: REFUSED.get(key) || REFUSED.get(field) });
+      else if (SERVED_FIELDS.has(field) || PENDING_HOOKS.has(field)) {
+        pending.push({ ref: key, why: PENDING_FIELDS.get(field) || PENDING_HOOKS.get(field) || 'nothing fires this yet' });
+      }
+      else if (REFUSED.has(key) || REFUSED.has(field) || REFUSED_HOOKS.has(key)) {
+        refused.push({ ref: key, why: REFUSED.get(key) || REFUSED.get(field) || REFUSED_HOOKS.get(key) });
+      }
       else unknown.push(key);
     });
     return { served, pending, refused, unknown };
@@ -225,5 +257,5 @@ function render(audit) {
 
 module.exports = {
   createSurface, createEvent, render,
-  SERVED, SERVED_FIELDS, SERVED_ENUMS, PENDING_FIELDS, REFUSED, SemanticVersion
+  SERVED, SERVED_FIELDS, SERVED_ENUMS, PENDING_FIELDS, PENDING_HOOKS, REFUSED, REFUSED_HOOKS, SemanticVersion
 };
