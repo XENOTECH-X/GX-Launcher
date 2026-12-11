@@ -154,9 +154,21 @@ function main(argv) {
      * in the abstract: the runtime runs, every site is bound, and the failures are the sites it
      * could not bind — which is exactly what a person sees when they pick the jar. */
     if (names) {
+      /* The loader needs a window to look classes up on. There is no client in this workflow, so
+       * hand it one that answers every alias with an empty class: what binds here is what binds
+       * in the page against the same table. Without this, `client.instanceMethod` is undefined and
+       * every JDK member is "not an instance method" — a number that measures nothing. */
+      const stub = new Proxy({}, {
+        get(target, key) {
+          if (typeof key !== 'string') return undefined;
+          if (!(key in target)) target[key] = function () {};
+          return target[key];
+        },
+        has: () => true
+      });
       let attempt;
       try {
-        attempt = runtime.load(files, { names, log: () => {} });
+        attempt = runtime.load(files, { names, global: stub, log: () => {} });
       } catch (e) {
         attempt = { ok: false, errors: [`the loader threw: ${e.message}`], count: {} };
       }
