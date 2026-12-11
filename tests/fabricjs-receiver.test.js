@@ -264,5 +264,16 @@ check('the report lists what could not be answered', Array.isArray(report.misses
   report.misses.length);
 check('and counts the classes it knows', report.classes === 4, report.classes);
 
+/* a recorded name is used even when the class alias's prototype does not carry it: the name is per
+ * descriptor, and the method lives on whichever class implements it */
+{
+  const iface = { classes: { 'java.util.List': 'ifc_List' }, instanceMethods: { 'size()I': 'sz' } };
+  const r2 = require('../tools/fabricjs/runtime/receiver').receiver({ global: { ifc_List: function () {} }, names: iface });
+  const fn = r2.instanceMethod('ifc_List', 'size', '()I', 'virtual');
+  check('a recorded name is not refused for being absent from the interface prototype',
+    typeof fn === 'function' && fn({ sz: () => 42 }) === 42);
+  check('an unrecorded name still is', r2.instanceMethod('ifc_List', 'clear', '()V', 'virtual') === null);
+}
+
 console.log(`\n${ok ? 'ALL PASS' : 'FAILURES'} (${n} checks)`);
 process.exit(ok ? 0 : 1);
