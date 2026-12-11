@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T10:41:56Z
+against `fabricjs-15` on 2026-12-11T10:43:51Z
 
 # measured against this build
 
@@ -11,6 +11,83 @@ build: 26.2 (https://github.com/kingjoeishere/Eaglercraft-26.2-Workspace@f73bff9
 
 ## AppleSkin-mc1.12-1.0.14.jar
 refused: no fabric.mod.json — this is a Forge 1.12 (mcmod.info) mod; tools/forgejs is the loader for that
+near misses (what the table has under the same name):
+  method net.minecraft.client.Minecraft#func_110434_K: the table has no method of that name at all
+  method net.minecraft.client.Minecraft#func_152344_a: the table has no method of that name at all
+  method net.minecraft.client.Minecraft#func_71410_x: the table has no method of that name at all
+  method net.minecraft.client.entity.EntityPlayerSP#func_70644_a: the table has no method of that name at all
+  method net.minecraft.client.entity.EntityPlayerSP#func_71024_bL: the table has no method of that name at all
+  method net.minecraft.client.gui.FontRenderer#func_175063_a: the table has no method of that name at all
+  method net.minecraft.client.gui.FontRenderer#func_78256_a: the table has no method of that name at all
+  method net.minecraft.client.gui.Gui#func_73734_a: the table has no method of that name at all
+  method net.minecraft.client.gui.GuiIngame#func_73729_b: the table has no method of that name at all
+  method net.minecraft.client.gui.GuiScreen#func_73729_b: the table has no method of that name at all
+  method net.minecraft.client.gui.ScaledResolution#func_78326_a: the table has no method of that name at all
+  method net.minecraft.client.gui.ScaledResolution#func_78328_b: the table has no method of that name at all
+  method net.minecraft.client.renderer.GlStateManager#func_179084_k: the table has no method of that name at all
+  method net.minecraft.client.renderer.GlStateManager#func_179094_E: the table has no method of that name at all
+  method net.minecraft.client.renderer.GlStateManager#func_179097_i: the table has no method of that name at all
+  method net.minecraft.client.renderer.GlStateManager#func_179101_C: the table has no method of that name at all
+  method net.minecraft.client.renderer.GlStateManager#func_179112_b: the table has no method of that name at all
+  method net.minecraft.client.renderer.GlStateManager#func_179121_F: the table has no method of that name at all
+  method net.minecraft.client.renderer.GlStateManager#func_179131_c: the table has no method of that name at all
+  method net.minecraft.client.renderer.GlStateManager#func_179140_f: the table has no method of that name at all
+  method net.minecraft.client.renderer.GlStateManager#func_179147_l: the table has no method of that name at all
+  method net.minecraft.client.renderer.GlStateManager#func_179152_a: the table has no method of that name at all
+  method net.minecraft.client.renderer.RenderHelper#func_74518_a: the table has no method of that name at all
+  method net.minecraft.client.renderer.texture.TextureManager#func_110577_a: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayer#func_110124_au: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayer#func_184592_cb: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayer#func_184614_ca: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayer#func_71024_bL: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayerMP#func_110124_au: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayerMP#func_71024_bL: the table has no method of that name at all
+  method net.minecraft.item.ItemFood#func_150905_g: the table has no method of that name at all
+  method net.minecraft.item.ItemFood#func_150906_h: the table has no method of that name at all
+  method net.minecraft.item.ItemStack#func_190926_b: the table has no method of that name at all
+  method net.minecraft.item.ItemStack#func_77973_b: the table has no method of that name at all
+  method net.minecraft.util.FoodStats#func_75115_e: the table has no method of that name at all
+  method net.minecraft.util.FoodStats#func_75116_a: the table has no method of that name at all
+  method net.minecraft.util.FoodStats#func_75119_b: the table has no method of that name at all
+  method net.minecraft.util.math.MathHelper#func_76143_f: the table has no method of that name at all
+  static net.minecraft.client.Minecraft#func_110434_K: the table has no static of that name at all
+  static net.minecraft.client.Minecraft#func_152344_a: the table has no static of that name at all
+  static net.minecraft.client.Minecraft#func_71410_x: the table has no static of that name at all
+  static net.minecraft.client.entity.EntityPlayerSP#func_70644_a: the table has no static of that name at all
+  static net.minecraft.client.entity.EntityPlayerSP#func_71024_bL: the table has no static of that name at all
+  static net.minecraft.client.gui.FontRenderer#func_175063_a: the table has no static of that name at all
+  static net.minecraft.client.gui.FontRenderer#func_78256_a: the table has no static of that name at all
+  static net.minecraft.client.gui.Gui#func_73734_a: the table has no static of that name at all
+  static net.minecraft.client.gui.GuiIngame#func_73729_b: the table has no static of that name at all
+  static net.minecraft.client.gui.GuiScreen#func_73729_b: the table has no static of that name at all
+  static net.minecraft.client.gui.ScaledResolution#func_78326_a: the table has no static of that name at all
+  static net.minecraft.client.gui.ScaledResolution#func_78328_b: the table has no static of that name at all
+  static net.minecraft.client.renderer.GlStateManager#func_179084_k: the table has no static of that name at all
+  static net.minecraft.client.renderer.GlStateManager#func_179094_E: the table has no static of that name at all
+  static net.minecraft.client.renderer.GlStateManager#func_179097_i: the table has no static of that name at all
+  static net.minecraft.client.renderer.GlStateManager#func_179101_C: the table has no static of that name at all
+  static net.minecraft.client.renderer.GlStateManager#func_179112_b: the table has no static of that name at all
+  static net.minecraft.client.renderer.GlStateManager#func_179121_F: the table has no static of that name at all
+  static net.minecraft.client.renderer.GlStateManager#func_179131_c: the table has no static of that name at all
+  static net.minecraft.client.renderer.GlStateManager#func_179140_f: the table has no static of that name at all
+  static net.minecraft.client.renderer.GlStateManager#func_179147_l: the table has no static of that name at all
+  static net.minecraft.client.renderer.GlStateManager#func_179152_a: the table has no static of that name at all
+  static net.minecraft.client.renderer.RenderHelper#func_74518_a: the table has no static of that name at all
+  static net.minecraft.client.renderer.texture.TextureManager#func_110577_a: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayer#func_110124_au: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayer#func_184592_cb: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayer#func_184614_ca: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayer#func_71024_bL: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayerMP#func_110124_au: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayerMP#func_71024_bL: the table has no static of that name at all
+  static net.minecraft.item.ItemFood#func_150905_g: the table has no static of that name at all
+  static net.minecraft.item.ItemFood#func_150906_h: the table has no static of that name at all
+  static net.minecraft.item.ItemStack#func_190926_b: the table has no static of that name at all
+  static net.minecraft.item.ItemStack#func_77973_b: the table has no static of that name at all
+  static net.minecraft.util.FoodStats#func_75115_e: the table has no static of that name at all
+  static net.minecraft.util.FoodStats#func_75116_a: the table has no static of that name at all
+  static net.minecraft.util.FoodStats#func_75119_b: the table has no static of that name at all
+  static net.minecraft.util.math.MathHelper#func_76143_f: the table has no static of that name at all
 
 ## appleskin-fabric-mc26.2-3.0.10.jar
 appleskin "AppleSkin" 3.0.10+mc26.2  [*]
@@ -60,6 +137,39 @@ unresolved: 9 classes, 23 methods, 2 fields
   field com.mrcrayfish.configured.api.ConfigType#CLIENT Lcom/mrcrayfish/configured/api/ConfigType;
   field me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes#ITEM Lme/shedaniel/rei/api/common/entry/type/EntryType;
 verdict: unresolved
+near misses (what the table has under the same name):
+  method net.minecraft.client.gui.GuiGraphicsExtractor#blit: the table has blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V, blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIII)V, blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V, +1
+  method net.minecraft.client.gui.Hud#getGuiTicks: the table has no method of that name at all
+  method net.minecraft.client.gui.components.debug.DebugScreenEntries#register: the table has register()V, register(IIIILjava/lang/String;C)V, register(ILcom/mojang/serialization/Dynamic;[Lcom/mojang/serialization/Dynamic;)V, +148
+  method net.minecraft.client.player.LocalPlayer#getFoodData: the table has no method of that name at all
+  method net.minecraft.network.chat.Component#nullToEmpty: the table has no method of that name at all
+  method net.minecraft.network.protocol.common.custom.CustomPacketPayload#codec: the table has codec()Lcom/mojang/serialization/Codec;, codec()Lcom/mojang/serialization/MapCodec;, codec()Lnet/minecraft/network/codec/StreamCodec;, +20
+  method net.minecraft.server.level.ServerPlayer#getFoodData: the table has no method of that name at all
+  method net.minecraft.util.StringDecomposer#iterateFormatted: the table has iterateFormatted(Ljava/lang/String;ILnet/minecraft/network/chat/Style;Lnet/minecraft/network/chat/Style;Lnet/minecraft/util/FormattedCharSink;)Z, iterateFormatted(Ljava/lang/String;ILnet/minecraft/network/chat/Style;Lnet/minecraft/util/FormattedCharSink;)Z, iterateFormatted(Ljava/lang/String;Lnet/minecraft/network/chat/Style;Lnet/minecraft/util/FormattedCharSink;)Z
+  method net.minecraft.world.effect.MobEffectInstance#getEffect: the table has getEffect(Lnet/minecraft/core/Holder;)Lnet/minecraft/world/effect/MobEffectInstance;
+  method net.minecraft.world.food.FoodData#setSaturation: the table has no method of that name at all
+  method net.minecraft.world.food.FoodProperties#canAlwaysEat: the table has no method of that name at all
+  method net.minecraft.world.food.FoodProperties#nutrition: the table has nutrition(I)Lnet/minecraft/world/food/FoodProperties$Builder;
+  method net.minecraft.world.food.FoodProperties#saturation: the table has no method of that name at all
+  method net.minecraft.world.item.component.Consumable#onConsumeEffects: the table has no method of that name at all
+  method net.minecraft.world.item.component.TooltipDisplay#hideTooltip: the table has no method of that name at all
+  method net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect#effects: the table has no method of that name at all
+  static net.minecraft.client.gui.GuiGraphicsExtractor#blit: the table has no static of that name at all
+  static net.minecraft.client.gui.Hud#getGuiTicks: the table has no static of that name at all
+  static net.minecraft.client.gui.components.debug.DebugScreenEntries#register: the table has no static of that name at all
+  static net.minecraft.client.player.LocalPlayer#getFoodData: the table has no static of that name at all
+  static net.minecraft.network.chat.Component#nullToEmpty: the table has no static of that name at all
+  static net.minecraft.network.protocol.common.custom.CustomPacketPayload#codec: the table has no static of that name at all
+  static net.minecraft.server.level.ServerPlayer#getFoodData: the table has no static of that name at all
+  static net.minecraft.util.StringDecomposer#iterateFormatted: the table has no static of that name at all
+  static net.minecraft.world.effect.MobEffectInstance#getEffect: the table has no static of that name at all
+  static net.minecraft.world.food.FoodData#setSaturation: the table has no static of that name at all
+  static net.minecraft.world.food.FoodProperties#canAlwaysEat: the table has no static of that name at all
+  static net.minecraft.world.food.FoodProperties#nutrition: the table has no static of that name at all
+  static net.minecraft.world.food.FoodProperties#saturation: the table has no static of that name at all
+  static net.minecraft.world.item.component.Consumable#onConsumeEffects: the table has no static of that name at all
+  static net.minecraft.world.item.component.TooltipDisplay#hideTooltip: the table has no static of that name at all
+  static net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect#effects: the table has no static of that name at all
 
 ## fabric-api-0.161.0+26.2.jar
 fabric-api "Fabric API" 0.161.0+26.2  [*]
@@ -142,6 +252,41 @@ unresolved: 2 classes, 25 methods, 1 fields
   method net.minecraft.client.Options#fov ()Lnet/minecraft/client/OptionInstance;
   field net.irisshaders.iris.api.v0.IrisProgram#PARTICLES_TRANSLUCENT Lnet/irisshaders/iris/api/v0/IrisProgram;
 verdict: unresolved
+near misses (what the table has under the same name):
+  method com.mojang.blaze3d.pipeline.RenderPipeline$Builder#withLocation: the table has withLocation(Ljava/lang/String;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;
+  method com.mojang.blaze3d.platform.NativeImage#format: the table has format()Lcom/mojang/blaze3d/GpuFormat;, format(D)Ljava/lang/String;, format(DLjava/lang/StringBuffer;Ljava/text/FieldPosition;)Ljava/lang/StringBuffer;, +20
+  method net.minecraft.client.Camera#isInitialized: the table has no method of that name at all
+  method net.minecraft.client.Camera#rotation: the table has rotation()F, rotation()Ljava/util/Optional;, rotation()Lnet/minecraft/commands/arguments/coordinates/RotationArgument;, +6
+  method net.minecraft.client.CameraType#isFirstPerson: the table has no method of that name at all
+  method net.minecraft.client.Options#fov: the table has no method of that name at all
+  method net.minecraft.client.Options#fovEffectScale: the table has no method of that name at all
+  method net.minecraft.client.Options#getCameraType: the table has no method of that name at all
+  method net.minecraft.client.gui.components.debug.DebugScreenEntries#register: the table has register()V, register(IIIILjava/lang/String;C)V, register(ILcom/mojang/serialization/Dynamic;[Lcom/mojang/serialization/Dynamic;)V, +148
+  method net.minecraft.client.gui.layouts.GridLayout#columnSpacing: the table has no method of that name at all
+  method net.minecraft.client.resources.metadata.animation.AnimationMetadataSection#calculateFrameSize: the table has no method of that name at all
+  method net.minecraft.core.Direction#getAxisDirection: the table has no method of that name at all
+  method net.minecraft.core.Direction#step: the table has step()Lnet/minecraft/world/level/levelgen/GenerationStep$Decoration;, step()V, step(Lnet/minecraft/commands/CommandSourceStack;I)I, +1
+  method net.minecraft.world.entity.Display$BlockDisplay#setId: the table has no method of that name at all
+  method net.minecraft.world.level.biome.Biome#getBaseTemperature: the table has no method of that name at all
+  method net.minecraft.world.level.material.MapColor#calculateARGBColor: the table has no method of that name at all
+  method net.minecraft.world.phys.shapes.VoxelShape#min: the table has min()F, min()Ljava/util/Optional;, min()Ljava/util/OptionalInt;, +7
+  static com.mojang.blaze3d.pipeline.RenderPipeline$Builder#withLocation: the table has no static of that name at all
+  static com.mojang.blaze3d.platform.NativeImage#format: the table has no static of that name at all
+  static net.minecraft.client.Camera#isInitialized: the table has no static of that name at all
+  static net.minecraft.client.Camera#rotation: the table has no static of that name at all
+  static net.minecraft.client.CameraType#isFirstPerson: the table has no static of that name at all
+  static net.minecraft.client.Options#fov: the table has no static of that name at all
+  static net.minecraft.client.Options#fovEffectScale: the table has no static of that name at all
+  static net.minecraft.client.Options#getCameraType: the table has no static of that name at all
+  static net.minecraft.client.gui.components.debug.DebugScreenEntries#register: the table has no static of that name at all
+  static net.minecraft.client.gui.layouts.GridLayout#columnSpacing: the table has no static of that name at all
+  static net.minecraft.client.resources.metadata.animation.AnimationMetadataSection#calculateFrameSize: the table has no static of that name at all
+  static net.minecraft.core.Direction#getAxisDirection: the table has no static of that name at all
+  static net.minecraft.core.Direction#step: the table has no static of that name at all
+  static net.minecraft.world.entity.Display$BlockDisplay#setId: the table has no static of that name at all
+  static net.minecraft.world.level.biome.Biome#getBaseTemperature: the table has no static of that name at all
+  static net.minecraft.world.level.material.MapColor#calculateARGBColor: the table has no static of that name at all
+  static net.minecraft.world.phys.shapes.VoxelShape#min: the table has no static of that name at all
 accessors: 11 mapped, 3 refused
   refused  access.DisplayAccessor#callSetTransformation(Lcom/mojang/math/Transformation;)V — the name table has no net.minecraft.world.entity.Display#setTransformation(Lcom/mojang/math/Transformation;)V, so the invoker has nothing to call
   refused  access.DisplayAccessor#callSetTransformationInterpolationDuration(I)V — the name table has no net.minecraft.world.entity.Display#setTransformationInterpolationDuration(I)V, so the invoker has nothing to call
@@ -149,6 +294,237 @@ accessors: 11 mapped, 3 refused
 
 ## worldedit-forge-mc1.12.2-6.1.10-dist.jar
 refused: no fabric.mod.json — this is a Forge 1.12 (mcmod.info) mod; tools/forgejs is the loader for that
+near misses (what the table has under the same name):
+  method net.minecraft.block.Block#func_149682_b: the table has no method of that name at all
+  method net.minecraft.block.Block#func_149684_b: the table has no method of that name at all
+  method net.minecraft.block.Block#func_149729_e: the table has no method of that name at all
+  method net.minecraft.block.Block#func_176201_c: the table has no method of that name at all
+  method net.minecraft.block.Block#func_176203_a: the table has no method of that name at all
+  method net.minecraft.block.Block#func_176223_P: the table has no method of that name at all
+  method net.minecraft.block.BlockLeaves#func_176223_P: the table has no method of that name at all
+  method net.minecraft.client.Minecraft#func_71410_x: the table has no method of that name at all
+  method net.minecraft.client.entity.EntityPlayerSP#func_71053_j: the table has no method of that name at all
+  method net.minecraft.client.entity.EntityPlayerSP#openGui: the table has no method of that name at all
+  method net.minecraft.client.gui.GuiButton#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.client.gui.GuiScreen#func_73863_a: the table has no method of that name at all
+  method net.minecraft.client.renderer.texture.TextureManager#func_110577_a: the table has no method of that name at all
+  method net.minecraft.client.settings.KeyBinding#func_151468_f: the table has no method of that name at all
+  method net.minecraft.command.CommandBase#compareTo: the table has compareTo(Lcom/google/common/collect/Cut;)I, compareTo(Lcom/mojang/brigadier/suggestion/Suggestion;)I, compareTo(Lcom/mojang/brigadier/tree/CommandNode;)I, +27
+  method net.minecraft.command.ServerCommandManager#func_71560_a: the table has no method of that name at all
+  method net.minecraft.enchantment.Enchantment#func_185262_c: the table has no method of that name at all
+  method net.minecraft.entity.Entity#func_189511_e: the table has no method of that name at all
+  method net.minecraft.entity.Entity#func_70012_b: the table has no method of that name at all
+  method net.minecraft.entity.Entity#func_70020_e: the table has no method of that name at all
+  method net.minecraft.entity.Entity#func_70106_y: the table has no method of that name at all
+  method net.minecraft.entity.EntityList#func_180125_b: the table has no method of that name at all
+  method net.minecraft.entity.EntityList#func_188429_b: the table has no method of that name at all
+  method net.minecraft.entity.EntityList#func_75621_b: the table has no method of that name at all
+  method net.minecraft.entity.EntityLiving#func_145818_k_: the table has no method of that name at all
+  method net.minecraft.entity.item.EntityItem#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.entity.item.EntityItem#func_174867_a: the table has no method of that name at all
+  method net.minecraft.entity.passive.EntityTameable#func_70909_n: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayerMP#func_110124_au: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayerMP#func_145747_a: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayerMP#func_146103_bH: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayerMP#func_184586_b: the table has no method of that name at all
+  method net.minecraft.entity.player.EntityPlayerMP#func_70005_c_: the table has no method of that name at all
+  method net.minecraft.entity.player.InventoryPlayer#func_70441_a: the table has no method of that name at all
+  method net.minecraft.item.Item#func_150891_b: the table has no method of that name at all
+  method net.minecraft.item.Item#func_150899_d: the table has no method of that name at all
+  method net.minecraft.item.Item#func_77658_a: the table has no method of that name at all
+  method net.minecraft.item.ItemStack#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.item.ItemStack#func_179546_a: the table has no method of that name at all
+  method net.minecraft.item.ItemStack#func_77966_a: the table has no method of that name at all
+  method net.minecraft.item.ItemStack#func_77973_b: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagByte#func_150290_f: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagByteArray#func_150292_c: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagCompound#func_150296_c: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagCompound#func_74778_a: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagCompound#func_74781_a: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagCompound#func_74782_a: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagCompound#func_82580_o: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagDouble#func_150286_g: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagFloat#func_150288_h: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagInt#func_150287_d: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagIntArray#func_150302_c: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagList#func_74737_b: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagList#func_74742_a: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagList#func_74744_a: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagList#func_74745_c: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagLong#func_150291_c: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagShort#func_150289_e: the table has no method of that name at all
+  method net.minecraft.nbt.NBTTagString#func_150285_a_: the table has no method of that name at all
+  method net.minecraft.network.NetHandlerPlayServer#func_147359_a: the table has no method of that name at all
+  method net.minecraft.network.NetHandlerPlayServer#func_147364_a: the table has no method of that name at all
+  method net.minecraft.network.play.server.SPacketCustomPayload#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.network.play.server.SPacketCustomPayload#func_148833_a: the table has no method of that name at all
+  method net.minecraft.server.MinecraftServer#func_152344_a: the table has no method of that name at all
+  method net.minecraft.server.MinecraftServer#func_184103_al: the table has no method of that name at all
+  method net.minecraft.server.MinecraftServer#func_71187_D: the table has no method of that name at all
+  method net.minecraft.server.MinecraftServer#getDataFixer: the table has getDataFixer()Lcom/mojang/datafixers/DataFixer;
+  method net.minecraft.server.management.PlayerInteractionManager#func_73081_b: the table has no method of that name at all
+  method net.minecraft.server.management.PlayerList#func_152596_g: the table has no method of that name at all
+  method net.minecraft.server.management.PlayerList#func_152612_a: the table has no method of that name at all
+  method net.minecraft.server.management.PlayerList#func_181057_v: the table has no method of that name at all
+  method net.minecraft.tileentity.TileEntity#func_145839_a: the table has no method of that name at all
+  method net.minecraft.tileentity.TileEntity#func_189515_b: the table has no method of that name at all
+  method net.minecraft.tileentity.TileEntity#func_190200_a: the table has no method of that name at all
+  method net.minecraft.util.math.BlockPos#func_177952_p: the table has no method of that name at all
+  method net.minecraft.util.math.BlockPos#func_177956_o: the table has no method of that name at all
+  method net.minecraft.util.math.BlockPos#func_177958_n: the table has no method of that name at all
+  method net.minecraft.util.registry.RegistryNamespaced#func_148754_a: the table has no method of that name at all
+  method net.minecraft.util.registry.RegistryNamespaced#func_148757_b: the table has no method of that name at all
+  method net.minecraft.util.registry.RegistryNamespaced#func_82594_a: the table has no method of that name at all
+  method net.minecraft.util.text.Style#func_150238_a: the table has no method of that name at all
+  method net.minecraft.util.text.TextComponentString#func_150256_b: the table has no method of that name at all
+  method net.minecraft.world.World#func_175625_s: the table has no method of that name at all
+  method net.minecraft.world.World#func_175664_x: the table has no method of that name at all
+  method net.minecraft.world.World#func_175690_a: the table has no method of that name at all
+  method net.minecraft.world.World#func_175699_k: the table has no method of that name at all
+  method net.minecraft.world.World#func_175713_t: the table has no method of that name at all
+  method net.minecraft.world.World#func_175726_f: the table has no method of that name at all
+  method net.minecraft.world.World#func_180495_p: the table has no method of that name at all
+  method net.minecraft.world.World#func_72800_K: the table has no method of that name at all
+  method net.minecraft.world.World#func_72838_d: the table has no method of that name at all
+  method net.minecraft.world.World#func_72863_F: the table has no method of that name at all
+  method net.minecraft.world.World#func_72912_H: the table has no method of that name at all
+  method net.minecraft.world.World#func_72964_e: the table has no method of that name at all
+  method net.minecraft.world.World#getBiomeForCoordsBody: the table has no method of that name at all
+  method net.minecraft.world.World#markAndNotifyBlock: the table has no method of that name at all
+  method net.minecraft.world.WorldProvider#getDimension: the table has getDimension(Lcom/mojang/brigadier/context/CommandContext;Ljava/lang/String;)Lnet/minecraft/server/level/ServerLevel;
+  method net.minecraft.world.WorldServer#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.world.WorldServer#func_175643_b: the table has no method of that name at all
+  method net.minecraft.world.WorldServer#func_72860_G: the table has no method of that name at all
+  method net.minecraft.world.WorldServer#func_72912_H: the table has no method of that name at all
+  method net.minecraft.world.WorldServer#func_73046_m: the table has no method of that name at all
+  method net.minecraft.world.biome.Biome#func_150568_d: the table has no method of that name at all
+  method net.minecraft.world.biome.Biome#func_185362_a: the table has no method of that name at all
+  method net.minecraft.world.chunk.Chunk#func_177410_o: the table has no method of that name at all
+  method net.minecraft.world.chunk.Chunk#func_177435_g: the table has no method of that name at all
+  method net.minecraft.world.chunk.Chunk#func_177436_a: the table has no method of that name at all
+  method net.minecraft.world.chunk.Chunk#func_76605_m: the table has no method of that name at all
+  method net.minecraft.world.chunk.storage.AnvilSaveHandler#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.world.gen.feature.WorldGenBigMushroom#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.world.gen.feature.WorldGenMegaJungle#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.world.gen.feature.WorldGenShrub#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.world.gen.feature.WorldGenTrees#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.world.gen.feature.WorldGenerator#func_180709_b: the table has no method of that name at all
+  method net.minecraft.world.storage.WorldInfo#func_76065_j: the table has no method of that name at all
+  static net.minecraft.block.Block#func_149682_b: the table has no static of that name at all
+  static net.minecraft.block.Block#func_149684_b: the table has no static of that name at all
+  static net.minecraft.block.Block#func_149729_e: the table has no static of that name at all
+  static net.minecraft.block.Block#func_176201_c: the table has no static of that name at all
+  static net.minecraft.block.Block#func_176203_a: the table has no static of that name at all
+  static net.minecraft.block.Block#func_176223_P: the table has no static of that name at all
+  static net.minecraft.block.BlockLeaves#func_176223_P: the table has no static of that name at all
+  static net.minecraft.client.Minecraft#func_71410_x: the table has no static of that name at all
+  static net.minecraft.client.entity.EntityPlayerSP#func_71053_j: the table has no static of that name at all
+  static net.minecraft.client.entity.EntityPlayerSP#openGui: the table has no static of that name at all
+  static net.minecraft.client.gui.GuiButton#<init>: the table has no static of that name at all
+  static net.minecraft.client.gui.GuiScreen#func_73863_a: the table has no static of that name at all
+  static net.minecraft.client.renderer.texture.TextureManager#func_110577_a: the table has no static of that name at all
+  static net.minecraft.client.settings.KeyBinding#func_151468_f: the table has no static of that name at all
+  static net.minecraft.command.CommandBase#compareTo: the table has no static of that name at all
+  static net.minecraft.command.ServerCommandManager#func_71560_a: the table has no static of that name at all
+  static net.minecraft.enchantment.Enchantment#func_185262_c: the table has no static of that name at all
+  static net.minecraft.entity.Entity#func_189511_e: the table has no static of that name at all
+  static net.minecraft.entity.Entity#func_70012_b: the table has no static of that name at all
+  static net.minecraft.entity.Entity#func_70020_e: the table has no static of that name at all
+  static net.minecraft.entity.Entity#func_70106_y: the table has no static of that name at all
+  static net.minecraft.entity.EntityList#func_180125_b: the table has no static of that name at all
+  static net.minecraft.entity.EntityList#func_188429_b: the table has no static of that name at all
+  static net.minecraft.entity.EntityList#func_75621_b: the table has no static of that name at all
+  static net.minecraft.entity.EntityLiving#func_145818_k_: the table has no static of that name at all
+  static net.minecraft.entity.item.EntityItem#<init>: the table has no static of that name at all
+  static net.minecraft.entity.item.EntityItem#func_174867_a: the table has no static of that name at all
+  static net.minecraft.entity.passive.EntityTameable#func_70909_n: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayerMP#func_110124_au: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayerMP#func_145747_a: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayerMP#func_146103_bH: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayerMP#func_184586_b: the table has no static of that name at all
+  static net.minecraft.entity.player.EntityPlayerMP#func_70005_c_: the table has no static of that name at all
+  static net.minecraft.entity.player.InventoryPlayer#func_70441_a: the table has no static of that name at all
+  static net.minecraft.item.Item#func_150891_b: the table has no static of that name at all
+  static net.minecraft.item.Item#func_150899_d: the table has no static of that name at all
+  static net.minecraft.item.Item#func_77658_a: the table has no static of that name at all
+  static net.minecraft.item.ItemStack#<init>: the table has no static of that name at all
+  static net.minecraft.item.ItemStack#func_179546_a: the table has no static of that name at all
+  static net.minecraft.item.ItemStack#func_77966_a: the table has no static of that name at all
+  static net.minecraft.item.ItemStack#func_77973_b: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagByte#func_150290_f: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagByteArray#func_150292_c: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagCompound#func_150296_c: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagCompound#func_74778_a: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagCompound#func_74781_a: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagCompound#func_74782_a: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagCompound#func_82580_o: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagDouble#func_150286_g: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagFloat#func_150288_h: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagInt#func_150287_d: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagIntArray#func_150302_c: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagList#func_74737_b: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagList#func_74742_a: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagList#func_74744_a: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagList#func_74745_c: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagLong#func_150291_c: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagShort#func_150289_e: the table has no static of that name at all
+  static net.minecraft.nbt.NBTTagString#func_150285_a_: the table has no static of that name at all
+  static net.minecraft.network.NetHandlerPlayServer#func_147359_a: the table has no static of that name at all
+  static net.minecraft.network.NetHandlerPlayServer#func_147364_a: the table has no static of that name at all
+  static net.minecraft.network.play.server.SPacketCustomPayload#<init>: the table has no static of that name at all
+  static net.minecraft.network.play.server.SPacketCustomPayload#func_148833_a: the table has no static of that name at all
+  static net.minecraft.server.MinecraftServer#func_152344_a: the table has no static of that name at all
+  static net.minecraft.server.MinecraftServer#func_184103_al: the table has no static of that name at all
+  static net.minecraft.server.MinecraftServer#func_71187_D: the table has no static of that name at all
+  static net.minecraft.server.MinecraftServer#getDataFixer: the table has no static of that name at all
+  static net.minecraft.server.management.PlayerInteractionManager#func_73081_b: the table has no static of that name at all
+  static net.minecraft.server.management.PlayerList#func_152596_g: the table has no static of that name at all
+  static net.minecraft.server.management.PlayerList#func_152612_a: the table has no static of that name at all
+  static net.minecraft.server.management.PlayerList#func_181057_v: the table has no static of that name at all
+  static net.minecraft.tileentity.TileEntity#func_145839_a: the table has no static of that name at all
+  static net.minecraft.tileentity.TileEntity#func_189515_b: the table has no static of that name at all
+  static net.minecraft.tileentity.TileEntity#func_190200_a: the table has no static of that name at all
+  static net.minecraft.util.math.BlockPos#func_177952_p: the table has no static of that name at all
+  static net.minecraft.util.math.BlockPos#func_177956_o: the table has no static of that name at all
+  static net.minecraft.util.math.BlockPos#func_177958_n: the table has no static of that name at all
+  static net.minecraft.util.registry.RegistryNamespaced#func_148754_a: the table has no static of that name at all
+  static net.minecraft.util.registry.RegistryNamespaced#func_148757_b: the table has no static of that name at all
+  static net.minecraft.util.registry.RegistryNamespaced#func_82594_a: the table has no static of that name at all
+  static net.minecraft.util.text.Style#func_150238_a: the table has no static of that name at all
+  static net.minecraft.util.text.TextComponentString#func_150256_b: the table has no static of that name at all
+  static net.minecraft.world.World#func_175625_s: the table has no static of that name at all
+  static net.minecraft.world.World#func_175664_x: the table has no static of that name at all
+  static net.minecraft.world.World#func_175690_a: the table has no static of that name at all
+  static net.minecraft.world.World#func_175699_k: the table has no static of that name at all
+  static net.minecraft.world.World#func_175713_t: the table has no static of that name at all
+  static net.minecraft.world.World#func_175726_f: the table has no static of that name at all
+  static net.minecraft.world.World#func_180495_p: the table has no static of that name at all
+  static net.minecraft.world.World#func_72800_K: the table has no static of that name at all
+  static net.minecraft.world.World#func_72838_d: the table has no static of that name at all
+  static net.minecraft.world.World#func_72863_F: the table has no static of that name at all
+  static net.minecraft.world.World#func_72912_H: the table has no static of that name at all
+  static net.minecraft.world.World#func_72964_e: the table has no static of that name at all
+  static net.minecraft.world.World#getBiomeForCoordsBody: the table has no static of that name at all
+  static net.minecraft.world.World#markAndNotifyBlock: the table has no static of that name at all
+  static net.minecraft.world.WorldProvider#getDimension: the table has no static of that name at all
+  static net.minecraft.world.WorldServer#<init>: the table has no static of that name at all
+  static net.minecraft.world.WorldServer#func_175643_b: the table has no static of that name at all
+  static net.minecraft.world.WorldServer#func_72860_G: the table has no static of that name at all
+  static net.minecraft.world.WorldServer#func_72912_H: the table has no static of that name at all
+  static net.minecraft.world.WorldServer#func_73046_m: the table has no static of that name at all
+  static net.minecraft.world.biome.Biome#func_150568_d: the table has no static of that name at all
+  static net.minecraft.world.biome.Biome#func_185362_a: the table has no static of that name at all
+  static net.minecraft.world.chunk.Chunk#func_177410_o: the table has no static of that name at all
+  static net.minecraft.world.chunk.Chunk#func_177435_g: the table has no static of that name at all
+  static net.minecraft.world.chunk.Chunk#func_177436_a: the table has no static of that name at all
+  static net.minecraft.world.chunk.Chunk#func_76605_m: the table has no static of that name at all
+  static net.minecraft.world.chunk.storage.AnvilSaveHandler#<init>: the table has no static of that name at all
+  static net.minecraft.world.gen.feature.WorldGenBigMushroom#<init>: the table has no static of that name at all
+  static net.minecraft.world.gen.feature.WorldGenMegaJungle#<init>: the table has no static of that name at all
+  static net.minecraft.world.gen.feature.WorldGenShrub#<init>: the table has no static of that name at all
+  static net.minecraft.world.gen.feature.WorldGenTrees#<init>: the table has no static of that name at all
+  static net.minecraft.world.gen.feature.WorldGenerator#func_180709_b: the table has no static of that name at all
+  static net.minecraft.world.storage.WorldInfo#func_76065_j: the table has no static of that name at all
 
 ## fabric-api-0.161.0+26.2.jar
 fabric-api "Fabric API" 0.161.0+26.2  [*]
@@ -215,6 +591,23 @@ unresolved: 9 classes, 23 methods, 2 fields
   field org.quiltmc.loader.api.ModContainer$BasicSourceType#NORMAL_FABRIC Lorg/quiltmc/loader/api/ModContainer$BasicSourceType;
   field org.quiltmc.loader.api.ModContainer$BasicSourceType#NORMAL_QUILT Lorg/quiltmc/loader/api/ModContainer$BasicSourceType;
 verdict: unresolved
+near misses (what the table has under the same name):
+  method net.minecraft.client.Options#guiScale: the table has no method of that name at all
+  method net.minecraft.client.gui.Font#getSplitter: the table has no method of that name at all
+  method net.minecraft.client.gui.GuiGraphicsExtractor#blit: the table has blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIII)V, blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIII)V, blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V, +1
+  method net.minecraft.client.gui.components.SpriteIconButton$Builder#size: the table has size()I, size()J, size(I)V, +5
+  method net.minecraft.client.gui.components.SpriteIconButton$Builder#sprite: the table has sprite()Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;, sprite(Lnet/minecraft/resources/Identifier;II)Lnet/minecraft/client/gui/components/SpriteIconButton$Builder;
+  method net.minecraft.client.gui.components.SpriteIconButton$Builder#tooltip: the table has tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V, tooltip(Lnet/minecraft/client/gui/components/Tooltip;)Lnet/minecraft/client/gui/components/Button$Builder;
+  method net.minecraft.client.gui.screens.ConfirmLinkScreen#confirmLinkNow: the table has confirmLinkNow(Lnet/minecraft/client/gui/screens/Screen;Ljava/net/URI;Z)V
+  method net.minecraft.network.chat.contents.TranslatableContents#getKey: the table has getKey()Ljava/lang/Integer;, getKey()Ljava/lang/Object;, getKey()Ljava/lang/Short;, +4
+  static net.minecraft.client.Options#guiScale: the table has no static of that name at all
+  static net.minecraft.client.gui.Font#getSplitter: the table has no static of that name at all
+  static net.minecraft.client.gui.GuiGraphicsExtractor#blit: the table has no static of that name at all
+  static net.minecraft.client.gui.components.SpriteIconButton$Builder#size: the table has no static of that name at all
+  static net.minecraft.client.gui.components.SpriteIconButton$Builder#sprite: the table has no static of that name at all
+  static net.minecraft.client.gui.components.SpriteIconButton$Builder#tooltip: the table has no static of that name at all
+  static net.minecraft.client.gui.screens.ConfirmLinkScreen#confirmLinkNow: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.TranslatableContents#getKey: the table has no static of that name at all
 
 ## placeholder-api-3.1.0-beta.1+26.2.jar
 placeholder-api "Placeholder API" 3.1.0-beta.1+26.2  [*]
@@ -228,6 +621,121 @@ fabric api: 2 members named — 1 served, 0 pending, 0 refused, 1 not known
   this mod's own code calls 1 of those, so it stops at the first of them however many of its mixins are honourable
 error: no main or client entrypoint: a mod with nothing to run is not loadable
 verdict: refused
+near misses (what the table has under the same name):
+  method net.minecraft.commands.CommandSourceStack#getEntity: the table has getEntity()Lnet/minecraft/world/level/block/entity/BlockEntity;, getEntity(I)Lnet/minecraft/world/entity/Entity;, getEntity(Lcom/mojang/brigadier/context/CommandContext;Ljava/lang/String;)Lnet/minecraft/world/entity/Entity;, +6
+  method net.minecraft.core.Direction#getAxisDirection: the table has no method of that name at all
+  method net.minecraft.network.chat.ClickEvent$Action#isAllowedFromServer: the table has no method of that name at all
+  method net.minecraft.network.chat.ClickEvent$OpenFile#file: the table has no method of that name at all
+  method net.minecraft.network.chat.Component#keybind: the table has no method of that name at all
+  method net.minecraft.network.chat.Component#nbt: the table has no method of that name at all
+  method net.minecraft.network.chat.Component#nullToEmpty: the table has no method of that name at all
+  method net.minecraft.network.chat.Component#object: the table has no method of that name at all
+  method net.minecraft.network.chat.Component#score: the table has no method of that name at all
+  method net.minecraft.network.chat.Component#selector: the table has no method of that name at all
+  method net.minecraft.network.chat.MutableComponent#getSiblings: the table has no method of that name at all
+  method net.minecraft.network.chat.MutableComponent#getStyle: the table has getStyle(Z)Lnet/minecraft/ChatFormatting;
+  method net.minecraft.network.chat.MutableComponent#setStyle: the table has setStyle(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/server/bossevents/CustomBossEvent;Lnet/minecraft/world/BossEvent$BossBarOverlay;)I
+  method net.minecraft.network.chat.Style#getClickEvent: the table has no method of that name at all
+  method net.minecraft.network.chat.Style#getColor: the table has getColor()I, getColor()Lnet/minecraft/world/item/DyeColor;, getColor(I)I, +3
+  method net.minecraft.network.chat.Style#getHoverEvent: the table has no method of that name at all
+  method net.minecraft.network.chat.Style#getInsertion: the table has no method of that name at all
+  method net.minecraft.network.chat.Style#getShadowColor: the table has no method of that name at all
+  method net.minecraft.network.chat.Style#withObfuscated: the table has no method of that name at all
+  method net.minecraft.network.chat.Style#withShadowColor: the table has no method of that name at all
+  method net.minecraft.network.chat.Style#withStrikethrough: the table has no method of that name at all
+  method net.minecraft.network.chat.TextColor#parseColor: the table has no method of that name at all
+  method net.minecraft.network.chat.contents.NbtContents#dataSource: the table has no method of that name at all
+  method net.minecraft.network.chat.contents.NbtContents#interpreting: the table has no method of that name at all
+  method net.minecraft.network.chat.contents.NbtContents#nbtPath: the table has nbtPath()Lnet/minecraft/commands/arguments/NbtPathArgument;
+  method net.minecraft.network.chat.contents.NbtContents#plain: the table has no method of that name at all
+  method net.minecraft.network.chat.contents.NbtContents#separator: the table has no method of that name at all
+  method net.minecraft.network.chat.contents.ObjectContents#contents: the table has contents()Ljava/util/List;, contents()Ljava/util/Map;, contents()Lnet/minecraft/client/renderer/texture/SpriteContents;
+  method net.minecraft.network.chat.contents.ObjectContents#fallback: the table has fallback(I)Lnet/minecraft/world/entity/variant/SpawnPrioritySelectors;
+  method net.minecraft.network.chat.contents.ScoreContents#name: the table has name()Ljava/lang/String;, name()Ljava/util/Optional;, name()Lnet/minecraft/resources/Identifier;, +3
+  method net.minecraft.network.chat.contents.ScoreContents#objective: the table has objective()Lnet/minecraft/commands/arguments/ObjectiveArgument;
+  method net.minecraft.network.chat.contents.SelectorContents#selector: the table has no method of that name at all
+  method net.minecraft.network.chat.contents.SelectorContents#separator: the table has no method of that name at all
+  method net.minecraft.network.chat.contents.TranslatableContents#getArgs: the table has no method of that name at all
+  method net.minecraft.network.chat.contents.TranslatableContents#getFallback: the table has getFallback()Lnet/minecraft/core/Holder;
+  method net.minecraft.network.chat.contents.TranslatableContents#getKey: the table has getKey()Ljava/lang/Integer;, getKey()Ljava/lang/Object;, getKey()Ljava/lang/Short;, +4
+  method net.minecraft.network.chat.contents.data.BlockDataSource#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.network.chat.contents.data.BlockDataSource#coordinates: the table has no method of that name at all
+  method net.minecraft.network.chat.contents.data.EntityDataSource#<init>: the table has <init>()V, <init>(B)V, <init>(BI)V, +2691
+  method net.minecraft.network.chat.contents.data.EntityDataSource#selector: the table has no method of that name at all
+  method net.minecraft.server.MinecraftServer#getServerModName: the table has no method of that name at all
+  method net.minecraft.server.MinecraftServer#getServerVersion: the table has no method of that name at all
+  method net.minecraft.server.MinecraftServer#getTickCount: the table has no method of that name at all
+  method net.minecraft.server.MinecraftServer#tickRateManager: the table has tickRateManager()Lnet/minecraft/world/TickRateManager;
+  method net.minecraft.server.network.ServerGamePacketListenerImpl#latency: the table has no method of that name at all
+  method net.minecraft.stats.StatType#getRegistry: the table has getRegistry()Ljava/util/Map;
+  method net.minecraft.util.CompilableString#source: the table has source(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/damagesource/DamageSource;, source(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/damagesource/DamageSource;, source(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/damagesource/DamageSource;, +1
+  method net.minecraft.world.entity.Entity#getNearestViewDirection: the table has no method of that name at all
+  method net.minecraft.world.entity.EquipmentSlot#byName: the table has byName(Ljava/lang/String;)Ljava/lang/Enum;, byName(Ljava/lang/String;)Ljava/util/Optional;, byName(Ljava/lang/String;)Lnet/minecraft/core/Direction;, +1
+  method net.minecraft.world.entity.MobCategory#getMaxInstancesPerChunk: the table has no method of that name at all
+  method net.minecraft.world.entity.MobCategory#valueOf: the table has valueOf(B)Ljava/lang/Byte;, valueOf(B)Lnet/minecraft/nbt/ByteTag;, valueOf(C)Ljava/lang/Character;, +41
+  method net.minecraft.world.item.Rarity#color: the table has color()I, color(FI)I, color(II)I, +3
+  method net.minecraft.world.item.component.ResolvableProfile#createUnresolved: the table has createUnresolved(Ljava/lang/String;I)Ljava/net/InetSocketAddress;
+  method net.minecraft.world.level.Level#getDefaultClockTime: the table has no method of that name at all
+  method net.minecraft.world.level.NaturalSpawner$SpawnState#getSpawnableChunkCount: the table has no method of that name at all
+  method net.minecraft.world.scores.PlayerScoreEntry#ownerName: the table has no method of that name at all
+  method net.minecraft.world.scores.PlayerTeam#getColor: the table has getColor()I, getColor()Lnet/minecraft/world/item/DyeColor;, getColor(I)I, +3
+  static net.minecraft.commands.CommandSourceStack#getEntity: the table has no static of that name at all
+  static net.minecraft.core.Direction#getAxisDirection: the table has no static of that name at all
+  static net.minecraft.network.chat.ClickEvent$Action#isAllowedFromServer: the table has no static of that name at all
+  static net.minecraft.network.chat.ClickEvent$OpenFile#file: the table has no static of that name at all
+  static net.minecraft.network.chat.Component#keybind: the table has no static of that name at all
+  static net.minecraft.network.chat.Component#nbt: the table has no static of that name at all
+  static net.minecraft.network.chat.Component#nullToEmpty: the table has no static of that name at all
+  static net.minecraft.network.chat.Component#object: the table has no static of that name at all
+  static net.minecraft.network.chat.Component#score: the table has no static of that name at all
+  static net.minecraft.network.chat.Component#selector: the table has no static of that name at all
+  static net.minecraft.network.chat.MutableComponent#getSiblings: the table has no static of that name at all
+  static net.minecraft.network.chat.MutableComponent#getStyle: the table has no static of that name at all
+  static net.minecraft.network.chat.MutableComponent#setStyle: the table has no static of that name at all
+  static net.minecraft.network.chat.Style#getClickEvent: the table has no static of that name at all
+  static net.minecraft.network.chat.Style#getColor: the table has no static of that name at all
+  static net.minecraft.network.chat.Style#getHoverEvent: the table has no static of that name at all
+  static net.minecraft.network.chat.Style#getInsertion: the table has no static of that name at all
+  static net.minecraft.network.chat.Style#getShadowColor: the table has no static of that name at all
+  static net.minecraft.network.chat.Style#withObfuscated: the table has no static of that name at all
+  static net.minecraft.network.chat.Style#withShadowColor: the table has no static of that name at all
+  static net.minecraft.network.chat.Style#withStrikethrough: the table has no static of that name at all
+  static net.minecraft.network.chat.TextColor#parseColor: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.NbtContents#dataSource: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.NbtContents#interpreting: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.NbtContents#nbtPath: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.NbtContents#plain: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.NbtContents#separator: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.ObjectContents#contents: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.ObjectContents#fallback: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.ScoreContents#name: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.ScoreContents#objective: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.SelectorContents#selector: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.SelectorContents#separator: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.TranslatableContents#getArgs: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.TranslatableContents#getFallback: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.TranslatableContents#getKey: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.data.BlockDataSource#<init>: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.data.BlockDataSource#coordinates: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.data.EntityDataSource#<init>: the table has no static of that name at all
+  static net.minecraft.network.chat.contents.data.EntityDataSource#selector: the table has no static of that name at all
+  static net.minecraft.server.MinecraftServer#getServerModName: the table has no static of that name at all
+  static net.minecraft.server.MinecraftServer#getServerVersion: the table has no static of that name at all
+  static net.minecraft.server.MinecraftServer#getTickCount: the table has no static of that name at all
+  static net.minecraft.server.MinecraftServer#tickRateManager: the table has no static of that name at all
+  static net.minecraft.server.network.ServerGamePacketListenerImpl#latency: the table has no static of that name at all
+  static net.minecraft.stats.StatType#getRegistry: the table has no static of that name at all
+  static net.minecraft.util.CompilableString#source: the table has no static of that name at all
+  static net.minecraft.world.entity.Entity#getNearestViewDirection: the table has no static of that name at all
+  static net.minecraft.world.entity.EquipmentSlot#byName: the table has no static of that name at all
+  static net.minecraft.world.entity.MobCategory#getMaxInstancesPerChunk: the table has no static of that name at all
+  static net.minecraft.world.entity.MobCategory#valueOf: the table has no static of that name at all
+  static net.minecraft.world.item.Rarity#color: the table has no static of that name at all
+  static net.minecraft.world.item.component.ResolvableProfile#createUnresolved: the table has no static of that name at all
+  static net.minecraft.world.level.Level#getDefaultClockTime: the table has no static of that name at all
+  static net.minecraft.world.level.NaturalSpawner$SpawnState#getSpawnableChunkCount: the table has no static of that name at all
+  static net.minecraft.world.scores.PlayerScoreEntry#ownerName: the table has no static of that name at all
+  static net.minecraft.world.scores.PlayerTeam#getColor: the table has no static of that name at all
 
 ## summary
 
