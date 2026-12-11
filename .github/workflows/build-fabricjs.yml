@@ -1,8 +1,14 @@
 name: build-fabricjs
 
-# Builds a client that can carry a name table: the usual Eaglercraft build, but compiled with
+# Builds a client that can carry a name table: an Eaglercraft build compiled with
 # tools/fabricjs/names patched into TeaVM, so the compiler writes down what it called every
-# class, method and field. That table (names.json) is what a Fabric jar needs: the jar names
+# class, method and field.
+#
+# It compiles the **JavaScript** target (:target_teavm:teavm), not the wasm-gc standalone the
+# workspace's own packaging script builds. That is not a preference: the recorders are patched
+# into org/teavm/backend/javascript/{codegen,rendering}, which a wasm-gc build never loads. The
+# first full attempt did exactly that — compiled and packaged a client in 45 minutes and wrote
+# no table, because the classes it had patched were never used. That table (names.json) is what a Fabric jar needs: the jar names
 # net/minecraft/class_332, the browser has "a3f", and nothing in the shipped HTML links the two.
 #
 # This job does not load mods. It produces one client + one names.json and publishes both.
@@ -40,9 +46,9 @@ on:
         required: true
         default: '26.2-fabricjs'
       build_command:
-        description: 'Command that produces the single HTML, run in the workspace'
+        description: 'Command that compiles the client, run in the workspace'
         required: true
-        default: 'node wasm-toolchain/build-single-html.js --fast-package --output ../out/client.html'
+        default: './gradlew --no-daemon --console=plain :target_teavm:teavm'
       publish:
         description: 'Publish the result as a release (the launcher reads plain URLs, not artifacts)'
         type: boolean
@@ -61,7 +67,9 @@ env:
   WS_COMMIT: ${{ inputs.workspace_commit || 'f73bff91f0f0840bc958c09ab536dbba1e146b2e' }}
   MC_VERSION: ${{ inputs.mc_version || '26.2' }}
   CLIENT_ID: ${{ inputs.client_id || '26.2-fabricjs' }}
-  BUILD_COMMAND: ${{ inputs.build_command || 'node wasm-toolchain/build-single-html.js --fast-package --output ../out/client.html' }}
+  # The JavaScript target (classes.js), not the wasm-gc standalone: the recorders are patched into
+  # the JavaScript backend's alias providers and renderers, and a wasm-gc build never loads them.
+  BUILD_COMMAND: ${{ inputs.build_command || './gradlew --no-daemon --console=plain :target_teavm:teavm' }}
   PUBLISH: ${{ github.event_name == 'push' && 'true' || inputs.publish }}
 
 jobs:
@@ -135,6 +143,19 @@ jobs:
           fi
           exit $fail
 
+      # The wasm-gc targets compile with the workspace's own patched teavm-core, which is a file in
+      # the tree. The JavaScript target gets its compiler from the Gradle plugin, which resolves
+      # org.teavm:teavm-* from a repository into ~/.gradle — so those jars have to exist before the
+      # patch loop runs, or the build compiles with an unpatched compiler and records nothing.
+      # Resolving takes a couple of minutes; patching a jar that is not there yet takes a whole build.
+      - name: Warm the JavaScript toolchain, so its compiler jars are on disk
+        run: |
+          cd workspace
+          ./gradlew --no-daemon --console=plain :target_teavm:dependencies 2>&1 | tail -15 || true
+          echo '--- teavm jars now in the Gradle cache:'
+          find "$HOME/.gradle/caches/modules-2/files-2.1/org.teavm" -name '*.jar' 2>/dev/null | sed "s|$HOME|~|" | head -20 || true
+          echo "cache jar count: $(find "$HOME/.gradle/caches/modules-2/files-2.1/org.teavm" -name 'teavm-*.jar' 2>/dev/null | wc -l)"
+
       # ASM is the only compile-time dependency of the patcher; TeaVM's own jar supplies the rest.
       # ASM is only needed to patch TeaVM's own classes.
       - name: Get ASM
@@ -185,7 +206,7 @@ jobs:
       # patched, because a workspace can carry more than one copy.
       - name: Patch TeaVM so it records names
         run: |
-          mapfile -t JARS < <(find "$PWD/workspace" -name 'teavm-*.jar')
+          mapfile -t JARS < <(find "$PWD/workspace" "$HOME/.gradle/caches/modules-2/files-2.1/org.teavm" -name 'teavm-*.jar' 2>/dev/null)
           test ${#JARS[@]} -gt 0 || { echo "no teavm jar"; exit 1; }
           for TEAVM in "${JARS[@]}"; do
             if ! unzip -l "$TEAVM" | grep -q 'codegen/DefaultAliasProvider.class'; then
@@ -217,7 +238,7 @@ jobs:
       # the one that writes a call expression and the one that knows the enclosing method.
       - name: Patch TeaVM so it marks every call
         run: |
-          mapfile -t JARS < <(find "$PWD/workspace" -name 'teavm-*.jar')
+          mapfile -t JARS < <(find "$PWD/workspace" "$HOME/.gradle/caches/modules-2/files-2.1/org.teavm" -name 'teavm-*.jar' 2>/dev/null)
           test ${#JARS[@]} -gt 0 || { echo "no teavm jar"; exit 1; }
           for TEAVM in "${JARS[@]}"; do
             if ! unzip -l "$TEAVM" | grep -q 'rendering/StatementRenderer.class'; then
@@ -301,7 +322,11 @@ jobs:
           # from an annotation: the log itself is not always reachable after the fact
           set -o pipefail
           report() { echo "::error::$1"; tail -25 workspace/build.log 2>/dev/null | tr -s '\n' ' ' | cut -c1-900 || true; }
-          npm install --no-audit --no-fund 2>&1 | tee build.log
+          # npm is only needed by the workspace's own packaging script; a Gradle task is not
+          case "$BUILD_COMMAND" in
+            *node*) npm install --no-audit --no-fund 2>&1 | tee build.log ;;
+            *) : > build.log ;;
+          esac
           set +e
           $BUILD_COMMAND 2>&1 | tee -a build.log
           status=${PIPESTATUS[0]}
@@ -312,6 +337,8 @@ jobs:
             report "the client build exited $status: $(tail -3 workspace/build.log | tr '\n' ' ' | cut -c1-300)"
             exit 1
           fi
+          ls -la target_teavm/build/generated/teavm/js/ 2>/dev/null || echo "no classes.js: the JavaScript target produced nothing"
+          echo "js output: $(find target_teavm -name '*.js' -size +1M 2>/dev/null | head -5 | tr '\n' ' ')"
           ls -la fabricjs-names.tsv 2>/dev/null || echo "the table was not written where it was told to be"
 
       # The recorder is told where to write with -Dfabricjs.names, but that property has to
