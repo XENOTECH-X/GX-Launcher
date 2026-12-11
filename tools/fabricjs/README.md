@@ -223,6 +223,38 @@ method com.mojang.blaze3d.pipeline.RenderPipeline$Builder#withLocation (Lnet/min
 
 Those are what "it does not run yet" means, precisely: not an opinion about difficulty, a list.
 
+### AppleSkin, which is the closest
+
+All ten of AppleSkin's mixin handlers can be wrapped on `fabricjs-15`, and seven of its eight
+fabric-api members are served (the eighth is a server tick event, which `page.boot` installs). By
+the handler count it looks ready. It is not, and the report says why: **23 methods its own code
+calls are not in the table**, of which 18 are client or library members and 5 are optional
+integrations (Configured, Cloth Config, REI) that a mod normally guards with `isModLoaded`.
+
+```
+method net.minecraft.client.gui.Hud#getGuiTicks ()I                      nothing under that name
+method net.minecraft.client.gui.GuiGraphicsExtractor#blit (…IIFFIIIII)V   the table has …IIFFIIII, …IIFFIIIIII, …IIFFIIIIIII
+method net.minecraft.world.food.FoodData#setSaturation (F)V              no method, but the field `saturation` is there
+method net.minecraft.world.food.FoodProperties#nutrition ()I             only the builder overload
+method net.minecraft.client.player.LocalPlayer#getFoodData ()…           no method, but the field `foodData` is there
+…
+```
+
+Two different problems are in that list, and they are worth keeping apart:
+
+- **Inlined away.** TeaVM inlines small getters and setters, so the client has no method to call —
+  `getFoodData`, `setSaturation`, `FoodProperties#saturation/canAlwaysEat`, `Consumable#onConsumeEffects`,
+  `TooltipDisplay#hideTooltip`, `ApplyStatusEffectsConsumeEffect#effects`. The *fields* are still in
+  the table (`foodData`, `saturation`, …), so a shim that reads or writes the field answers the
+  call. That is a mechanism to write, not a wall.
+- **Not the same shape.** `blit` is called with nine numbers and the client has the same call with
+  eight, ten and eleven; `getGuiTicks` has no field of that name either. These are the mod having
+  been compiled against a slightly different snapshot of the client, and no shim can guess which
+  overload was meant.
+
+The overlays are drawn from `HUDOverlayHandler`, which calls both `getGuiTicks` and `blit` — so
+this is not a corner of AppleSkin: it is the first food or health draw.
+
 ## Status
 
 | # | piece | state |
