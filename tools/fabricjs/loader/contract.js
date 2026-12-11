@@ -312,9 +312,11 @@ function render(report) {
   if (report.verdict === 'unresolved') {
     const u = report.unresolved;
     out.push(`unresolved: ${u.classes.length} classes, ${u.methods.length} methods, ${u.fields.length} fields`);
-    [...u.classes.slice(0, 8).map(x => 'class ' + x),
-      ...u.methods.slice(0, 8).map(x => 'method ' + x),
-      ...u.fields.slice(0, 8).map(x => 'field ' + x)].forEach(x => out.push('  ' + x));
+    /* every one of them: a truncated list reads as a complete one, and the difference between
+     * "eight members missing" and "twenty-three" is the difference between a fix and a rewrite */
+    [...u.classes.map(x => 'class ' + x),
+      ...u.methods.map(x => 'method ' + x),
+      ...u.fields.map(x => 'field ' + x)].forEach(x => out.push('  ' + x));
   }
 
   out.push(`verdict: ${report.verdict}`);
