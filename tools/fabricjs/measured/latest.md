@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T11:07:59Z
+against `fabricjs-15` on 2026-12-11T11:30:41Z
 
 # measured against this build
 
@@ -89,7 +89,8 @@ near misses (what the table has under the same name):
   static net.minecraft.util.FoodStats#func_75119_b: the table has no method or field of that name at all
   static net.minecraft.util.math.MathHelper#func_76143_f: the table has no method or field of that name at all
 
-source-derived: 0 of 70 unresolved client methods have a body the game source decides outright
+answered: 1 of 70 unresolved client methods — a body the source decides outright, or a member the runtime writes itself
+  answered  org.apache.logging.log4j.LogManager#getLogger(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger; — served by hand: a named logger, onto the page console
   no body   net.minecraft.client.Minecraft#func_110434_K()Lnet/minecraft/client/renderer/texture/TextureManager;
   no body   net.minecraft.client.Minecraft#func_152344_a(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;
   no body   net.minecraft.client.Minecraft#func_71410_x()Lnet/minecraft/client/Minecraft;
@@ -158,8 +159,10 @@ source-derived: 0 of 70 unresolved client methods have a body the game source de
   no body   net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper#registerMessage(Ljava/lang/Class;Ljava/lang/Class;ILnet/minecraftforge/fml/relauncher/Side;)V
   no body   net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper#sendTo(Lnet/minecraftforge/fml/common/network/simpleimpl/IMessage;Lnet/minecraft/entity/player/EntityPlayerMP;)V
   no body   net.minecraftforge.fml.relauncher.ReflectionHelper#findField(Ljava/lang/Class;[Ljava/lang/String;)Ljava/lang/reflect/Field;
-  no body   org.apache.logging.log4j.LogManager#getLogger(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;
   no body   org.lwjgl.input.Keyboard#isKeyDown(I)Z
+
+load: refused — 0 site(s) unbound, 1 error line(s)
+  no fabric.mod.json — this is a Forge 1.12 (mcmod.info) mod; tools/forgejs is the loader for that
 
 ## appleskin-fabric-mc26.2-3.0.10.jar
 appleskin "AppleSkin" 3.0.10+mc26.2  [*]
@@ -259,10 +262,11 @@ near misses (what the table has under the same name):
   static net.minecraft.world.item.component.TooltipDisplay#hideTooltip: no method, but the table has the field hideTooltip — a shim could read it
   static net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect#effects: no method, but the table has the field effects — a shim could read it
 
-source-derived: 12 of 23 unresolved client methods have a body the game source decides outright
+answered: 15 of 23 unresolved client methods — a body the source decides outright, or a member the runtime writes itself
   answered  net.minecraft.client.gui.GuiGraphicsExtractor#blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V — call blit/13
   answered  net.minecraft.client.gui.Hud#getGuiTicks()I — read Hud#tickCount
   answered  net.minecraft.client.player.LocalPlayer#getFoodData()Lnet/minecraft/world/food/FoodData; — read Player#foodData
+  answered  net.minecraft.network.chat.Component#nullToEmpty(Ljava/lang/String;)Lnet/minecraft/network/chat/Component; — served by hand: a null String becomes an empty component, anything else becomes literal(text)
   answered  net.minecraft.server.level.ServerPlayer#getFoodData()Lnet/minecraft/world/food/FoodData; — read Player#foodData
   answered  net.minecraft.world.effect.MobEffectInstance#getEffect()Lnet/minecraft/core/Holder; — read MobEffectInstance#effect
   answered  net.minecraft.world.food.FoodData#setSaturation(F)V — write saturationLevel
@@ -272,17 +276,25 @@ source-derived: 12 of 23 unresolved client methods have a body the game source d
   answered  net.minecraft.world.item.component.Consumable#onConsumeEffects()Ljava/util/List; — read Consumable#onConsumeEffects
   answered  net.minecraft.world.item.component.TooltipDisplay#hideTooltip()Z — read TooltipDisplay#hideTooltip
   answered  net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect#effects()Ljava/util/List; — read ApplyStatusEffectsConsumeEffect#effects
+  answered  org.apache.logging.log4j.LogManager#getLogger()Lorg/apache/logging/log4j/Logger; — served by hand: a logger onto the page console: nothing in the client backs a log line
+  answered  org.joml.Matrix3x2fStack#translate(FF)Lorg/joml/Matrix3x2f; — served by hand: translate(x, y, 0): the same stack operation with the depth joml defaults to
   no body   com.mrcrayfish.configured.api.ActionResult#fail(Lnet/minecraft/network/chat/Component;)Lcom/mrcrayfish/configured/api/ActionResult;
   no body   com.mrcrayfish.configured.api.ActionResult#success()Lcom/mrcrayfish/configured/api/ActionResult;
   no body   com.mrcrayfish.configured.api.ModContext#modId()Ljava/lang/String;
   no body   me.shedaniel.autoconfig.AutoConfig#register(Ljava/lang/Class;Lme/shedaniel/autoconfig/serializer/ConfigSerializer$Factory;)Lme/shedaniel/autoconfig/ConfigHolder;
   no body   me.shedaniel.autoconfig.AutoConfigClient#getConfigScreen(Ljava/lang/Class;Lnet/minecraft/client/gui/screens/Screen;)Ljava/util/function/Supplier;
   no body   net.minecraft.client.gui.components.debug.DebugScreenEntries#register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;
-  no body   net.minecraft.network.chat.Component#nullToEmpty(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;
   no body   net.minecraft.network.protocol.common.custom.CustomPacketPayload#codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec;
   no body   net.minecraft.util.StringDecomposer#iterateFormatted(Lnet/minecraft/network/chat/FormattedText;Lnet/minecraft/network/chat/Style;Lnet/minecraft/util/FormattedCharSink;)Z
-  no body   org.apache.logging.log4j.LogManager#getLogger()Lorg/apache/logging/log4j/Logger;
-  no body   org.joml.Matrix3x2fStack#translate(FF)Lorg/joml/Matrix3x2f;
+
+load: prepared — 1172 site(s) unbound, 1173 error line(s)
+  cannot translate squeek/appleskin/gui/ConfiguredConfigProvider$LeafEntry.class.<init>(Ljava/lang/String;)V: invokedynamic bootstrapped by java/lang/runtime/SwitchBootstraps.typeSwitch (at 91)
+  cannot bind net/fabricmc/loader/api/FabricLoader.getInstance()Lnet/fabricmc/loader/api/FabricLoader;: class net.fabricmc.loader.api.FabricLoader is not in the name table
+  cannot bind net/fabricmc/loader/api/FabricLoader.getEntrypointContainers(Ljava/lang/String;Ljava/lang/Class;)Ljava/util/List;: class net.fabricmc.loader.api.FabricLoader is not in the name table
+  cannot bind java/util/List.forEach(Ljava/util/function/Consumer;)V: java.util.List.forEach(Ljava/util/function/Consumer;)V is not an instance method in the client
+  cannot bind net/minecraft/client/gui/components/debug/DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;: net.minecraft.client.gui.components.debug.DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier; is not a static method in the client
+  cannot bind net/fabricmc/loader/api/entrypoint/EntrypointContainer.getEntrypoint()Ljava/lang/Object;: class net.fabricmc.loader.api.entrypoint.EntrypointContainer is not in the name table
+  … 1167 more, listed above
 
 ## fabric-api-0.161.0+26.2.jar
 fabric-api "Fabric API" 0.161.0+26.2  [*]
@@ -293,6 +305,9 @@ classes: 0
 symbols: minecraft 0, fabric 0, mixin 0, lwjgl 0, jdk 0, other 0  (0 references)
 error: no main or client entrypoint: a mod with nothing to run is not loadable
 verdict: refused
+
+load: refused — 0 site(s) unbound, 1 error line(s)
+  no main or client entrypoint: a mod with nothing to run is not loadable
 
 ## particlerain-4.0.4+26.2-fabric.jar
 particlerain "Particle Rain" 4.0.4  [client]
@@ -418,7 +433,7 @@ near misses (what the table has under the same name):
   static net.minecraft.world.level.material.MapColor#calculateARGBColor: the table has no method or field of that name at all
   static net.minecraft.world.phys.shapes.VoxelShape#min: no method, but the table has the field min — a shim could read it
 
-source-derived: 4 of 25 unresolved client methods have a body the game source decides outright
+answered: 4 of 25 unresolved client methods — a body the source decides outright, or a member the runtime writes itself
   answered  net.minecraft.client.Camera#isInitialized()Z — read Camera#initialized
   answered  net.minecraft.client.CameraType#isFirstPerson()Z — read CameraType#firstPerson
   answered  net.minecraft.client.Options#getCameraType()Lnet/minecraft/client/CameraType; — read Options#cameraType
@@ -444,6 +459,15 @@ source-derived: 4 of 25 unresolved client methods have a body the game source de
   no body   org.joml.Quaternionf#<init>(Lorg/joml/AxisAngle4f;)V
   no body   org.joml.Quaternionf#<init>(Lorg/joml/Quaternionfc;)V
   no body   org.joml.Vector3f#z()F
+
+load: prepared — 1125 site(s) unbound, 1125 error line(s)
+  cannot bind com/google/gson/reflect/TypeToken.<init>()V: com.google.gson.reflect.TypeToken.<init>()V is not an instance method in the client
+  cannot bind java/awt/Color.decode(Ljava/lang/String;)Ljava/awt/Color;: class java.awt.Color is not in the name table
+  cannot bind java/awt/Color.getRed()I: class java.awt.Color is not in the name table
+  cannot bind java/lang/String.format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;: java.lang.String.format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String; is not a static method in the client
+  cannot bind java/awt/Color.getGreen()I: class java.awt.Color is not in the name table
+  cannot bind java/lang/String.format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;: java.lang.String.format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String; is not a static method in the client
+  … 1119 more, listed above
 accessors: 11 mapped, 3 refused
   refused  access.DisplayAccessor#callSetTransformation(Lcom/mojang/math/Transformation;)V — the name table has no net.minecraft.world.entity.Display#setTransformation(Lcom/mojang/math/Transformation;)V, so the invoker has nothing to call
   refused  access.DisplayAccessor#callSetTransformationInterpolationDuration(I)V — the name table has no net.minecraft.world.entity.Display#setTransformationInterpolationDuration(I)V, so the invoker has nothing to call
@@ -683,7 +707,7 @@ near misses (what the table has under the same name):
   static net.minecraft.world.gen.feature.WorldGenerator#func_180709_b: the table has no method or field of that name at all
   static net.minecraft.world.storage.WorldInfo#func_76065_j: the table has no method or field of that name at all
 
-source-derived: 0 of 186 unresolved client methods have a body the game source decides outright
+answered: 0 of 186 unresolved client methods — a body the source decides outright, or a member the runtime writes itself
   no body   com.google.common.base.Functions#compose(Lcom/google/common/base/Function;Lcom/google/common/base/Function;)Lcom/google/common/base/Function;
   no body   com.google.common.base.Joiner#join([Ljava/lang/Object;)Ljava/lang/String;
   no body   com.google.common.base.Optional#absent()Lcom/google/common/base/Optional;
@@ -871,6 +895,9 @@ source-derived: 0 of 186 unresolved client methods have a body the game source d
   no body   org.yaml.snakeyaml.Yaml#load(Ljava/io/Reader;)Ljava/lang/Object;
   no body   org.yaml.snakeyaml.representer.Representer#setDefaultFlowStyle(Lorg/yaml/snakeyaml/DumperOptions$FlowStyle;)V
 
+load: refused — 0 site(s) unbound, 1 error line(s)
+  no fabric.mod.json — this is a Forge 1.12 (mcmod.info) mod; tools/forgejs is the loader for that
+
 ## fabric-api-0.161.0+26.2.jar
 fabric-api "Fabric API" 0.161.0+26.2  [*]
 entrypoints: (none)
@@ -880,6 +907,9 @@ classes: 0
 symbols: minecraft 0, fabric 0, mixin 0, lwjgl 0, jdk 0, other 0  (0 references)
 error: no main or client entrypoint: a mod with nothing to run is not loadable
 verdict: refused
+
+load: refused — 0 site(s) unbound, 1 error line(s)
+  no main or client entrypoint: a mod with nothing to run is not loadable
 
 ## modmenu-20.0.3.jar
 modmenu "Mod Menu" 20.0.3  [client]
@@ -970,7 +1000,7 @@ near misses (what the table has under the same name):
   static net.minecraft.client.gui.screens.ConfirmLinkScreen#confirmLinkNow: the table has no method or field of that name at all
   static net.minecraft.network.chat.contents.TranslatableContents#getKey: no method, but the table has the field key — a shim could read it
 
-source-derived: 3 of 23 unresolved client methods have a body the game source decides outright
+answered: 3 of 23 unresolved client methods — a body the source decides outright, or a member the runtime writes itself
   answered  net.minecraft.client.gui.Font#getSplitter()Lnet/minecraft/client/StringSplitter; — read Font#splitter
   answered  net.minecraft.client.gui.GuiGraphicsExtractor#blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V — call blit/13
   answered  net.minecraft.network.chat.contents.TranslatableContents#getKey()Ljava/lang/String; — read TranslatableContents#key
@@ -994,6 +1024,15 @@ source-derived: 3 of 23 unresolved client methods have a body the game source de
   no body   net.minecraft.client.gui.screens.ConfirmLinkScreen#confirmLinkNow(Lnet/minecraft/client/gui/screens/Screen;Ljava/lang/String;Z)V
   no body   org.quiltmc.loader.api.QuiltLoader#getModContainer(Ljava/lang/String;)Ljava/util/Optional;
   no body   org.quiltmc.loader.api.Version$Semantic#of(Ljava/lang/String;)Lorg/quiltmc/loader/api/Version$Semantic;
+
+load: prepared — 1589 site(s) unbound, 1589 error line(s)
+  cannot bind java/util/Set.contains(Ljava/lang/Object;)Z: java.util.Set.contains(Ljava/lang/Object;)Z is not an instance method in the client
+  cannot bind java/util/List.iterator()Ljava/util/Iterator;: java.util.List.iterator()Ljava/util/Iterator; is not an instance method in the client
+  cannot bind java/util/Iterator.next()Ljava/lang/Object;: java.util.Iterator.next()Ljava/lang/Object; is not an instance method in the client
+  cannot bind java/util/Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;: java.util.Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object; is not a static method in the client
+  cannot bind java/util/Map.putIfAbsent(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;: lambda target java.util.Map.putIfAbsent(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; is not a static method of the client
+  cannot bind java/util/Map.forEach(Ljava/util/function/BiConsumer;)V: java.util.Map.forEach(Ljava/util/function/BiConsumer;)V is not an instance method in the client
+  … 1583 more, listed above
 
 ## placeholder-api-3.1.0-beta.1+26.2.jar
 placeholder-api "Placeholder API" 3.1.0-beta.1+26.2  [*]
@@ -1123,8 +1162,9 @@ near misses (what the table has under the same name):
   static net.minecraft.world.scores.PlayerScoreEntry#ownerName: no method, but the table has the field ownerName — a shim could read it
   static net.minecraft.world.scores.PlayerTeam#getColor: no method, but the table has the field color — a shim could read it
 
-source-derived: 22 of 68 unresolved client methods have a body the game source decides outright
+answered: 23 of 68 unresolved client methods — a body the source decides outright, or a member the runtime writes itself
   answered  net.minecraft.core.Direction#getAxisDirection()Lnet/minecraft/core/Direction$AxisDirection; — read Direction#axisDirection
+  answered  net.minecraft.network.chat.Component#nullToEmpty(Ljava/lang/String;)Lnet/minecraft/network/chat/Component; — served by hand: a null String becomes an empty component, anything else becomes literal(text)
   answered  net.minecraft.network.chat.MutableComponent#getSiblings()Ljava/util/List; — read MutableComponent#siblings
   answered  net.minecraft.network.chat.MutableComponent#getStyle()Lnet/minecraft/network/chat/Style; — read MutableComponent#style
   answered  net.minecraft.network.chat.contents.NbtContents#dataSource()Lnet/minecraft/network/chat/contents/data/DataSource; — read NbtContents#dataSource
@@ -1154,7 +1194,6 @@ source-derived: 22 of 68 unresolved client methods have a body the game source d
   no body   net.minecraft.network.chat.ClickEvent$OpenFile#file()Ljava/io/File;
   no body   net.minecraft.network.chat.Component#keybind(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;
   no body   net.minecraft.network.chat.Component#nbt(Lnet/minecraft/util/CompilableString;ZZLjava/util/Optional;Lnet/minecraft/network/chat/contents/data/DataSource;)Lnet/minecraft/network/chat/MutableComponent;
-  no body   net.minecraft.network.chat.Component#nullToEmpty(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;
   no body   net.minecraft.network.chat.Component#object(Lnet/minecraft/network/chat/contents/objects/ObjectInfo;)Lnet/minecraft/network/chat/MutableComponent;
   no body   net.minecraft.network.chat.Component#object(Lnet/minecraft/network/chat/contents/objects/ObjectInfo;Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent;
   no body   net.minecraft.network.chat.Component#score(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;
@@ -1192,6 +1231,9 @@ source-derived: 22 of 68 unresolved client methods have a body the game source d
   no body   org.apache.commons.lang3.tuple.Pair#getRight()Ljava/lang/Object;
   no body   org.apache.commons.lang3.tuple.Pair#of(Ljava/lang/Object;Ljava/lang/Object;)Lorg/apache/commons/lang3/tuple/Pair;
   no body   org.apache.commons.lang3.tuple.Pair#of(Ljava/util/Map$Entry;)Lorg/apache/commons/lang3/tuple/Pair;
+
+load: refused — 0 site(s) unbound, 1 error line(s)
+  no main or client entrypoint: a mod with nothing to run is not loadable
 
 ## summary
 
