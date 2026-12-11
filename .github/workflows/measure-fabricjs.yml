@@ -8,6 +8,7 @@ name: measure-fabricjs
 # which makes this a couple of minutes instead of an hour. That is the point — the question "can
 # this mod run on that client" should be cheap to ask again after every change to the loader.
 #
+# the marker is the trigger: a push that touches .github/fabricjs-measure
 # Started by a push that touches .github/fabricjs-measure (the marker file, which also names the
 # release tag), or by hand.
 
