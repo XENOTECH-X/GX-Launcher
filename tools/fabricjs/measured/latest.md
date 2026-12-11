@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T10:33:34Z
+against `fabricjs-15` on 2026-12-11T10:35:32Z
 
 # measured against this build
 
@@ -40,7 +40,7 @@ mixins: 10 of 10 honourable, 0 out of reach
   ok   ClientTooltipComponentMixin#AppleSkin_of Inject @HEAD -> net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent  [wraps at HEAD]
   ok   ClientTooltipComponentMixin#AppleSkin_ofData Inject @HEAD -> net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent  [wraps at HEAD]
   ok   JEIRenderHelperMixin#renderFoodPre Inject @HEAD -> mezz.jei.fabric.platform.RenderHelper  [wraps at HEAD]
-unresolved: 17 classes, 31 methods, 3 fields
+unresolved: 10 classes, 25 methods, 2 fields
   class com.mrcrayfish.configured.api.ActionResult
   class com.mrcrayfish.configured.api.ConfigType
   class com.mrcrayfish.configured.api.IConfigEntry
@@ -54,12 +54,11 @@ unresolved: 17 classes, 31 methods, 3 fields
   method com.mrcrayfish.configured.api.ModContext#modId ()Ljava/lang/String;
   method me.shedaniel.autoconfig.AutoConfig#register (Ljava/lang/Class;Lme/shedaniel/autoconfig/serializer/ConfigSerializer$Factory;)Lme/shedaniel/autoconfig/ConfigHolder;
   method me.shedaniel.autoconfig.AutoConfigClient#getConfigScreen (Ljava/lang/Class;Lnet/minecraft/client/gui/screens/Screen;)Ljava/util/function/Supplier;
-  method net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z
-  method net.fabricmc.fabric.api.event.Event#invoker ()Ljava/lang/Object;
-  method net.fabricmc.fabric.api.event.EventFactory#createArrayBacked (Ljava/lang/Class;Ljava/util/function/Function;)Lnet/fabricmc/fabric/api/event/Event;
+  method net.minecraft.client.gui.GuiGraphicsExtractor#blit (Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V
+  method net.minecraft.client.gui.Hud#getGuiTicks ()I
+  method net.minecraft.client.gui.components.debug.DebugScreenEntries#register (Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;
   field com.mrcrayfish.configured.api.ConfigType#CLIENT Lcom/mrcrayfish/configured/api/ConfigType;
   field me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes#ITEM Lme/shedaniel/rei/api/common/entry/type/EntryType;
-  field net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_LEVEL_TICK Lnet/fabricmc/fabric/api/event/Event;
 verdict: unresolved
 
 ## fabric-api-0.161.0+26.2.jar
@@ -130,25 +129,19 @@ accessors: 11 mapped, 3 refused
   refused  access.DisplayAccessor#callSetTransformation(Lcom/mojang/math/Transformation;)V — the name table has no net.minecraft.world.entity.Display#setTransformation(Lcom/mojang/math/Transformation;)V, so the invoker has nothing to call
   refused  access.DisplayAccessor#callSetTransformationInterpolationDuration(I)V — the name table has no net.minecraft.world.entity.Display#setTransformationInterpolationDuration(I)V, so the invoker has nothing to call
   refused  access.DisplayAccessor#callSetTransformationInterpolationDelay(I)V — the name table has no net.minecraft.world.entity.Display#setTransformationInterpolationDelay(I)V, so the invoker has nothing to call
-unresolved: 11 classes, 30 methods, 3 fields
-  class net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
-  class net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
-  class net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry
-  class net.fabricmc.fabric.api.event.Event
-  class net.fabricmc.fabric.api.particle.v1.FabricParticleTypes
-  class net.fabricmc.fabric.api.resource.ResourceManagerHelper
-  class net.fabricmc.loader.api.FabricLoader
+unresolved: 4 classes, 26 methods, 1 fields
   class net.irisshaders.iris.api.v0.IrisApi
+  class net.irisshaders.iris.api.v0.IrisProgram
+  class org.spongepowered.asm.mixin.injection.callback.CallbackInfo
+  class org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable
   method com.google.gson.Gson#toJson (Ljava/lang/Object;Ljava/lang/Appendable;)V
   method com.mojang.blaze3d.pipeline.RenderPipeline$Builder#withLocation (Lnet/minecraft/resources/Identifier;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;
   method com.mojang.blaze3d.platform.NativeImage#format ()Lcom/mojang/blaze3d/platform/NativeImage$Format;
-  method net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry#getInstance ()Lnet/fabricmc/fabric/api/client/particle/v1/ParticleProviderRegistry;
-  method net.fabricmc.fabric.api.particle.v1.FabricParticleTypes#simple (Z)Lnet/minecraft/core/particles/SimpleParticleType;
-  method net.fabricmc.fabric.api.resource.ResourceManagerHelper#get (Lnet/minecraft/server/packs/PackType;)Lnet/fabricmc/fabric/api/resource/ResourceManagerHelper;
-  method net.fabricmc.loader.api.FabricLoader#getInstance ()Lnet/fabricmc/loader/api/FabricLoader;
   method net.irisshaders.iris.api.v0.IrisApi#getInstance ()Lnet/irisshaders/iris/api/v0/IrisApi;
-  field net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback#EVENT Lnet/fabricmc/fabric/api/event/Event;
-  field net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents#END_CLIENT_TICK Lnet/fabricmc/fabric/api/event/Event;
+  method net.minecraft.client.Camera#isInitialized ()Z
+  method net.minecraft.client.Camera#rotation ()Lorg/joml/Quaternionf;
+  method net.minecraft.client.CameraType#isFirstPerson ()Z
+  method net.minecraft.client.Options#fov ()Lnet/minecraft/client/OptionInstance;
   field net.irisshaders.iris.api.v0.IrisProgram#PARTICLES_TRANSLUCENT Lnet/irisshaders/iris/api/v0/IrisProgram;
 verdict: unresolved
 accessors: 11 mapped, 3 refused
@@ -204,15 +197,15 @@ mixins: 2 of 8 honourable, 6 out of reach  (1 by splicing a marked call)
   NO   MixinTitleScreen#replaceInlinedConstant WrapOperation -> net.minecraft.client.gui.screens.TitleScreen  [handler asks for 6 values and the call offers 4 (the instance plus 3 arguments)]
   NO   MixinTitleScreen#addModMenuIconWidget Inject @MIXINEXTRAS:EXPRESSION -> net.minecraft.client.gui.screens.TitleScreen  [injects at MIXINEXTRAS:EXPRESSION, which is a call site inside a compiled method]
   ok   MixinTitleScreen#modifyModdedVersionString WrapOperation -> net.minecraft.client.gui.screens.TitleScreen  [call site 27227 is spliced (wrap)]
-unresolved: 22 classes, 27 methods, 8 fields
+unresolved: 9 classes, 23 methods, 2 fields
   class com.google.common.collect.LinkedListMultimap
   class eu.pb4.placeholders.api.ParserContext
   class eu.pb4.placeholders.api.parsers.NodeParser
   class eu.pb4.placeholders.api.parsers.ParserBuilder
-  class net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
-  class net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
-  class net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
-  class net.fabricmc.fabric.api.client.screen.v1.Screens
+  class org.quiltmc.loader.api.ModContainer
+  class org.quiltmc.loader.api.ModContainer$BasicSourceType
+  class org.quiltmc.loader.api.ModContributor
+  class org.quiltmc.loader.api.QuiltLoader
   method com.google.common.collect.LinkedListMultimap#create ()Lcom/google/common/collect/LinkedListMultimap;
   method com.google.common.collect.Multimaps#synchronizedListMultimap (Lcom/google/common/collect/ListMultimap;)Lcom/google/common/collect/ListMultimap;
   method com.google.common.hash.Hashing#sha512 ()Lcom/google/common/hash/HashFunction;
@@ -221,12 +214,6 @@ unresolved: 22 classes, 27 methods, 8 fields
   method com.google.gson.GsonBuilder#registerTypeHierarchyAdapter (Ljava/lang/Class;Ljava/lang/Object;)Lcom/google/gson/GsonBuilder;
   method com.google.gson.GsonBuilder#setFieldNamingPolicy (Lcom/google/gson/FieldNamingPolicy;)Lcom/google/gson/GsonBuilder;
   method com.google.gson.JsonObject#addProperty (Ljava/lang/String;Ljava/lang/Boolean;)V
-  field net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents#END_CLIENT_TICK Lnet/fabricmc/fabric/api/event/Event;
-  field net.fabricmc.fabric.api.client.screen.v1.ScreenEvents#AFTER_INIT Lnet/fabricmc/fabric/api/event/Event;
-  field net.fabricmc.loader.api.metadata.CustomValue$CvType#OBJECT Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
-  field net.fabricmc.loader.api.metadata.CustomValue$CvType#STRING Lnet/fabricmc/loader/api/metadata/CustomValue$CvType;
-  field net.fabricmc.loader.api.metadata.ModEnvironment#CLIENT Lnet/fabricmc/loader/api/metadata/ModEnvironment;
-  field net.fabricmc.loader.api.metadata.ModOrigin$Kind#PATH Lnet/fabricmc/loader/api/metadata/ModOrigin$Kind;
   field org.quiltmc.loader.api.ModContainer$BasicSourceType#NORMAL_FABRIC Lorg/quiltmc/loader/api/ModContainer$BasicSourceType;
   field org.quiltmc.loader.api.ModContainer$BasicSourceType#NORMAL_QUILT Lorg/quiltmc/loader/api/ModContainer$BasicSourceType;
 verdict: unresolved
