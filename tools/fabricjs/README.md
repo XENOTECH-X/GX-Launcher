@@ -296,6 +296,36 @@ Two different problems are in that list, and they are worth keeping apart:
 The overlays are drawn from `HUDOverlayHandler`, which calls both `getGuiTicks` and `blit` — so
 this is not a corner of AppleSkin: it is the first food or health draw.
 
+### What that leaves, measured on `fabricjs-15`
+
+`tools/fabricjs/measured/latest.md` now prints the source layer's answer for every unresolved
+member. Against the same build, **12 of AppleSkin's 23** are answered:
+
+```
+answered  Hud#getGuiTicks()I — read Hud#tickCount
+answered  GuiGraphicsExtractor#blit(…IIFFIIIII)V — call blit/13
+answered  LocalPlayer#getFoodData()…, ServerPlayer#getFoodData()… — read Player#foodData
+answered  FoodData#setSaturation(F)V — write saturationLevel
+answered  FoodProperties#nutrition/saturation/canAlwaysEat — read the record component
+answered  Consumable#onConsumeEffects, TooltipDisplay#hideTooltip, ApplyStatusEffectsConsumeEffect#effects
+answered  MobEffectInstance#getEffect()Lnet/minecraft/core/Holder; — read effect
+```
+
+Six are not, and they are not one problem either:
+
+| member | why the source does not decide it | where it could come from |
+|---|---|---|
+| `Component#nullToEmpty(String)` | a null check and two calls — a branch | a hand shim: `String → empty()/literal()` |
+| `LogManager#getLogger()` | a library, not in the pinned tree | a hand shim onto the page's console |
+| `Matrix3x2fStack#translate(FF)` | joml is not vendored in the workspace | a hand shim onto the client's `translate(FFF)` |
+| `DebugScreenEntries#register(…)` | not a one-liner, and the table has other overloads | needs the body, or a rebuild |
+| `StringDecomposer#iterateFormatted(…)` | a loop over the text | needs the body, or a rebuild |
+| `CustomPacketPayload#codec(…)` | an interface default method | needs the body |
+
+Four of those six are a table of a few dozen hand-written shims away — the same shape as
+`runtime/fabric.js`, which already serves fabric-api that way. The other two are real bodies the
+client does not contain.
+
 ## Status
 
 | # | piece | state |
