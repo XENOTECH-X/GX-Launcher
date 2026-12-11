@@ -20,6 +20,7 @@ const contract = require('./contract');
 const survey = require('./survey');
 const spans = require('./spans');
 const accessors = require('../runtime/accessors');
+const derived = require('../runtime/derived');
 
 function main(argv) {
   const args = argv.slice(2);
@@ -39,6 +40,11 @@ function main(argv) {
   }
 
   const names = namesPath && fs.existsSync(namesPath) ? JSON.parse(fs.readFileSync(namesPath, 'utf8')) : null;
+  /* the source-derived layer, so a member the table lost can be asked about too: the answer is
+   * either a body the runtime can run, or nothing decidable — both are measurements */
+  const sourceLayer = names ? derived.createDerived({
+    table: require('../runtime/derived-data'), names, client: null
+  }) : null;
   const sidecar = spansPath && fs.existsSync(spansPath) ? spans.fromTsv(fs.readFileSync(spansPath, 'utf8')) : null;
 
   const lines = [];
@@ -100,6 +106,38 @@ function main(argv) {
       if (unique.length) {
         lines.push('near misses (what the table has under the same name):');
         unique.forEach(line => lines.push(`  ${line}`));
+      }
+    }
+
+    /* What the source says about the members the table lost. This is the difference between a
+     * member the client cannot answer and a member nobody named: `Hud.getGuiTicks()` is
+     * `return this.tickCount;`, which the runtime can run without the client having a method. */
+    if (sourceLayer && report.unresolved) {
+      const answered = [];
+      const nothing = [];
+      for (const entry of report.unresolved.methods || []) {
+        const m = /^([^#]+)#([^(\s]+)\s*(\(.*)?$/.exec(entry);
+        if (!m) continue;
+        const owner = m[1].replace(/\./g, '/');
+        const name = m[2];
+        const arity = derived.descriptorArity(m[3] || '');
+        const found = sourceLayer.bodyFor(owner, name, arity == null ? 0 : arity);
+        const line = `${m[1]}#${name}${m[3] || ''}`;
+        if (found) {
+          const shape = found.body.op === 'get' ? `read ${found.owner.split('/').pop()}#${found.body.field}`
+            : found.body.op === 'set' ? `write ${found.body.field}`
+              : `call ${found.body.name}/${found.body.args.length}`;
+          answered.push(`${line} — ${shape}`);
+        } else {
+          nothing.push(line);
+        }
+      }
+      if (answered.length || nothing.length) {
+        lines.push('');
+        lines.push(`source-derived: ${answered.length} of ${answered.length + nothing.length} unresolved ` +
+          'client methods have a body the game source decides outright');
+        answered.forEach(line => lines.push(`  answered  ${line}`));
+        nothing.forEach(line => lines.push(`  no body   ${line}`));
       }
     }
 

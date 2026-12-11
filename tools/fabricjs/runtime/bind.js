@@ -75,6 +75,7 @@ const SHIMS = new Set([
 ]);
 
 const { receiver } = require('./receiver');
+const { createDerived } = require('./derived');
 
 /** the tables names.json provides, with the key shapes the build writes */
 function lookupKeys(site) {
@@ -93,6 +94,19 @@ function lookupKeys(site) {
  * Resolve one site against a name table and an adapter. Returns {call, reason} — a callable
  * or a named reason it could not be built. Never returns undefined silently.
  */
+/** one source-derived layer per name table: the arity indexes are built once, not per site */
+const sourceLayers = new WeakMap();
+function defaultDerived(names, client) {
+  const key = names && typeof names === 'object' ? names : null;
+  if (!key) return createDerived({ table: require('./derived-data'), names, client });
+  let layer = sourceLayers.get(key);
+  if (!layer) {
+    layer = createDerived({ table: require('./derived-data'), names, client });
+    sourceLayers.set(key, layer);
+  }
+  return layer;
+}
+
 /** a member of fabric-api is answered by the surface, not by the client */
 const FABRIC = 'net.fabricmc.';
 
@@ -121,8 +135,10 @@ function fabricCall(site, keys, fabric) {
   return { call: (self, args) => fabric.call(ref, ...(args || [])) };
 }
 
-function resolveSite(site, { names, client, own, accessors, fabric }) {
+function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
   const keys = lookupKeys(site);
+  /* what the game's source says a lost member does; built once per name table */
+  const source = () => derived || defaultDerived(names, client);
   const java = JAVA[`${keys.owner}.${keys.method}`];
   if (java) return java;
 
@@ -136,7 +152,13 @@ function resolveSite(site, { names, client, own, accessors, fabric }) {
   if (accessor) {
     if (accessor.kind === 'invoke') {
       const fn = client.instanceMethod && client.instanceMethod(accessor.alias, accessor.member, accessor.memberDesc, 'virtual');
-      if (!fn) return { reason: `${keys.owner}.${keys.method} is an @Invoker for ${accessor.owner}#${accessor.member}, which the client does not answer` };
+      if (!fn) {
+        const viaSource = source().resolve(
+          { kind: 'virtual', name: accessor.member, desc: accessor.memberDesc, owner: accessor.owner },
+          accessor.owner, keys);
+        if (viaSource) return viaSource;
+        return { reason: `${keys.owner}.${keys.method} is an @Invoker for ${accessor.owner}#${accessor.member}, which the client does not answer` };
+      }
       return { call: (self, args) => fn(self, ...(args || [])) };
     }
     if (accessor.kind === 'set') {
@@ -170,7 +192,11 @@ function resolveSite(site, { names, client, own, accessors, fabric }) {
 
   if (site.kind === 'static') {
     const fn = client.staticMethod && client.staticMethod(alias, site.name, site.desc, { owner: keys.owner });
-    if (!fn) return { reason: `${keys.owner}.${keys.method} is not a static method in the client` };
+    if (!fn) {
+      const viaSource = source().resolve(site, keys.owner, keys);
+      if (viaSource) return viaSource;
+      return { reason: `${keys.owner}.${keys.method} is not a static method in the client` };
+    }
     return { call: (self, args) => fn(...args) };
   }
 
@@ -191,7 +217,12 @@ function resolveSite(site, { names, client, own, accessors, fabric }) {
       if (java) return java;
     }
     const fn = client.instanceMethod && client.instanceMethod(alias, site.name, site.desc, site.kind);
-    if (!fn) return { reason: `${keys.owner}.${keys.method} is not an instance method in the client` };
+    if (!fn) {
+      /* the table lost it; the game's own source may still say what it does */
+      const viaSource = source().resolve(site, keys.owner, keys);
+      if (viaSource) return viaSource;
+      return { reason: `${keys.owner}.${keys.method} is not an instance method in the client` };
+    }
     return { call: (self, args) => fn(self, ...args) };
   }
 
@@ -241,9 +272,12 @@ function resolveField(site, { names, client, own, fabric }) {
  * Returns `{ $c, unbound, classes }`. `unbound` is a list of named failures, so the loader
  * can refuse a jar by saying which symbol is missing rather than crashing somewhere later.
  */
-function bind(emitted, { names, client, strict = true, accessors = null, fabric = null }) {
+function bind(emitted, { names, client, strict = true, accessors = null, fabric = null, derived = null }) {
   const unbound = [];
   const bound = {};
+  /* the source-derived layer: bodies the compiler inlined away, read from the game's own source */
+  const source = defaultDerived(names, client);
+  const fromSource = [];
   // the jar's own classes are ours: their calls and fields are JavaScript properties
   const own = new Set((emitted.classes || [emitted]).map(c => String(c.name).replace(/\//g, '.')));
 
@@ -255,10 +289,11 @@ function bind(emitted, { names, client, strict = true, accessors = null, fabric 
       return;
     }
     bound[site.id] = resolved.call;
+    if (resolved.from) fromSource.push({ site: site.id, owner: site.owner, name: site.name, desc: site.desc, from: resolved.from });
   };
 
   for (const cls of emitted.classes || [emitted]) {
-    (cls.sites || []).forEach(site => take(site, resolveSite(site, { names, client, own, accessors, fabric })));
+    (cls.sites || []).forEach(site => take(site, resolveSite(site, { names, client, own, accessors, fabric, derived: source })));
     (cls.fieldSites || []).forEach(site => take(site, resolveField(site, { names, client, own, fabric })));
   }
 
@@ -309,7 +344,7 @@ function bind(emitted, { names, client, strict = true, accessors = null, fabric 
     }
   });
 
-  return { $c, unbound, classes };
+  return { $c, unbound, classes, fromSource, derived: source.stats() };
 }
 
 /**
@@ -323,4 +358,4 @@ function teavm(global, names) {
   return receiver({ global, names });
 }
 
-module.exports = { bind, resolveSite, resolveField, teavm, lookupKeys, receiver };
+module.exports = { bind, resolveSite, resolveField, teavm, lookupKeys, receiver, defaultDerived };

@@ -247,28 +247,46 @@ Two different problems are in that list, and they are worth keeping apart:
   `TooltipDisplay#hideTooltip`, `ApplyStatusEffectsConsumeEffect#effects`. The *fields* are still in
   the table (`foodData`, `saturation`, …), so a shim that reads or writes the field answers the
   call. That is a mechanism to write, not a wall.
-- **Never given a name.** Everything else. And the first explanation of those — "the mod was
-  compiled against a different snapshot" — is **wrong**, checked against the workspace source at
-  `f73bff9`:
+- **Never given a name — and now answered without one.** Everything else, and the first
+  explanation of those — "the mod was compiled against a different snapshot" — is **wrong**,
+  checked against the workspace source at `f73bff9`:
   - `source/net/minecraft/client/gui/Hud.java:1268` is `public int getGuiTicks() { return this.tickCount; }`
-  - `source/net/minecraft/client/gui/GuiGraphicsExtractor.java:301` is the nine-value `blit(…, int color)`
-    overload that AppleSkin calls.
+  - `source/net/minecraft/client/gui/GuiGraphicsExtractor.java:301` is the `blit(…, int color)`
+    overload AppleSkin calls.
 
-  Both exist in the game. Neither is in the table, because TeaVM only gives a JavaScript name to a
-  method the *compiled program* calls — the trivial getter is inlined away, and the colour overload
-  of `blit` is never called by vanilla, so nothing names it. A prebuilt client can therefore only
-  answer the calls vanilla itself makes. That is the ceiling of loading a jar at runtime, and it is
-  not a property of the mod.
+  Both exist in the game. Neither was in the table, because TeaVM only gives a JavaScript name to a
+  method the *compiled program* calls: the trivial getter is inlined into its caller, and vanilla
+  never calls the colour overload of `blit`, so nothing names it.
 
-  This is also why `tools/eagler-modloader` runs AppleSkin: there the mod's classes are woven into
-  the game and compiled with it, so every call AppleSkin makes is seen by the compiler, named, and
-  kept. Two systems, two questions: "build my mods in" (answer: yes, already) and "load this jar
-  into a client that was built without it" (answer: only as far as the client's own code reaches).
+  That is a fact about the build, not the end of the question. The client's method is gone, but
+  what it *does* is written in the source, and for a whole class of members the source decides it
+  outright. `loader/derive.js` reads the pinned source and writes those bodies down as data, and
+  `runtime/derived.js` runs them against the live object. From 7,055 source files it finds
+  **8,721 decidable bodies** (7,316 field reads, 742 field writes, 663 delegations), **1,444
+  record** component sets and **5,476** supertype links. So, on the same table:
 
-  Raising that ceiling means the build must keep and name what a mod *might* call: no inlining of
-  trivial members, and a keep-list of the public surface of the classes mods touch. Both are on the
-  TeaVM patch already used for the recorders; both cost client size, and the cost has to be
-  measured rather than assumed.
+  | AppleSkin calls | what answers it now |
+  |---|---|
+  | `Hud#getGuiTicks()` | reads `tickCount` — the body the source gives |
+  | `FoodProperties#nutrition/saturation/canAlwaysEat()` | record components, read off the object |
+  | `FoodData#setSaturation(F)` | writes `saturationLevel` |
+  | `LocalPlayer#getFoodData()`, `ServerPlayer#getFoodData()` | found on `Player` by walking supertypes |
+  | `GuiGraphicsExtractor#blit(…, color)` | delegates to the overload vanilla calls, with `-1` filled in |
+
+  The three shapes it will run, and nothing else: `return this.field;`, `this.field = arg;`, and a
+  body that is one call to a sibling overload. A body with a local, a branch or a loop is left
+  out, because a guessed number is worse than a named miss — and a delegation is only followed
+  when exactly one overload of that arity exists, so an ambiguity is a refusal that names both.
+
+  This does not summon the client's code. It re-implements one-line members against the fields the
+  client does hold, which is why the remaining unanswered members are the ones whose *field* is
+  gone too, or whose body the source does not decide (`Component#nullToEmpty`,
+  `Matrix3x2fStack#translate(FF)`, the `@Invoker`s into `Display`).
+
+  It is also why `tools/eagler-modloader` runs AppleSkin: there the mod's classes are woven into
+  the game and compiled with it, so every call the mod makes is seen by the compiler, named, and
+  kept. Two systems, two questions — and the runtime one now closes a good part of its own gap
+  without a rebuild.
 
 The overlays are drawn from `HUDOverlayHandler`, which calls both `getGuiTicks` and `blit` — so
 this is not a corner of AppleSkin: it is the first food or health draw.
@@ -284,6 +302,7 @@ this is not a corner of AppleSkin: it is the first food or health draw.
 | 5 | emitter: the jar's classes → JS, calling through the table | **done** — 532 of 532 methods of Mod Menu, longs included |
 | 8 | `@Accessor` / `@Invoker`: a method *added* to the target class | **done for the mapping, pending a table** — `runtime/accessors.js` turns an accessor interface into calls on the member behind it (`get`→read the field, `set`→write it, `Invoker`→call the method); a member the name table does not carry is refused by name |
 | 6 | a real Fabric mod running in the page | method hooks done (`@Inject` HEAD/RETURN, `@Overwrite`); call-site splicing waits on the span sidecar |
+| 9 | a member the table lost, answered from the game's source | **done** — `loader/derive.js` → `runtime/derived-data.js` (8,721 bodies, 1,444 records, 5,476 supertypes, pinned at `f73bff9`), `runtime/derived.js` runs them; 21 checks in `tests/fabricjs-derived.test.js` |
 | 7 | fabric-api, as far as a mod actually reaches into it | **measured** — `runtime/fabric.js`, 16 checks in `tests/fabricjs-fabric.test.js`; AppleSkin's 8 members: 4 served, 1 pending, 3 refused by name |
 
 ## Reading a real jar
