@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T10:35:32Z
+against `fabricjs-15` on 2026-12-11T10:37:49Z
 
 # measured against this build
 
@@ -40,7 +40,7 @@ mixins: 10 of 10 honourable, 0 out of reach
   ok   ClientTooltipComponentMixin#AppleSkin_of Inject @HEAD -> net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent  [wraps at HEAD]
   ok   ClientTooltipComponentMixin#AppleSkin_ofData Inject @HEAD -> net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent  [wraps at HEAD]
   ok   JEIRenderHelperMixin#renderFoodPre Inject @HEAD -> mezz.jei.fabric.platform.RenderHelper  [wraps at HEAD]
-unresolved: 10 classes, 25 methods, 2 fields
+unresolved: 9 classes, 23 methods, 2 fields
   class com.mrcrayfish.configured.api.ActionResult
   class com.mrcrayfish.configured.api.ConfigType
   class com.mrcrayfish.configured.api.IConfigEntry
@@ -129,11 +129,9 @@ accessors: 11 mapped, 3 refused
   refused  access.DisplayAccessor#callSetTransformation(Lcom/mojang/math/Transformation;)V — the name table has no net.minecraft.world.entity.Display#setTransformation(Lcom/mojang/math/Transformation;)V, so the invoker has nothing to call
   refused  access.DisplayAccessor#callSetTransformationInterpolationDuration(I)V — the name table has no net.minecraft.world.entity.Display#setTransformationInterpolationDuration(I)V, so the invoker has nothing to call
   refused  access.DisplayAccessor#callSetTransformationInterpolationDelay(I)V — the name table has no net.minecraft.world.entity.Display#setTransformationInterpolationDelay(I)V, so the invoker has nothing to call
-unresolved: 4 classes, 26 methods, 1 fields
+unresolved: 2 classes, 25 methods, 1 fields
   class net.irisshaders.iris.api.v0.IrisApi
   class net.irisshaders.iris.api.v0.IrisProgram
-  class org.spongepowered.asm.mixin.injection.callback.CallbackInfo
-  class org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable
   method com.google.gson.Gson#toJson (Ljava/lang/Object;Ljava/lang/Appendable;)V
   method com.mojang.blaze3d.pipeline.RenderPipeline$Builder#withLocation (Lnet/minecraft/resources/Identifier;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;
   method com.mojang.blaze3d.platform.NativeImage#format ()Lcom/mojang/blaze3d/platform/NativeImage$Format;
