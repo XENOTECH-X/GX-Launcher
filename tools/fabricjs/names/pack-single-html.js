@@ -14,6 +14,13 @@
  * becomes a data: URI. Nothing is rewritten beyond those references: the template is the
  * workspace's, and whatever it does after loading is its business.
  *
+ * The payloads are not one string. A real client is 66 MB of JavaScript and a few hundred
+ * megabytes of packs; base64 makes each of those larger by a third, and V8 refuses to build any
+ * string past about 512 million characters — the first attempt at this build failed with
+ * "Invalid string length" for exactly that reason, after forty minutes of compiling. So the
+ * document is planned as a list of parts (small text, or one base64 payload each) and written
+ * to disk one part at a time: nothing is ever concatenated into a string the size of the file.
+ *
  * Usage:
  *   node pack-single-html.js --template T --classes C --web DIR --output OUT [--music]
  *      --web      directory holding assets.epk / sounds.epk (and music.epk with --music)
@@ -48,6 +55,17 @@ function dataUri(buf) {
   return 'data:application/octet-stream;base64,' + buf.toString('base64');
 }
 
+/* Everything a payload is replaced by while the template is still one (small) string: a token
+ * that cannot occur in the template, holding the name of the part that will be written there. */
+const TOKEN_OPEN = '\u0000fabricjs:';
+const TOKEN_SHUT = '\u0000';
+
+function token(name) {
+  return TOKEN_OPEN + name + TOKEN_SHUT;
+}
+
+const TOKEN_PATTERN = /\u0000fabricjs:([A-Za-z0-9_.:\-]+)\u0000/g;
+
 /* Replace `name.epk` wherever the template names it — with or without a cache-busting query —
  * by a data URI. The URL is inside a JS object literal, so it is quoted as a string. */
 function inlineEpk(html, name, uri) {
@@ -70,58 +88,132 @@ function dropEpkEntry(html, name) {
   return { html: result, hits };
 }
 
-function inlineClasses(html, code) {
-  /* the template names classes.js twice: once as the worker script URL and once as the script
-   * src. A worker cannot be a blob in every browser, so both become the same data URI. */
-  const uri = 'data:text/javascript;base64,' + Buffer.from(code, 'utf8').toString('base64');
+/* The template names classes.js twice: once as the worker script URL and once as the script
+ * src. Both become the same data URI, planned as a part rather than a string. */
+function planClasses(html, code) {
   const pattern = /(["'])classes\.js(\?[^"']*)?\1/g;
   let hits = 0;
-  const withUri = html.replace(pattern, () => { hits++; return JSON.stringify(uri); });
+  const withToken = html.replace(pattern, (_m, quote) =>
+    { hits++; return quote + 'data:text/javascript;base64,' + token('classes') + quote; });
 
   /* and the game itself goes in as its own script, before the template's boot script, so that a
    * data: URI is not required to load it at all — some browsers refuse workers from data: URIs */
-  const script = `<script type="text/javascript">\n${scriptSafe(code)}\n</script>\n`;
-  return { html: withUri.replace(/<script\b/i, script + '<script'), hits, uri };
+  const body = token('game');
+  return {
+    html: withToken.replace(/<script\b/i, `<script type="text/javascript">\n${body}\n</script>\n<script`),
+    hits,
+    uri: 'data:text/javascript;base64,'
+  };
 }
 
-function pack({ template, classes, web, music = false }) {
-  const html = fs.readFileSync(template, 'utf8');
+function inlineClasses(html, code) {
+  const planned = planClasses(html, code);
+  const pieces = planned.html.split(TOKEN_PATTERN);
+  const expanded = pieces.map(piece => {
+    if (piece === 'classes') return Buffer.from(code, 'utf8').toString('base64');
+    if (piece === 'game') return scriptSafe(code);
+    return piece;
+  }).join('');
+  return { html: expanded, hits: planned.hits, uri: planned.uri };
+}
+
+/* The document as ordered parts. Each part is a string; the big ones are the base64 of one
+ * payload, so no part is near the engine's string limit and no two are ever joined. */
+function plan({ template, classes, web, music = false }) {
+  const text = fs.readFileSync(template, 'utf8');
   const code = fs.readFileSync(classes, 'utf8');
 
-  const written = [];
-  const skipped = [];
-  let out = html;
+  const payloads = new Map();
+  let html = text;
 
   const take = (name) => {
     const file = path.join(web, name);
     if (fs.existsSync(file)) {
-      const uri = dataUri(fs.readFileSync(file));
-      const step = inlineEpk(out, name, uri);
-      if (step.hits) written.push(`${name} (${step.hits} references, ${fs.statSync(file).size} bytes)`);
-      out = step.html;
+      const key = `epk:${name}`;
+      const uri = 'data:application/octet-stream;base64,' + token(key);
+      const step = html.replace(
+        new RegExp(`(["'])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\?[^"']*)?\\1`, 'g'),
+        (_m, quote) => quote + uri + quote);
+      if (step !== html) {
+        const bytes = fs.readFileSync(file);
+        payloads.set(key, bytes.toString('base64'));
+        html = step;
+        written.push(`${name} (${bytes.length} bytes)`);
+      }
     } else {
-      const dropped = dropEpkEntry(out, name);
+      const dropped = dropEpkEntry(html, name);
       if (dropped.hits) skipped.push(name);
-      out = dropped.html;
+      html = dropped.html;
     }
   };
 
+  const written = [];
+  const skipped = [];
+
   EPK_SOUNDS.forEach(take);
+
   /* music is optional on purpose: it is the largest pack in the build and a client without it is
    * a client without background music, not a broken client. When it is not wanted, its entry has
    * to leave the template — leaving it there would make the client fetch a file that the single
    * HTML does not contain. */
   EPK_OPTIONAL.forEach(name => {
     if (music) { take(name); return; }
-    const dropped = dropEpkEntry(out, name);
+    const dropped = dropEpkEntry(html, name);
     if (dropped.hits) skipped.push(name);
-    out = dropped.html;
+    html = dropped.html;
   });
 
-  const inlined = inlineClasses(out, code);
-  out = inlined.html;
+  const planned = planClasses(html, code);
+  html = planned.html;
 
-  return { html: out, epks: written, skipped, classes: { bytes: code.length, references: inlined.hits } };
+  payloads.set('classes', Buffer.from(code, 'utf8').toString('base64'));
+  payloads.set('game', scriptSafe(code));
+
+  const parts = [];
+  let last = 0;
+  TOKEN_PATTERN.lastIndex = 0;
+  let m;
+  while ((m = TOKEN_PATTERN.exec(html)) !== null) {
+    if (m.index > last) parts.push(html.slice(last, m.index));
+    const value = payloads.get(m[1]);
+    if (value === undefined) throw new Error(`the template refers to a part that was not planned: ${m[1]}`);
+    parts.push(value);
+    last = m.index + m[0].length;
+  }
+  if (last < html.length) parts.push(html.slice(last));
+
+  return {
+    parts,
+    epks: written,
+    skipped,
+    classes: { bytes: code.length, references: planned.hits }
+  };
+}
+
+function pack(args) {
+  const planned = plan(args);
+  return {
+    html: planned.parts.join(''),
+    epks: planned.epks,
+    skipped: planned.skipped,
+    classes: planned.classes
+  };
+}
+
+function write(planned, output) {
+  fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
+  const fd = fs.openSync(output, 'w');
+  let bytes = 0;
+  try {
+    for (const part of planned.parts) {
+      const buf = Buffer.from(part, 'utf8');
+      fs.writeSync(fd, buf);
+      bytes += buf.length;
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+  return bytes;
 }
 
 function main() {
@@ -129,14 +221,13 @@ function main() {
   for (const required of ['template', 'classes', 'web', 'output']) {
     if (!args[required]) throw new Error(`--${required} is required`);
   }
-  const packed = pack(args);
-  fs.mkdirSync(path.dirname(path.resolve(args.output)), { recursive: true });
-  fs.writeFileSync(args.output, packed.html);
-  console.log(`packed ${args.output}: ${packed.html.length} bytes`);
-  console.log(`  classes.js: ${packed.classes.bytes} bytes, ${packed.classes.references} references replaced`);
-  packed.epks.forEach(e => console.log(`  ${e}`));
-  if (packed.skipped.length) console.log(`  left out (not built): ${packed.skipped.join(', ')}`);
-  if (!packed.epks.some(e => e.startsWith('assets.epk'))) {
+  const planned = plan(args);
+  const bytes = write(planned, args.output);
+  console.log(`packed ${args.output}: ${bytes} bytes in ${planned.parts.length} parts`);
+  console.log(`  classes.js: ${planned.classes.bytes} bytes, ${planned.classes.references} references replaced`);
+  planned.epks.forEach(e => console.log(`  inlined: ${e}`));
+  if (planned.skipped.length) console.log(`  left out (not built): ${planned.skipped.join(', ')}`);
+  if (!planned.epks.some(e => e.startsWith('assets.epk'))) {
     console.log('  warning: no assets.epk — the client will start without its textures');
   }
 }
@@ -150,4 +241,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { pack, scriptSafe, inlineEpk, dropEpkEntry, inlineClasses };
+module.exports = { pack, plan, write, scriptSafe, inlineEpk, inlineClasses, dropEpkEntry };

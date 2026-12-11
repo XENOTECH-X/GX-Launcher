@@ -1,2 +1,2 @@
-run: heap-only build (13 GiB); pack failure names itself; artifacts always uploaded
-at: 2026-12-11T07:53:46Z
+run: stream the packed HTML (no 512 MB string); notice lines so numbers survive the run
+at: 2026-12-11T08:40:18Z

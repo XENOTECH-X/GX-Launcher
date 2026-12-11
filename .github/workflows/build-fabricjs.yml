@@ -492,6 +492,7 @@ jobs:
             exit 1
           fi
           ls -la out/
+          echo "::notice::packed $(stat -c %s out/client.html) bytes of HTML from $(stat -c %s "$CLASSES") bytes of JavaScript$(ls workspace/target_teavm/build/web/*.epk 2>/dev/null | xargs -r stat -c ' %n=%s' | tr '\n' ' ' | cut -c1-300)"
 
       - name: Turn the table into names.json
         run: |
@@ -512,11 +513,15 @@ jobs:
             exit 1
           }
           cp fabricjs-spans.tsv out/spans.tsv
+          export SPANS MARKERS
           python3 - <<'PY'
-          import json
+          import json, os
           d = json.load(open('out/names.json'))
-          print("classes %d, instance methods %d, static methods %d" % (
-              len(d['classes']), len(d['instanceMethods']), len(d['staticMethods'])))
+          summary = "names.json: %d classes, %d instance methods, %d static methods; spans %s, markers %s" % (
+              len(d['classes']), len(d['instanceMethods']), len(d['staticMethods']),
+              os.environ.get('SPANS', '?'), os.environ.get('MARKERS', '?'))
+          print(summary)
+          print("::notice::" + summary)
           PY
 
       - name: What came out

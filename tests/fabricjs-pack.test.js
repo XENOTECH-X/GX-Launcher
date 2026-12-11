@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const { pack, scriptSafe } = require('../tools/fabricjs/names/pack-single-html.js');
+const { pack, plan, write, scriptSafe } = require('../tools/fabricjs/names/pack-single-html.js');
 
 let passes = 0;
 const failures = [];
@@ -60,6 +60,26 @@ check('assets.epk is inlined, because a client without textures is not a client'
   html.includes(Buffer.from([0x45, 0x50, 0x4b, 1, 2, 3]).toString('base64')));
 check('music is left out unless it is asked for, and its entry goes with it',
   !/music\.epk/.test(html), /music\.epk/.test(html) ? 'music still referenced' : 'dropped');
+
+/* A real client is 66 MB of JavaScript and a few hundred megabytes of packs. Base64 makes each
+ * of those a third larger, and an engine refuses to build a string past about 512 million
+ * characters: the first attempt at the real build died with "Invalid string length" after
+ * forty minutes of compiling. The document is therefore planned as parts and written one part
+ * at a time, and this is the part of that which can be checked without a real client. */
+{
+  const planned = plan({ template, classes, web, music: false });
+  const total = planned.parts.reduce((n, p) => n + Buffer.byteLength(p, 'utf8'), 0);
+  const largest = Math.max(...planned.parts.map(p => Buffer.byteLength(p, 'utf8')));
+  check('the document is planned in parts, and no part is the document',
+    planned.parts.length > 3 && largest < total, `${planned.parts.length} parts, largest ${largest} of ${total}`);
+
+  const rewritten = path.join(dir, 'written.html');
+  const bytes = write(planned, rewritten);
+  const packed = pack({ template, classes, web, music: false });
+  check('and what is written is exactly what the parts add up to',
+    bytes === Buffer.byteLength(packed.html, 'utf8') && fs.readFileSync(rewritten, 'utf8') === packed.html,
+    `${bytes} bytes`);
+}
 
 /* the packager is a text inliner, and a text inliner's one job is to not break on text */
 check('a string that spells an end tag is escaped', scriptSafe('var s="</script>"') === 'var s="<\\/script>"',
