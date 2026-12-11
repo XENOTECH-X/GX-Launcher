@@ -338,11 +338,11 @@ loader's `strict: false` reports them rather than refusing the mod.
 ## What happens if you pick AppleSkin today
 
 Measured on `fabricjs-15` with the loader running against the real table (`load:` in
-`measured/latest.md`): **`prepared`, 66 of ~1,400 call sites unbound.** Not a guess about a
+`measured/latest.md`): **`prepared`, 64 of ~1,400 call sites unbound.** Not a guess about a
 rebuild — the loader runs and every site is either bound or named.
 
 What the 66 are, by family: `java/lang` 21, `me/shedaniel` 11 (AutoConfig, guarded), `net.minecraft`
-10, `com/mrcrayfish` 9 (Configured, guarded), `net.fabricmc` 7, `java/util` 5. Half of what is left
+10, `com/mrcrayfish` 9 (Configured, guarded), `net.fabricmc` 7, `java/util` 3. Half of what is left
 is optional integrations that AppleSkin itself guards with `isModLoaded`.
 
 The path there, measured on every step:
@@ -355,6 +355,7 @@ The path there, measured on every step:
 | 81 | `derive.js` reads `(int)Math.floor(v)` (a static call with a cast), `Identifier`'s factories through the client's `<init>`, `FabricLoader`'s guards, `Writer.append` as `write`, and Fabric's event/networking surfaces as inert registries |
 | 70 | `Writer.append` as `write`, `List.of`/`Set.of` as runtime lists, `Modifier`'s masks, `Character`'s int overloads |
 | 66 | `runtime/vfs.js`: a config directory — `FabricLoader.getConfigDir()`, `Path`, `File`, `Files`, a `BufferedWriter` over a `Map` |
+| 64 | `NEW`: `new Vector<>()` / `Stack` / `ArrayList` as runtime lists, with `setSize` written by hand |
 
 So the honest answer to "would it run": it loads, and its initialiser is four calls long —
 `ClientSyncHandler.init`, `ModConfig.init`, `HUDOverlayHandler.init`, `TooltipOverlayHandler.init`.
@@ -365,8 +366,8 @@ bytecode, one call at a time:
 | the call | what it asks for | state |
 |---|---|---|
 | `ClientSyncHandler.init` | three `ClientPlayNetworking.registerGlobalReceiver` | served (inert registry) |
-| `ModConfig.init` | `FabricLoader.getConfigDir().resolve(…)`, then `load()` → `exists()` = no → `save()` | **served since the 66**: the virtual config directory |
-| `HUDOverlayHandler.init` | `new Vector<>()` twice and a `Random` | **served since the 66**: `NEW` makes Vector/Stack/ArrayList as runtime lists, `setSize` written by hand |
+| `ModConfig.init` | `FabricLoader.getConfigDir().resolve(…)`, then `load()` → `exists()` = no → `save()` | **served in the 64**: the virtual config directory |
+| `HUDOverlayHandler.init` | `new Vector<>()` twice and a `Random` | **served in the 64**: `NEW` makes Vector/Stack/ArrayList as runtime lists, `setSize` written by hand |
 | `TooltipOverlayHandler.init` | event registration only | served |
 | then `DebugScreenEntries.register` | the one site left in the initialiser | refused at the call; the initialiser's throw is caught by `run()` and reported, not fatal |
 
