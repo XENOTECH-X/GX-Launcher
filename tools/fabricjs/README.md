@@ -215,6 +215,13 @@ expect to be easy: client-only, particles, no networking, no registries. Measure
 which the built client can now support: 409,257 span markers survive into it), and 2 `@Inject` at
 `INVOKE`.
 
+Those nine are not out of reach in principle. `runtime/page.js` splices a marked call and hands the
+handler the receiver and the arguments, so an `@WrapOperation` whose parameters are exactly those
+is installed — Mod Menu's is, and `tests/fabricjs-page.test.js` runs the spliced client to show it
+still returns what it did. What a jar needs there is the sidecar of the build it will run on, and
+whether its handler's parameters fit the call; the report can say neither without those two, so it
+refuses instead of promising.
+
 The 14 accessors are no longer refused blind. `runtime/accessors.js` plans them: a `get` becomes a
 read of the field the annotation names, a `set` a write, an `Invoker` a call of the method, each
 through the same alias the name table gives that member. So the useful question is now per member —
