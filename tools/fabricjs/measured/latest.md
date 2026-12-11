@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T11:37:25Z
+against `fabricjs-15` on 2026-12-11T11:41:27Z
 
 # measured against this build
 
@@ -287,8 +287,8 @@ answered: 15 of 23 unresolved client methods — a body the source decides outri
   no body   net.minecraft.network.protocol.common.custom.CustomPacketPayload#codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec;
   no body   net.minecraft.util.StringDecomposer#iterateFormatted(Lnet/minecraft/network/chat/FormattedText;Lnet/minecraft/network/chat/Style;Lnet/minecraft/util/FormattedCharSink;)Z
 
-load: prepared — 1172 site(s) unbound, 1173 error line(s)
-  by family: java/lang 511, java/util 248, net.minecraft 125, java/io 50, net.fabricmc 41, me/shedaniel 13
+load: prepared — 1145 site(s) unbound, 1146 error line(s)
+  by family: java/lang 508, java/util 235, net.minecraft 125, java/io 50, net.fabricmc 39, me/shedaniel 11
   busiest members: java/lang/StringBuilder.append(Ljava/lang/String;)Ljava/lang/StringBuilder; ×153, java/lang/StringBuilder.toString()Ljava/lang/String; ×56, java/lang/StringBuilder.<init>()V ×55, java/lang/StringBuilder.append(C)Ljava/lang/StringBuilder; ×40, java/util/Iterator.next()Ljava/lang/Object; ×36, java/util/List.size()I ×31, java/util/List.iterator()Ljava/util/Iterator; ×26, java/io/Writer.append(Ljava/lang/CharSequence;)Ljava/io/Writer; ×18, java/util/List.get(I)Ljava/lang/Object; ×17, java/util/Map.put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; ×15, java/lang/StringBuilder.append(I)Ljava/lang/StringBuilder; ×14, java/lang/Math.ceil(D)D ×13
   busiest: StringBuilder 268, List 100, Writer 40, Iterator 36, String 35, Math 34, Map 32, Class 25
   cannot translate squeek/appleskin/gui/ConfiguredConfigProvider$LeafEntry.class.<init>(Ljava/lang/String;)V: invokedynamic bootstrapped by java/lang/runtime/SwitchBootstraps.typeSwitch (at 91)
@@ -297,7 +297,7 @@ load: prepared — 1172 site(s) unbound, 1173 error line(s)
   cannot bind java/util/List.forEach(Ljava/util/function/Consumer;)V: java.util.List.forEach(Ljava/util/function/Consumer;)V is not an instance method in the client
   cannot bind net/minecraft/client/gui/components/debug/DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;: net.minecraft.client.gui.components.debug.DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier; is not a static method in the client
   cannot bind net/fabricmc/loader/api/entrypoint/EntrypointContainer.getEntrypoint()Ljava/lang/Object;: class net.fabricmc.loader.api.entrypoint.EntrypointContainer is not in the name table
-  … 1167 more, listed above
+  … 1140 more, listed above
 
 ## fabric-api-0.161.0+26.2.jar
 fabric-api "Fabric API" 0.161.0+26.2  [*]
@@ -463,7 +463,7 @@ answered: 4 of 25 unresolved client methods — a body the source decides outrig
   no body   org.joml.Quaternionf#<init>(Lorg/joml/Quaternionfc;)V
   no body   org.joml.Vector3f#z()F
 
-load: prepared — 1125 site(s) unbound, 1125 error line(s)
+load: prepared — 1096 site(s) unbound, 1096 error line(s)
   by family: net.minecraft 447, java/lang 198, java/util 115, org/joml 39, java/awt 36, org/slf4j 31
   busiest members: net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×32, java/lang/Float.floatValue()F ×19, net/minecraft/util/Mth.lerp(DDD)D ×16, net/minecraft/client/Minecraft.guiLnet/minecraft/client/gui/Gui; ×14, java/lang/Float.valueOf(F)Ljava/lang/Float; ×14, org/joml/Vector3f.<init>(FFF)V ×13, net/minecraft/util/RandomSource.nextFloat()F ×13, net/minecraft/client/renderer/texture/Stitcher.registerSprite(Lnet/minecraft/client/renderer/texture/Stitcher$Entry;)V ×12, java/util/Iterator.next()Ljava/lang/Object; ×11, net/minecraft/client/Minecraft.levelLnet/minecraft/client/multiplayer/ClientLevel; ×11, net/minecraft/network/chat/Component.literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×11, java/lang/Double.TYPELjava/lang/Class; ×10
   busiest: Component 50, Mth 46, Minecraft 45, Float 42, Color 36, Field 31, Logger 31, List 29
@@ -473,7 +473,7 @@ load: prepared — 1125 site(s) unbound, 1125 error line(s)
   cannot bind java/lang/String.format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;: java.lang.String.format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String; is not a static method in the client
   cannot bind java/awt/Color.getGreen()I: class java.awt.Color is not in the name table
   cannot bind java/lang/String.format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;: java.lang.String.format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String; is not a static method in the client
-  … 1119 more, listed above
+  … 1090 more, listed above
 accessors: 11 mapped, 3 refused
   refused  access.DisplayAccessor#callSetTransformation(Lcom/mojang/math/Transformation;)V — the name table has no net.minecraft.world.entity.Display#setTransformation(Lcom/mojang/math/Transformation;)V, so the invoker has nothing to call
   refused  access.DisplayAccessor#callSetTransformationInterpolationDuration(I)V — the name table has no net.minecraft.world.entity.Display#setTransformationInterpolationDuration(I)V, so the invoker has nothing to call
@@ -1031,8 +1031,8 @@ answered: 3 of 23 unresolved client methods — a body the source decides outrig
   no body   org.quiltmc.loader.api.QuiltLoader#getModContainer(Ljava/lang/String;)Ljava/util/Optional;
   no body   org.quiltmc.loader.api.Version$Semantic#of(Ljava/lang/String;)Lorg/quiltmc/loader/api/Version$Semantic;
 
-load: prepared — 1589 site(s) unbound, 1589 error line(s)
-  by family: java/util 517, net.minecraft 374, net.fabricmc 156, java/lang 144, com/google 105, java/net 45
+load: prepared — 1534 site(s) unbound, 1534 error line(s)
+  by family: java/util 512, net.minecraft 374, java/lang 144, net.fabricmc 120, com/google 105, java/net 45
   busiest members: java/util/Iterator.next()Ljava/lang/Object; ×49, net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×36, java/util/Set.contains(Ljava/lang/Object;)Z ×29, java/util/List.iterator()Ljava/util/Iterator; ×27, java/util/Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object; ×27, java/util/Locale.ROOTLjava/util/Locale; ×21, java/util/Map.put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; ×20, java/util/Set.add(Ljava/lang/Object;)Z ×20, java/lang/String.toLowerCase(Ljava/util/Locale;)Ljava/lang/String; ×20, net/minecraft/client/Minecraft.fontLnet/minecraft/client/gui/Font; ×20, java/util/HashMap.<init>()V ×18, java/util/Map.get(Ljava/lang/Object;)Ljava/lang/Object; ×17
   busiest: List 76, Map 75, Set 69, Component 66, String 64, Optional 62, Stream 51, Iterator 49
   cannot bind java/util/Set.contains(Ljava/lang/Object;)Z: java.util.Set.contains(Ljava/lang/Object;)Z is not an instance method in the client
@@ -1041,7 +1041,7 @@ load: prepared — 1589 site(s) unbound, 1589 error line(s)
   cannot bind java/util/Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;: java.util.Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object; is not a static method in the client
   cannot bind java/util/Map.putIfAbsent(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;: lambda target java.util.Map.putIfAbsent(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; is not a static method of the client
   cannot bind java/util/Map.forEach(Ljava/util/function/BiConsumer;)V: java.util.Map.forEach(Ljava/util/function/BiConsumer;)V is not an instance method in the client
-  … 1583 more, listed above
+  … 1528 more, listed above
 
 ## placeholder-api-3.1.0-beta.1+26.2.jar
 placeholder-api "Placeholder API" 3.1.0-beta.1+26.2  [*]
