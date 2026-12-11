@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T12:36:05Z
+against `fabricjs-15` on 2026-12-11T12:40:37Z
 
 # measured against this build
 
@@ -287,10 +287,9 @@ answered: 16 of 23 unresolved client methods — a body the source decides outri
   no body   net.minecraft.client.gui.components.debug.DebugScreenEntries#register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;
   no body   net.minecraft.util.StringDecomposer#iterateFormatted(Lnet/minecraft/network/chat/FormattedText;Lnet/minecraft/network/chat/Style;Lnet/minecraft/util/FormattedCharSink;)Z
 
-load: prepared — 81 site(s) unbound, 82 error line(s)
-  by family: java/lang 21, me/shedaniel 11, java/io 11, net.minecraft 10, com/mrcrayfish 9, net.fabricmc 8
-  busiest members: java/io/Writer.append(C)Ljava/io/Writer; ×11, net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$Context.client()Lnet/minecraft/client/Minecraft; ×4, java/lang/Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum; ×3, net/minecraft/network/protocol/common/custom/CustomPacketPayload.codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec; ×3, java/lang/reflect/Field.getGenericType()Ljava/lang/reflect/Type; ×3, java/util/Vector.setSize(I)V ×2, me/shedaniel/rei/api/client/gui/widgets/Tooltip$Entry.getAsText()Lnet/minecraft/network/chat/Component; ×2, com/mrcrayfish/configured/api/IConfigEntry.getValue()Lcom/mrcrayfish/configured/api/IConfigValue; ×2, com/mrcrayfish/configured/api/ActionResult.success()Lcom/mrcrayfish/configured/api/ActionResult; ×2, net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×2, java/lang/Class.forName(Ljava/lang/String;)Ljava/lang/Class; ×2, net/minecraft/client/gui/components/debug/DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier; ×1
-  append ×11: table has append(C)Ljava/lang/AbstractStringBuilder;, append(C)Ljava/lang/Appendable;, append(C)Ljava/lang/StringBuilder; | java.io.Writer.append(C)Ljava/io/Writer; is not an instance method in the client | raw instanceMethods['append(C)Ljava/io/Writer;'] = undefined | classes['java.io.Writer.'] = undefined
+load: prepared — 70 site(s) unbound, 71 error line(s)
+  by family: java/lang 21, me/shedaniel 11, net.minecraft 10, com/mrcrayfish 9, net.fabricmc 8, java/util 5
+  busiest members: net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$Context.client()Lnet/minecraft/client/Minecraft; ×4, java/lang/Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum; ×3, net/minecraft/network/protocol/common/custom/CustomPacketPayload.codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec; ×3, java/lang/reflect/Field.getGenericType()Ljava/lang/reflect/Type; ×3, java/util/Vector.setSize(I)V ×2, me/shedaniel/rei/api/client/gui/widgets/Tooltip$Entry.getAsText()Lnet/minecraft/network/chat/Component; ×2, com/mrcrayfish/configured/api/IConfigEntry.getValue()Lcom/mrcrayfish/configured/api/IConfigValue; ×2, com/mrcrayfish/configured/api/ActionResult.success()Lcom/mrcrayfish/configured/api/ActionResult; ×2, net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×2, java/lang/Class.forName(Ljava/lang/String;)Ljava/lang/Class; ×2, net/minecraft/client/gui/components/debug/DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier; ×1, net/fabricmc/loader/api/entrypoint/EntrypointContainer.getProvider()Lnet/fabricmc/loader/api/ModContainer; ×1
   client ×4: the table has no client(…) at all | class net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking$Context is not in the name table | raw instanceMethods['client()Lnet/minecraft/client/Minecraft;'] = undefined | classes['net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking$Context.'] = undefined
   valueOf ×3: table has valueOf(B)Ljava/lang/Byte;, valueOf(B)Lnet/minecraft/nbt/ByteTag;, valueOf(C)Ljava/lang/Character; | java.lang.Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum; is not a static method in the client | raw instanceMethods['valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;'] = "dng" | classes['java.lang.Enum.'] = undefined
   codec ×3: table has codec()Lcom/mojang/serialization/Codec;, codec()Lcom/mojang/serialization/MapCodec;, codec()Lnet/minecraft/network/codec/StreamCodec; | net.minecraft.network.protocol.common.custom.CustomPacketPayload.codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/S | raw instanceMethods['codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec;'] = undefined | classes['net.minecraft.network.protocol.common.custom.CustomPacketPayload.'] = undefined
@@ -302,8 +301,8 @@ load: prepared — 81 site(s) unbound, 82 error line(s)
   translatable ×2: table has translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;, translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent; | net.minecraft.network.chat.Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; is not a static method in the clien | raw instanceMethods['translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;'] = "uc" | classes['net.minecraft.network.chat.Component.'] = undefined
   forName ×2: table has forName(Ljava/lang/String;)Ljava/lang/Class;, forName(Ljava/lang/String;)Ljava/nio/charset/Charset;, forName(Ljava/lang/String;)Ljava/util/concurrent/Executor; | java.lang.Class.forName(Ljava/lang/String;)Ljava/lang/Class; is not a static method in the client | raw instanceMethods['forName(Ljava/lang/String;)Ljava/lang/Class;'] = "bs" | classes['java.lang.Class.'] = undefined
   register ×1: table has register()V, register(IIIILjava/lang/String;C)V, register(ILcom/mojang/serialization/Dynamic;[Lcom/mojang/serialization/Dynamic;)V | net.minecraft.client.gui.components.debug.DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/D | raw instanceMethods['register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;'] = undefined | classes['net.minecraft.client.gui.components.debug.DebugScreenEntries.'] = undefined
+  getProvider ×1: the table has no getProvider(…) at all | class net.fabricmc.loader.api.entrypoint.EntrypointContainer is not in the name table | raw instanceMethods['getProvider()Lnet/fabricmc/loader/api/ModContainer;'] = undefined | classes['net.fabricmc.loader.api.entrypoint.EntrypointContainer.'] = undefined
   all unbound members:
-    java/io/Writer.append(C)Ljava/io/Writer;  ×11
     net/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$Context.client()Lnet/minecraft/client/Minecraft;  ×4
     java/lang/Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;  ×3
     net/minecraft/network/protocol/common/custom/CustomPacketPayload.codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec;  ×3
@@ -359,14 +358,14 @@ load: prepared — 81 site(s) unbound, 82 error line(s)
     java/lang/Long.parseLong(Ljava/lang/String;I)J  ×1
     java/lang/Character.toChars(I)[C  ×1
     java/lang/Character.isUnicodeIdentifierPart(I)Z  ×1
-  busiest: Writer 11, Character 5, Component 4, ClientPlayNetworking$Context 4, Files 3, Tooltip$Entry 3, Enum 3, ConfigHolder 3
+  busiest: Character 5, Component 4, ClientPlayNetworking$Context 4, Files 3, Tooltip$Entry 3, Enum 3, ConfigHolder 3, IConfigEntry 3
   cannot translate squeek/appleskin/gui/ConfiguredConfigProvider$LeafEntry.class.<init>(Ljava/lang/String;)V: invokedynamic bootstrapped by java/lang/runtime/SwitchBootstraps.typeSwitch (at 91)
   cannot bind net/minecraft/client/gui/components/debug/DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;: net.minecraft.client.gui.components.debug.DebugScreenEntries.register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier; is not a static method in the client
   cannot bind net/fabricmc/loader/api/entrypoint/EntrypointContainer.getProvider()Lnet/fabricmc/loader/api/ModContainer;: class net.fabricmc.loader.api.entrypoint.EntrypointContainer is not in the name table
   cannot bind net/fabricmc/loader/api/ModContainer.getMetadata()Lnet/fabricmc/loader/api/metadata/ModMetadata;: class net.fabricmc.loader.api.ModContainer is not in the name table
   cannot bind net/fabricmc/loader/api/FabricLoader.getConfigDir()Ljava/nio/file/Path;: class net.fabricmc.loader.api.FabricLoader is not in the name table
   cannot bind java/nio/file/Files.createDirectories(Ljava/nio/file/Path;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path;: java.nio.file.Files.createDirectories(Ljava/nio/file/Path;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path; is not a static method in the client
-  … 76 more, listed above
+  … 65 more, listed above
 
 ## fabric-api-0.161.0+26.2.jar
 fabric-api "Fabric API" 0.161.0+26.2  [*]
