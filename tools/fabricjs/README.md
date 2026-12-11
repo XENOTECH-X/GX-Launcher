@@ -247,10 +247,28 @@ Two different problems are in that list, and they are worth keeping apart:
   `TooltipDisplay#hideTooltip`, `ApplyStatusEffectsConsumeEffect#effects`. The *fields* are still in
   the table (`foodData`, `saturation`, …), so a shim that reads or writes the field answers the
   call. That is a mechanism to write, not a wall.
-- **Not the same shape.** `blit` is called with nine numbers and the client has the same call with
-  eight, ten and eleven; `getGuiTicks` has no field of that name either. These are the mod having
-  been compiled against a slightly different snapshot of the client, and no shim can guess which
-  overload was meant.
+- **Never given a name.** Everything else. And the first explanation of those — "the mod was
+  compiled against a different snapshot" — is **wrong**, checked against the workspace source at
+  `f73bff9`:
+  - `source/net/minecraft/client/gui/Hud.java:1268` is `public int getGuiTicks() { return this.tickCount; }`
+  - `source/net/minecraft/client/gui/GuiGraphicsExtractor.java:301` is the nine-value `blit(…, int color)`
+    overload that AppleSkin calls.
+
+  Both exist in the game. Neither is in the table, because TeaVM only gives a JavaScript name to a
+  method the *compiled program* calls — the trivial getter is inlined away, and the colour overload
+  of `blit` is never called by vanilla, so nothing names it. A prebuilt client can therefore only
+  answer the calls vanilla itself makes. That is the ceiling of loading a jar at runtime, and it is
+  not a property of the mod.
+
+  This is also why `tools/eagler-modloader` runs AppleSkin: there the mod's classes are woven into
+  the game and compiled with it, so every call AppleSkin makes is seen by the compiler, named, and
+  kept. Two systems, two questions: "build my mods in" (answer: yes, already) and "load this jar
+  into a client that was built without it" (answer: only as far as the client's own code reaches).
+
+  Raising that ceiling means the build must keep and name what a mod *might* call: no inlining of
+  trivial members, and a keep-list of the public surface of the classes mods touch. Both are on the
+  TeaVM patch already used for the recorders; both cost client size, and the cost has to be
+  measured rather than assumed.
 
 The overlays are drawn from `HUDOverlayHandler`, which calls both `getGuiTicks` and `blit` — so
 this is not a corner of AppleSkin: it is the first food or health draw.
