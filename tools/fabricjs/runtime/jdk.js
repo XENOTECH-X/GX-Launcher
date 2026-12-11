@@ -370,7 +370,28 @@ const JAVA = {
     for (let i = 0; i < slice.length; i++) target[toAt + i] = slice[i];
   },
   'java.lang.System.exit(I)V': () => undefined,
-  'java.lang.System.gc()V': () => undefined
+  'java.lang.System.gc()V': () => undefined,
+
+  /* ---------------- the containers below, as members ---------------- */
+  /* a constructor of an object the runtime made has nothing to do: `$c.alloc` already built it */
+  'java.util.Vector.<init>()V': () => undefined,
+  'java.util.Vector.<init>(I)V': () => undefined,
+  'java.util.Vector.<init>(IC)V': () => undefined,
+  'java.util.Stack.<init>()V': () => undefined,
+  'java.util.ArrayList.<init>()V': () => undefined,
+  'java.util.ArrayList.<init>(I)V': () => undefined,
+  /* `setSize` has no name in the table (nothing compiled resizes a Vector), so it is written here:
+   * truncate, or grow with nulls — what `Vector.setSize` means */
+  'java.util.Vector.setSize(I)V': (self, size) => {
+    const values = self && self.$values;
+    if (!values) return;
+    const want = size | 0;
+    if (want < 0) throw new Error('fabricjs: Vector.setSize with a negative size');
+    values.length = want;
+  },
+  'java.util.Vector.capacity()I': self => (self && self.$values ? self.$values.length : 0),
+  'java.util.Vector.trimToSize()V': () => undefined,
+  'java.util.Vector.ensureCapacity(I)V': () => undefined
 };
 
 /**
@@ -423,6 +444,72 @@ function runtimeIterator(names, values) {
   return iterator;
 }
 
+/**
+ * A growable array, for the JDK containers a mod allocates and the client never did.
+ *
+ * `new Vector<>()` is a *class* the compiled game has no name for, so `$c.alloc` cannot make one —
+ * and AppleSkin's second field is two of them (`OffsetsCache.foodBarOffsets`, `healthBarOffsets`),
+ * which is why its HUD initialiser threw after the config directory was fixed. The answer is the
+ * same as `runtimeList`'s: the values are ours, the names the client gave `size()`, `get()` and
+ * the rest are the ones the call sites ask for.
+ *
+ * `setSize` is the one member with no name in the table (nothing in a compiled game resizes a
+ * Vector), so it comes back through the table below as a JDK entry.
+ */
+function runtimeVector(names, values = []) {
+  const table = names.instanceMethods || {};
+  const vector = { $runtimeVector: true, $values: values };
+  const put = (descriptor, fn) => {
+    const jsName = table[descriptor];
+    if (jsName) vector[jsName] = fn;
+  };
+  put('size()I', () => values.length);
+  put('isEmpty()Z', () => values.length === 0);
+  put('get(I)Ljava/lang/Object;', i => values[i | 0]);
+  put('elementAt(I)Ljava/lang/Object;', i => values[i | 0]);
+  put('firstElement()Ljava/lang/Object;', () => values[0]);
+  put('lastElement()Ljava/lang/Object;', () => values[values.length - 1]);
+  put('add(Ljava/lang/Object;)Z', v => { values.push(v); return true; });
+  put('addElement(Ljava/lang/Object;)V', v => { values.push(v); });
+  put('set(ILjava/lang/Object;)Ljava/lang/Object;', (i, v) => {
+    const was = values[i | 0];
+    values[i | 0] = v;
+    return was;
+  });
+  put('setElementAt(Ljava/lang/Object;I)V', (v, i) => { values[i | 0] = v; });
+  put('remove(Ljava/lang/Object;)Z', v => {
+    const at = values.indexOf(v);
+    if (at < 0) return false;
+    values.splice(at, 1);
+    return true;
+  });
+  put('remove(I)Ljava/lang/Object;', i => values.splice(i | 0, 1)[0]);
+  put('clear()V', () => { values.length = 0; });
+  put('removeAllElements()V', () => { values.length = 0; });
+  put('contains(Ljava/lang/Object;)Z', v => values.includes(v));
+  put('indexOf(Ljava/lang/Object;)I', v => values.indexOf(v));
+  put('toArray()[Ljava/lang/Object;', () => values.slice());
+  put('iterator()Ljava/util/Iterator;', () => runtimeIterator(names, values));
+  put('equals(Ljava/lang/Object;)Z', other => {
+    const theirs = other && (other.$values || other);
+    return Array.isArray(theirs) && theirs.length === values.length && theirs.every((v, i) => v === values[i]);
+  });
+  put('hashCode()I', () => values.reduce((h, v) => (31 * h + (v == null ? 0 : String(v).length)) | 0, 1));
+  put('toString()Ljava/lang/String;', () => `[${values.map(v => (v == null ? 'null' : String(v))).join(', ')}]`);
+  return vector;
+}
+
+/**
+ * The JDK classes `$c.alloc` can make without the client. A key here is a class name the game
+ * never compiled; anything not listed still asks the name table, and still refuses by name if the
+ * client cannot make one.
+ */
+const NEW = {
+  'java.util.Vector': names => runtimeVector(names, []),
+  'java.util.Stack': names => runtimeVector(names, []),
+  'java.util.ArrayList': names => runtimeVector(names, [])
+};
+
 /** `List.of(...)` and `Set.of(...)`: an immutable collection, as a List the runtime makes */
 const COLLECTIONS = {};
 for (const [owner, iface] of [['java/util/List', 'Ljava/util/List;'], ['java/util/Set', 'Ljava/util/Set;']]) {
@@ -456,4 +543,4 @@ const ARRAYS = {
 /** the entries as a function `(self, args)` takes, which is how the binder calls a site */
 const callOf = entry => entry;
 
-module.exports = { JAVA, ARRAYS, COLLECTIONS, runtimeList, runtimeIterator, javaFormat, callOf, charCode, asArray };
+module.exports = { JAVA, ARRAYS, COLLECTIONS, NEW, runtimeList, runtimeVector, runtimeIterator, javaFormat, callOf, charCode, asArray };
