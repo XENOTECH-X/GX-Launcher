@@ -188,6 +188,22 @@ function main(argv) {
       }
       const members = [...byMember].sort((a, b) => b[1] - a[1]).slice(0, 12);
       if (members.length) lines.push('  busiest members: ' + members.map(([k, n]) => `${k} ×${n}`).join(', '));
+      /* For the twelve busiest, does the table have that member under *any* descriptor? A miss here
+       * is not a binding bug to fix: it is a member the runtime has to carry itself. */
+      const shape = [...byMember].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([member, n]) => {
+        const dot = member.lastIndexOf('.');
+        const name = member.slice(dot + 1).replace(/\(.*$/, '');
+        const bucket = /^[a-z]+\./.test(member) || member.includes('/')
+          ? (name === name.toUpperCase() ? 'staticMethods' : null) : null;
+        const keys = Object.keys(names.instanceMethods || {}).filter(k => k.startsWith(`${name}(`));
+        const statics = Object.keys(names.staticMethods || {}).filter(k => k.endsWith(`#${name}(`) || k.startsWith(`${name}(`));
+        const all = [...keys, ...statics].slice(0, 3);
+        void bucket;
+        return all.length
+          ? `${name} ×${n}: table has ${all.join(', ')}`
+          : `${name} ×${n}: the table has no ${name}(…) at all`;
+      });
+      if (shape.length) shape.forEach(line => lines.push(`  ${line}`));
       const owners = [...byOwner].sort((a, b) => b[1] - a[1]).slice(0, 8);
       if (owners.length) lines.push('  busiest: ' + owners.map(([k, n]) => `${k.split('/').pop()} ${n}`).join(', '));
       errs.slice(0, 6).forEach(line => lines.push(`  ${line}`));
