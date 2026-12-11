@@ -267,6 +267,30 @@ jobs:
           done
           echo "patched ${#JARS[@]} teavm-core jar(s) for spans"
 
+      # The patch loops skip any teavm jar whose shape they do not recognise, which is right for a
+      # jar that will never be used and wrong for the one the build will compile with. The
+      # JavaScript target resolves its compiler from the Gradle cache, so if that copy is not the
+      # patched one the build succeeds and writes no table — after forty minutes. This says so in
+      # fifteen seconds instead.
+      - name: The compiler the build will use is the patched one
+        run: |
+          bad=0
+          n=0
+          while IFS= read -r j; do
+            n=$((n + 1))
+            if ! unzip -p "$j" fabricjs/Names.class >/dev/null 2>&1; then
+              bad=$((bad + 1))
+              echo "unpatched: ${j#$HOME/}"
+            fi
+          done < <(find "$HOME/.gradle/caches/modules-2/files-2.1/org.teavm" -name 'teavm-core-*.jar' 2>/dev/null)
+          echo "cache teavm-core jars: $n, unpatched: $bad"
+          if [ "$n" -eq 0 ]; then
+            echo "::warning::no teavm-core jar in the Gradle cache — the JavaScript target will have to resolve one at compile time, and it will not be patched"
+          elif [ "$bad" -ne 0 ]; then
+            echo "::error::$bad of $n cached teavm-core jars are unpatched: the build would compile with one of them and record nothing"
+            exit 1
+          fi
+
       - name: Free disk space and add swap
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
