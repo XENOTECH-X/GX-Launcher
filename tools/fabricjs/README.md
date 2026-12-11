@@ -128,6 +128,28 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
   `@Redirect`, no `locals`, no call-site target anywhere, so they are method hooks: they need
   nothing from the span sidecar, only their methods in the name table.
 
+## In a page
+
+Node reads a jar with zlib and `Buffer`; a browser has neither, and that was the reason nothing
+could actually be run yet — the loaders were Node-only. Those two things are now written for a
+page, and checked against the Node ones rather than assumed:
+
+| file | what it is |
+|---|---|
+| `runtime/zip.js` | the zip reader, with `DecompressionStream('deflate-raw')` where zlib was |
+| `runtime/buffer.js` | a Uint8Array subclass with the reads the class reader uses (`readUInt16BE`, `readInt32BE`, `toString('utf8'\|'hex')`, `slice` sharing memory) |
+| `runtime/browser.js` | the entry a page uses: `await openJar(bytes)`, `inspect(bytes)`, `boot({html, names, spans, jars, global})` |
+| `runtime/bundle.js` | turns that into one script, `fabricjs.bundle.js`, which sets `globalThis.fabricjs` |
+
+`tests/fabricjs-browser.test.js` opens Particle Rain, AppleSkin and Fabric API both ways and
+compares **every entry byte for byte** (159, 129 and 50 entries), then runs the mixin reader on
+the page-read jar and gets the same 32 handlers, 14 accessors and 9 honourable ones. The bundle is
+then loaded in a context with no `Buffer`, no `fs` and no `process`, and does the same again — and
+a module that requires `zlib` is refused by the bundler at build time, by name.
+
+What is still Node-only is the *launcher*: a page that takes the client, `names.json`, `spans.tsv`
+and a jar, and boots the pair in a window. The pieces it needs are all in the table above.
+
 ## Status
 
 | # | piece | state |

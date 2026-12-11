@@ -541,6 +541,12 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The client in the page is only half of it: the runtime that reads a jar and splices the
+      # client has to be loadable by a page too, and that is one script. Built here so the
+      # release carries the matching bundle rather than a file someone rebuilt by hand.
+      - name: Bundle the page runtime
+        run: node tools/fabricjs/runtime/bundle.js -o out/fabricjs.bundle.js
+
       - name: What came out
         if: always()
         run: |
@@ -578,9 +584,10 @@ jobs:
           {
             echo "Eaglercraft $MC_VERSION built with the name recorder (TeaVM + fabricjs/Names)."
             echo
-            echo "The HTML is the client; names.json is the table that lets FabricJS call into it."
+            echo "The HTML is the client; names.json is the table that lets FabricJS call into it;"
+            echo "fabricjs.bundle.js is what a page loads to open a jar and boot it against this client."
             echo "Workspace: $WS_REPO@$WS_COMMIT"
             echo
             echo "This build carries no mods."
           } > notes.md
-          gh release create "$tag" out/*.html out/names.json out/spans.tsv --title "FabricJS client $CLIENT_ID" --notes-file notes.md --prerelease
+          gh release create "$tag" out/*.html out/names.json out/spans.tsv out/fabricjs.bundle.js --title "FabricJS client $CLIENT_ID" --notes-file notes.md --prerelease
