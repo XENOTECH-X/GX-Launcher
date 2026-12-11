@@ -77,14 +77,28 @@ const fieldKey = ref => String(ref).split(' ')[0];
 /* The members a browser client cannot serve yet, each with the sentence a mod's author would
  * need. These are refusals of capability, not of effort: a custom payload needs a channel the
  * compiled client opens, and nothing here can open one. */
-const REFUSED = new Map([
+/* The custom-payload channel, served as a loopback.
+ *
+ * In singleplayer the server and the client are the same page: `ServerPlayNetworking.send(player,
+ * payload)` and `ClientPlayNetworking.registerGlobalReceiver(type, handler)` are two ends of a
+ * call inside one JavaScript runtime, and the payload never has to become bytes. So the three
+ * members AppleSkin uses are answered by handing the object straight to the receiver.
+ *
+ * What that means precisely: a payload is delivered to a receiver registered in this client, on
+ * the same tick, without serialising it. A remote server would need the codec and a socket; this
+ * client has neither, and the sentence says so rather than pretending the call was a packet. */
+const SERVED_CHANNEL = new Map([
   ['net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z',
-    'registering a global receiver needs a custom-payload channel, and the compiled client opens none'],
+    'receiver'],
   ['net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking#send (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V',
-    'sending a payload needs the same channel, from the server side of a client that has no server socket'],
+    'send'],
   ['net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry#clientboundPlay ()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;',
-    'a payload registry exists to declare a channel the client does not have']
+    'types'],
+  ['net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry#serverboundPlay ()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;',
+    'types']
 ]);
+
+const REFUSED = new Map([]);
 
 /* Enum constants a mod reads with GETSTATIC. Each is a value the API defines, not a behaviour:
  * `ModEnvironment.CLIENT` is the string 'client' with a type around it, and a mod comparing
@@ -140,11 +154,91 @@ const REFUSED_HOOKS = new Map([
     'the widget list of a screen is rebuilt by the compiled client each frame and is not exposed at runtime']
 ]);
 
+/* A payload's type is reached the way the API reaches it: `payload.type()` for a payload,
+ * `.id()` for a type. Both are also accepted as plain fields, because an emitted class may hold
+ * the value rather than answer a call. */
+function typeIdOf(value) {
+  if (typeof value === 'string') return value;
+  if (!value) return null;
+  const answered = typeof value.id === 'function' ? value.id()
+    : typeof value.getId === 'function' ? value.getId()
+      : value.id || null;
+  if (answered && answered !== value) return typeIdOf(answered);
+  if (value.identifier) return String(value.identifier);
+  return null;
+}
+
+function payloadTypeOf(payload) {
+  if (!payload) return null;
+  if (typeof payload.type === 'function') return payload.type();
+  if (typeof payload.getType === 'function') return payload.getType();
+  return payload.type || payload.getType || null;
+}
+
+function createChannel(options = {}) {
+  const client = options.client || {};
+  const log = options.log || (() => {});
+  const types = new Map();
+  const receivers = new Map();
+  let delivered = 0;
+
+  const types_ = {
+    register(type, codec) {
+      const id = typeIdOf(type);
+      if (!id) throw new Error('fabricjs: a payload type has to say what its identifier is');
+      types.set(id, codec || null);
+      return types_;
+    },
+    registerClientbound: (...args) => types_.register(...args),
+    registerServerbound: (...args) => types_.register(...args)
+  };
+
+  const channel = {
+    /** what the client half of the API is: a receiver per type, delivered in this page */
+    registerGlobalReceiver(type, handler) {
+      const id = typeIdOf(type);
+      if (!id) throw new Error('fabricjs: a global receiver needs a payload type with an identifier');
+      if (receivers.has(id)) {
+        throw new Error(`fabricjs: two client receivers for ${id} — the second would never be called`);
+      }
+      receivers.set(id, handler);
+      log({ event: 'receiver', id });
+      return true;
+    },
+
+    /** what a server-side send is here: hand the payload to the receiver, on this tick */
+    send(_player, payload) {
+      const type = payloadTypeOf(payload);
+      const id = typeIdOf(type);
+      const handler = id ? receivers.get(id) : undefined;
+      if (!handler) {
+        throw new Error(`fabricjs: nothing on this client receives ${id || 'an untyped payload'}, ` +
+          'so the payload was not delivered and the mod that sent it would be talking to nothing');
+      }
+      delivered++;
+      const context = {
+        player: () => client.player || null,
+        client: () => client.player || null,
+        responseSender: () => channel
+      };
+      handler(payload, context);
+      return undefined;
+    },
+
+    payloadTypes: () => [...types.keys()],
+    receivers: () => [...receivers.keys()],
+    delivered: () => delivered
+  };
+
+  return { channel, types: types_ };
+}
+
 function createSurface(options = {}) {
   const mods = options.mods || [];
   const log = options.log || (() => {});
   const provided = new Map();
   const ticks = new Map();
+  const net = createChannel({ client: options.client || {}, log });
   const used = new Map();
 
   const loader = {
@@ -181,6 +275,11 @@ function createSurface(options = {}) {
     }
     if (kind === 'loader') return loader;
     if (kind === 'version') return SemanticVersion.parse(args[0]);
+    if (REFUSED_HOOKS.has(ref)) throw new Error(`fabricjs: ${ref} — ${REFUSED_HOOKS.get(ref)}`);
+    const channelKind = SERVED_CHANNEL.get(ref);
+    if (channelKind === 'receiver') return net.channel.registerGlobalReceiver(args[0], args[1]);
+    if (channelKind === 'send') return net.channel.send(args[0], args[1]);
+    if (channelKind === 'types') return net.types;
     if (SERVED_FIELDS.has(fieldKey(ref))) return tickEvent(SERVED_FIELDS.get(fieldKey(ref)));
     const why = REFUSED.get(ref);
     if (why) throw new Error(`fabricjs: ${ref} — ${why}`);
@@ -214,7 +313,7 @@ function createSurface(options = {}) {
     refs.forEach(ref => {
       const key = String(ref);
       const field = fieldKey(key);
-      if (SERVED.has(key) || SERVED_ENUMS.has(field)) served.push(key);
+      if (SERVED.has(key) || SERVED_CHANNEL.has(key) || SERVED_ENUMS.has(field)) served.push(key);
       else if (SERVED_FIELDS.has(field) || PENDING_HOOKS.has(field)) {
         pending.push({ ref: key, why: PENDING_FIELDS.get(field) || PENDING_HOOKS.get(field) || 'nothing fires this yet' });
       }
@@ -230,6 +329,8 @@ function createSurface(options = {}) {
     call,
     field,
     loader,
+    channel: net.channel,
+    payloadTypes: net.types,
     audit,
     /** an event nobody fires yet is still an object a mod can register on */
     events,
@@ -261,5 +362,6 @@ function render(audit) {
 
 module.exports = {
   createSurface, createEvent, render,
-  SERVED, SERVED_FIELDS, SERVED_ENUMS, PENDING_FIELDS, PENDING_HOOKS, REFUSED, REFUSED_HOOKS, SemanticVersion
+  SERVED, SERVED_CHANNEL, SERVED_FIELDS, SERVED_ENUMS, PENDING_FIELDS, PENDING_HOOKS,
+  REFUSED, REFUSED_HOOKS, SemanticVersion, createChannel
 };

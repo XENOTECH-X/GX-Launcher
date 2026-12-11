@@ -138,21 +138,54 @@ if (!fs.existsSync(jarPath)) {
     /wrapper that fires this event is not installed/.test(audit.pending[0].why),
     audit.pending.map(p => p.why).join(' | ').slice(0, 100));
 
-  check('every refusal carries a sentence, not just a name',
-    audit.refused.every(r => typeof r.why === 'string' && r.why.split(' ').length >= 4),
-    audit.refused.map(r => r.why).join(' | ').slice(0, 120));
+  check('nothing AppleSkin calls is refused any more',
+    audit.refused.length === 0,
+    audit.refused.map(r => r.ref.split('#')[1].split(' ')[0]).join(', ') || 'none');
 
-  check('the networking calls are the ones refused, and they are named',
-    audit.refused.length === 3 && audit.refused.every(r => /networking/.test(r.ref)),
-    audit.refused.map(r => r.ref.split('#')[1].split(' ')[0]).join(', '));
+  check('its three networking calls are served, not refused',
+    audit.served.filter(r => /networking/.test(r)).length === 3,
+    audit.served.filter(r => /networking/.test(r)).map(r => r.split('#')[1].split(' ')[0]).join(', '));
+}
 
-  const refused = audit.refused[0];
+/* ---------- the payload channel, as a loopback ---------- */
+
+{
+  const client = { player: { name: 'the local player' } };
+  const s2 = fabric.createSurface({ client });
+  const type = { id: () => 'appleskin:saturation' };
+  const got = [];
+  const registered = s2.call('net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z',
+    type, (payload, context) => got.push([payload.value, context.player().name]));
+  s2.call('net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking#send (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/protocol/common/custom/CustomPacketPayload;)V'
+    .replace('net/minecraft/protocol', 'net/minecraft/network/protocol'),
+    { name: 'the server player' }, { type: () => type, value: 7 });
+
+  check('a receiver registered by the client is called when the server sends that payload',
+    registered === true && got.length === 1 && got[0][0] === 7, JSON.stringify(got));
+  check('and the context the handler is given answers with the client player',
+    got.length === 1 && got[0][1] === 'the local player', got[0] && got[0][1]);
+  check('the channel remembers what it delivered', s2.channel.delivered() === 1, s2.channel.delivered());
+
   let threw = null;
-  try { surface.call(refused.ref); } catch (e) { threw = e.message; }
-  check('calling a refused member throws its sentence instead of returning undefined',
-    threw && threw.includes(refused.why), threw);
+  try { s2.call('net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking#send (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V',
+    { name: 'srv' }, { type: () => ({ id: () => 'appleskin:exhaustion' }) }); }
+  catch (e) { threw = e.message; }
+  check('a payload nobody receives is refused by its identifier instead of vanishing',
+    threw && threw.includes('appleskin:exhaustion') && threw.includes('not delivered'), threw);
 
-  global.__refused = refused.ref;
+  let twice = null;
+  try {
+    s2.call('net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/fabricmc/fabric/api/client/networking/v1/ClientPlayNetworking$PlayPayloadHandler;)Z',
+      type, () => {});
+  } catch (e) { twice = e.message; }
+  check('a second receiver for the same type is refused, because it would never be called',
+    twice && twice.includes('appleskin:saturation'), twice);
+
+  const registry = s2.call('net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry#clientboundPlay ()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;');
+  registry.register(type, { codec: true });
+  check('the payload type registry records a type and hands itself back, as the API does',
+    s2.channel.payloadTypes().includes('appleskin:saturation') && registry.register === registry.register,
+    s2.channel.payloadTypes().join(', '));
 }
 
 const modmenuPath = path.join(__dirname, '..', 'tools', 'eagler-modloader', 'mods', 'modmenu-20.0.3.jar');

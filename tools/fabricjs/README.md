@@ -226,38 +226,42 @@ fabric-api, in total.
 | `EventFactory#createArrayBacked` | served — makes one of those |
 | `ServerTickEvents#END_LEVEL_TICK` | **pending** — the object exists and can be registered on; nothing fires it yet (the wrapper that would is not installed) |
 | `FabricLoader#getInstance` | served — `isModLoaded`, `getAllMods` against the mods that were loaded |
-| `ClientPlayNetworking#registerGlobalReceiver` | **refused** — a custom-payload channel the compiled client does not open |
-| `ServerPlayNetworking#send` | **refused** — the same channel, from the side a browser client does not have |
-| `PayloadTypeRegistry#clientboundPlay` | **refused** — a registry for that channel |
+| `ClientPlayNetworking#registerGlobalReceiver` | served — the receiver table of a loopback channel |
+| `ServerPlayNetworking#send` | served — same page in singleplayer, so the payload is handed to the receiver |
+| `PayloadTypeRegistry#clientboundPlay` | served — records the type; no socket to register it with |
 
-That split is what `runtime/fabric.js` is: a table of members, each served, pending or refused
-with a sentence. There is no stub: `call()` throws for a member that was not provided, because a
-stand-in that returns `undefined` makes a mod look loaded and behave wrong. Pending exists
-because the quieter version of that danger is an event a mod registers on that nothing ever
-fires — parked, not honoured — so it is counted apart instead of being called served.
-`loader/contract.js` prints the table for any jar:
+Every one of the eight is accounted for: **7 served, 1 pending, 0 refused**.
+
+The channel is worth being precise about, because it is the difference between "AppleSkin runs"
+and "AppleSkin crashes on its first sync". In singleplayer the server and the client are the same
+page, so `ServerPlayNetworking.send(player, payload)` and `ClientPlayNetworking.registerGlobalReceiver(type, handler)`
+are two ends of one call: the payload object is handed straight to the receiver, on the same tick,
+without being serialised. That is enough for AppleSkin, whose sync is a loopback by nature — its
+`SyncHandler` iterates the level's players on `END_LEVEL_TICK` and sends each one a payload, and its
+`ClientSyncHandler` sets the local player's saturation from what arrives.
+
+What it is not: a packet. There is no codec call, no socket, and nothing leaves the page. A remote
+server would need the codec and a connection, and the runtime says so instead of pretending. A
+receiver that is registered twice is refused (the second would never be called), and a payload sent
+to a type nobody listens for is refused by its identifier rather than vanishing:
 
 ```
-$ node tools/fabricjs/loader/contract.js appleskin-fabric-mc26.2-3.0.10.jar
-fabric api: 8 members named — 4 served, 1 pending, 3 refused, 0 not known
-  served   net.fabricmc.loader.api.FabricLoader#getInstance ()Lnet/fabricmc/loader/api/FabricLoader;
-  pending  net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_LEVEL_TICK Lnet/fabricmc/fabric/api/event/Event;
-           the server tick runs in the compiled client, but the wrapper that fires this event is not installed
-  refused  net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (...)
-           registering a global receiver needs a custom-payload channel, and the compiled client opens none
+fabricjs: nothing on this client receives appleskin:exhaustion, so the payload was not
+delivered and the mod that sent it would be talking to nothing
 ```
 
-So AppleSkin's HUD work — ten `@Inject`s, all honourable — is not the part standing between it
-and the screen. Its networking is, and that is one channel to open, not an API to port.
+The one pending member is `ServerTickEvents#END_LEVEL_TICK`, and it is pending for a reason worth
+naming: it is the *clock* AppleSkin's sync runs on. The event object exists and its listeners can be
+registered, but the wrapper that would fire it from the compiled client's own tick is not installed
+yet, so nothing fires. That is the remaining piece between AppleSkin loading and AppleSkin syncing.
 
-Across the jars in this checkout — Mod Menu, placeholder-api, AppleSkin — 21 members of
-fabric-api are named in total: 12 served, 3 pending, 6 refused or not known. Mod Menu alone
-accounts for eleven of those, and every one is accounted for: five are values and are served
-(`SemanticVersion#parse`, `ModEnvironment#CLIENT`, `ModOrigin$Kind#PATH`,
-`CustomValue$CvType#OBJECT` and `#STRING`), two are events whose wrapper is named
-(`ClientTickEvents#END_CLIENT_TICK`, `ScreenEvents#AFTER_INIT`), and two are refused with a
-sentence because they hook the game rather than read a value (`Screens#getWidgets`,
-`KeyMappingHelper#registerKeyMapping`).
+Across the jars in this checkout — Mod Menu, placeholder-api, AppleSkin — 21 members of fabric-api
+are named in total: 15 served, 3 pending, 3 refused or not known. Mod Menu alone accounts for eleven:
+seven served (`SemanticVersion#parse`, `ModEnvironment#CLIENT`, `ModOrigin$Kind#PATH`,
+`CustomValue$CvType#OBJECT` and `#STRING`, the event bus, `FabricLoader`), two pending
+(`ClientTickEvents#END_CLIENT_TICK`, `ScreenEvents#AFTER_INIT` — the hook that fires them is named)
+and two refused (`Screens#getWidgets`, `KeyMappingHelper#registerKeyMapping` — they hook the game
+rather than read a value).
 
 Two consequences worth stating plainly. A mod whose fabric-api use is all init-time
 (`FabricLoader`, `EventFactory`, `*Events`) needs no additional work at all. A mod that
