@@ -28,7 +28,7 @@ const patches = require('./patches');
 const shape = require('./shape');
 const {
   paramsOf, OPERATION, CALLBACK_INFO, CALLBACK_RETURNABLE, fills,
-  callShape, modifyArgShape, typesOf, callbackInfo, defaultOf, returnOf
+  callShape, modifyArgShape, modifyValueShape, typesOf, callbackInfo, defaultOf, returnOf
 } = shape;
 
 const SPLICEABLE = new Set(['WrapOperation', 'Redirect', 'Inject']);
@@ -59,6 +59,10 @@ function spliceHandler(shape, body, site) {
       if (!ci.isCancelled()) return operation.call();
       return returnable && ci.value !== undefined ? ci.value : defaultOf(returnType);
     };
+  }
+
+  if (shape.mode === 'modifyValue') {
+    return (operation, receiver, ...args) => body(receiver, operation.call());
   }
 
   if (shape.mode === 'modifyArg') {
@@ -98,6 +102,17 @@ function spliceVerdict(handler, site, shapeOverride) {
   }
   if (handler.injector === 'Overwrite') {
     return { ok: false, why: '@Overwrite replaces the whole method, and method bodies are not spliced' };
+  }
+  if (handler.injector === 'ModifyExpressionValue') {
+    /* MixinExtras: the value the marked call returned goes in, the replacement comes back */
+    if (!handler.callee) {
+      const at = handler.at && handler.at !== '*' ? `its injection point is ${handler.at} and names no call` : 'it names no call';
+      return { ok: false, why: `${at}, so there is no marked call whose value could be modified` };
+    }
+    if (!site) return { ok: false, why: `no marked call matches ${handler.callee}` };
+    const valueShape = modifyValueShape(handler.desc, returnOf(site));
+    if (valueShape.reason) return { ok: false, why: valueShape.reason };
+    return { ok: true, mode: 'modifyValue', shape: valueShape, why: `call site ${site.id} is spliced (value)` };
   }
   if (handler.injector === 'ModifyArg') {
     /* the argument is part of the call expression, so this is one of the few members of the

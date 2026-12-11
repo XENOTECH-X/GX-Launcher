@@ -238,6 +238,75 @@ check('the splice names the hook', /\$fj\(1,/.test(booted.html), (booted.html.ma
     (mismatched.refused[0] || {}).reason);
 }
 
+/* ---------------- @ModifyExpressionValue: the call's value, in and out ---------------- */
+
+{
+  /*   @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE", target = "Ldemo/Counter;add(II)V"))
+   *   int tenTimes(int original) { return original * 10; }
+   */
+  const times = new Assembler({ maxLocals: 2, maxStack: 2 });
+  times.iload(1); times.iconst(10); times.imul(); times.returnInt();
+
+  const mixin = classFile({
+    name: 'demo/mixin/DemoMixin',
+    annotations: [{ type: MIXIN, values: { value: [{ class: 'Ldemo/Counter;' }] } }],
+    methods: [{
+      name: 'tenTimes', desc: '(I)I', code: times, access: ACCESS.PUBLIC,
+      annotations: [{
+        type: 'com/llamalad7/mixinextras/injector/ModifyExpressionValue',
+        values: {
+          method: 'tick',
+          at: { annotation: { type: AT, values: { value: 'INVOKE', target: 'Ldemo/Counter;add(II)I' } } }
+        }
+      }]
+    }]
+  });
+
+  /* the sidecar says what the call returns; a value can only be modified if it is declared */
+  const valueSidecar = spans.fromTsv([
+    '1\tdemo.Counter.tick()V\tdemo.Counter.add(II)I\tDYNAMIC\t1',
+    '2\tdemo.Counter.tick()V\tdemo.Counter.sub(II)I\tDYNAMIC\t1'
+  ].join('\n'));
+  const out = page.boot({ html: clientHtml, spans: valueSidecar, names: { classes: {} }, mods: [wrap(mixin)] });
+  check('a @ModifyExpressionValue on a marked call is installed',
+    out.installed.length === 1 && out.installed[0].mode === 'modifyValue',
+    `${out.installed.length} installed, ${(out.refused[0] || {}).reason || 'nothing refused'}`);
+
+  const context = vm.createContext({ window: {} });
+  context.$fj = out.hook.$fj;
+  context.window.$fj = out.hook.$fj;
+  const js = /<script[^>]*>([\s\S]*)<\/script>/.exec(out.html)[1];
+  let threw = null;
+  try { vm.runInContext(js, context); } catch (e) { threw = e.stack || e.message; }
+  check('the spliced client with the value rewritten runs', threw === null, threw && String(threw).slice(0, 120));
+  check('the caller gets what the handler answered, not what the call computed',
+    context.window.first === 30, context.window.first);
+  check('and the call itself still happened', context.window.calls.join(',') === 'add,sub', context.window.calls.join(','));
+
+  /* a void call has no value to hand over */
+  const voidSidecar = spans.fromTsv('1\tdemo.Counter.tick()V\tdemo.Counter.add(II)V\tDYNAMIC\t1');
+  const voidClient = '<script>var counter={add:function(a,b){}};window.x=/*@s1*/counter.add(1,2)/*@e1*/;</script>';
+  const voidable = classFile({
+    name: 'demo/mixin/DemoMixin',
+    annotations: [{ type: MIXIN, values: { value: [{ class: 'Ldemo/Counter;' }] } }],
+    methods: [{
+      name: 'tenTimes', desc: '(I)I', code: times, access: ACCESS.PUBLIC,
+      annotations: [{
+        type: 'com/llamalad7/mixinextras/injector/ModifyExpressionValue',
+        values: {
+          method: 'tick',
+          at: { annotation: { type: AT, values: { value: 'INVOKE', target: 'Ldemo/Counter;add(II)V' } } }
+        }
+      }]
+    }]
+  });
+  const voidOut = page.boot({ html: voidClient, spans: voidSidecar, names: { classes: {} }, mods: [wrap(voidable)] });
+  check('a call that returns nothing has no value to modify, and says so',
+    voidOut.installed.length === 0 &&
+      voidOut.refused.some(r => /the call returns nothing, so there is no value to modify/.test(r.reason)),
+    (voidOut.refused[0] || {}).reason);
+}
+
 /* ---------------- what is refused, and why ---------------- */
 
 {

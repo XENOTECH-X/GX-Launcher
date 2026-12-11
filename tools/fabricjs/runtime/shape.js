@@ -162,6 +162,34 @@ function modifyArgShape(desc, index, types) {
 }
 
 /**
+ * `@ModifyExpressionValue` (MixinExtras): the handler is handed what the marked *call* returned
+ * and answers what it should return instead.
+ *
+ * The call is already spliced, and the splice already sees its value, so this is the call-site
+ * twin of `@ModifyReturnValue` — the value goes in as a parameter and comes back as the result.
+ * A call that returns nothing has no value to modify, which is a refusal rather than a no-op.
+ */
+function modifyValueShape(desc, returnType) {
+  const params = paramsOf(desc);
+  const ret = desc.slice(desc.lastIndexOf(')') + 1);
+  if (!returnType || returnType === 'V') {
+    return { reason: 'the call returns nothing, so there is no value to modify' };
+  }
+  if (params.length !== 1) {
+    return {
+      reason: `@ModifyExpressionValue handler takes ${params.length} values; it needs the value the call returned`
+    };
+  }
+  if (params[0] !== returnType) {
+    return { reason: `handler takes ${params[0]} and the call returns ${returnType}` };
+  }
+  if (ret !== returnType) {
+    return { reason: `handler returns ${ret} and the call returns ${returnType}` };
+  }
+  return { ok: true, mode: 'modifyValue' };
+}
+
+/**
  * `@ModifyReturnValue`: the handler is handed what the method computed and returns what to
  * return instead.
  *
@@ -269,5 +297,5 @@ function returnOf(site) {
 
 module.exports = {
   paramsOf, OPERATION, CALLBACK_INFO, CALLBACK_RETURNABLE, PRIMITIVES, isRef, fills,
-  callShape, modifyArgShape, modifyReturnShape, typesOf, callbackInfo, defaultOf, returnOf
+  callShape, modifyArgShape, modifyReturnShape, modifyValueShape, typesOf, callbackInfo, defaultOf, returnOf
 };

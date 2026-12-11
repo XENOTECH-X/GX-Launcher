@@ -111,6 +111,9 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
     it there: the handler returns the replacement, and the receiver, the other arguments and the
     value the call returns are untouched. `index` says which argument; an index the call does not
     have, or a handler that does not take that argument's type, is refused by name.
+  - `@ModifyExpressionValue` (MixinExtras) — the value of the marked *call*. The call is already
+    spliced and the splice already sees what it returned, so the handler takes that value and
+    answers the replacement. A call that returns nothing has no value and is refused.
   - `@ModifyReturnValue` (MixinExtras) — the method's return value. This is "at RETURN, but the
     value is a parameter": the wrapper runs the body, hands the handler what it computed, and
     answers with whatever the handler returns.
