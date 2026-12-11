@@ -312,12 +312,37 @@ jobs:
             report "the client build exited $status: $(tail -3 workspace/build.log | tr '\n' ' ' | cut -c1-300)"
             exit 1
           fi
-          test -f fabricjs-names.tsv || {
-            report "no name table: TeaVM ran but the patched providers recorded nothing"
+          ls -la fabricjs-names.tsv 2>/dev/null || echo "the table was not written where it was told to be"
+
+      # The recorder is told where to write with -Dfabricjs.names, but that property has to
+      # reach the JVM that runs TeaVM: JAVA_TOOL_OPTIONS is inherited by every JVM a build
+      # starts, and a daemon started earlier is the way it goes missing. Without the property
+      # the recorder falls back to ./fabricjs-names.tsv, which for this build means the
+      # workspace, not this checkout. So the table is looked for before it is declared missing,
+      # and what was searched for is said out loud if it really is missing: an annotation is
+      # the only part of a run that can be read afterwards.
+      - name: The table, wherever the build put it
+        run: |
+          if [ ! -s fabricjs-names.tsv ]; then
+            FOUND=$(find . -maxdepth 4 -name 'fabricjs-names.tsv' -size +0 -print -quit 2>/dev/null || true)
+            if [ -n "$FOUND" ]; then
+              echo "the table was written to $FOUND, not the path it was given" | tee -a "$GITHUB_STEP_SUMMARY"
+              cp "$FOUND" fabricjs-names.tsv
+            fi
+          fi
+          if [ ! -s fabricjs-names.tsv ]; then
+            {
+              echo "no name table: the recorder did not write one"
+              echo "JAVA_TOOL_OPTIONS picked up: $(grep -c 'Picked up JAVA_TOOL_OPTIONS' workspace/build.log 2>/dev/null || echo 0) times"
+              echo "recorder messages: $(grep -m3 'fabricjs:' workspace/build.log 2>/dev/null | tr '\n' ' ')"
+              echo "tables anywhere: $(find . -maxdepth 4 -name 'fabricjs-*.tsv' 2>/dev/null | tr '\n' ' ')"
+              echo "teavm jars on disk: $(find / -name 'teavm-core*.jar' -not -path '/proc/*' 2>/dev/null | head -3 | tr '\n' ' ')"
+            } > /tmp/why.txt
+            cat /tmp/why.txt
+            echo "::error::$(tr '\n' ' ' < /tmp/why.txt | cut -c1-900)"
             exit 1
-          }
-          wc -l fabricjs-names.tsv
-          grep -c '^' fabricjs-spans.tsv 2>/dev/null || echo "no span table yet"
+          fi
+          echo "table lines: $(wc -l < fabricjs-names.tsv)"
 
       - name: Turn the table into names.json
         run: |
