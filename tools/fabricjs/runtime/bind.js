@@ -33,6 +33,7 @@
  */
 /* the JDK members the runtime answers, in runtime/jdk.js */
 const { JAVA, ARRAYS, COLLECTIONS } = require('./jdk');
+const { FILES } = require('./vfs');
 
 /**
  * Objects the loader itself hands to mixin code. A mixin handler's `Operation.call()` is an
@@ -151,8 +152,9 @@ function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
       from: `the runtime's own ${keys.owner}.${site.name} (JDK member)`
     };
   }
-  /* the few JDK members that have to build an object out of the name table */
-  const builtByHand = ARRAYS[`${keys.owner}.${keys.method}`] || COLLECTIONS[`${keys.owner}.${keys.method}`];
+  /* the JDK members that have to build an object out of the name table, or out of a file tree */
+  const builtByHand = ARRAYS[`${keys.owner}.${keys.method}`] || COLLECTIONS[`${keys.owner}.${keys.method}`] ||
+    FILES[`${keys.owner}.${keys.method}`];
   if (builtByHand) {
     return {
       call: (self, args) => builtByHand(self, args || [], { names }),
