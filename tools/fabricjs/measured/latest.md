@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T11:41:27Z
+against `fabricjs-15` on 2026-12-11T11:44:59Z
 
 # measured against this build
 
@@ -290,6 +290,18 @@ answered: 15 of 23 unresolved client methods — a body the source decides outri
 load: prepared — 1145 site(s) unbound, 1146 error line(s)
   by family: java/lang 508, java/util 235, net.minecraft 125, java/io 50, net.fabricmc 39, me/shedaniel 11
   busiest members: java/lang/StringBuilder.append(Ljava/lang/String;)Ljava/lang/StringBuilder; ×153, java/lang/StringBuilder.toString()Ljava/lang/String; ×56, java/lang/StringBuilder.<init>()V ×55, java/lang/StringBuilder.append(C)Ljava/lang/StringBuilder; ×40, java/util/Iterator.next()Ljava/lang/Object; ×36, java/util/List.size()I ×31, java/util/List.iterator()Ljava/util/Iterator; ×26, java/io/Writer.append(Ljava/lang/CharSequence;)Ljava/io/Writer; ×18, java/util/List.get(I)Ljava/lang/Object; ×17, java/util/Map.put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; ×15, java/lang/StringBuilder.append(I)Ljava/lang/StringBuilder; ×14, java/lang/Math.ceil(D)D ×13
+  append ×153: table has append(C)Ljava/lang/AbstractStringBuilder;, append(C)Ljava/lang/Appendable;, append(C)Ljava/lang/StringBuilder;
+  toString ×56: table has toString()Ljava/lang/String;, toString(C)Ljava/lang/String;, toString(D)Ljava/lang/String;
+  <init> ×55: table has <init>()V, <init>(B)V, <init>(BI)V
+  append ×40: table has append(C)Ljava/lang/AbstractStringBuilder;, append(C)Ljava/lang/Appendable;, append(C)Ljava/lang/StringBuilder;
+  next ×36: table has next()C, next()I, next()Lio/netty/channel/IoEventLoop;
+  size ×31: table has size()I, size()J, size(I)V
+  iterator ×26: table has iterator()Lcom/google/common/collect/UnmodifiableIterator;, iterator()Lit/unimi/dsi/fastutil/booleans/BooleanBidirectionalIterator;, iterator()Lit/unimi/dsi/fastutil/booleans/BooleanIterator;
+  append ×18: table has append(C)Ljava/lang/AbstractStringBuilder;, append(C)Ljava/lang/Appendable;, append(C)Ljava/lang/StringBuilder;
+  get ×17: table has get()B, get()C, get()I
+  put ×15: table has put(B)Ljava/nio/ByteBuffer;, put(FFFLnet/minecraft/client/resources/model/geometry/BakedQuad;Lcom/mojang/blaze3d/vertex/QuadInstance;)V, put(I)Ljava/nio/IntBuffer;
+  append ×14: table has append(C)Ljava/lang/AbstractStringBuilder;, append(C)Ljava/lang/Appendable;, append(C)Ljava/lang/StringBuilder;
+  ceil ×13: table has ceil(D)D, ceil(D)I, ceil(F)I
   busiest: StringBuilder 268, List 100, Writer 40, Iterator 36, String 35, Math 34, Map 32, Class 25
   cannot translate squeek/appleskin/gui/ConfiguredConfigProvider$LeafEntry.class.<init>(Ljava/lang/String;)V: invokedynamic bootstrapped by java/lang/runtime/SwitchBootstraps.typeSwitch (at 91)
   cannot bind net/fabricmc/loader/api/FabricLoader.getInstance()Lnet/fabricmc/loader/api/FabricLoader;: class net.fabricmc.loader.api.FabricLoader is not in the name table
@@ -466,6 +478,18 @@ answered: 4 of 25 unresolved client methods — a body the source decides outrig
 load: prepared — 1096 site(s) unbound, 1096 error line(s)
   by family: net.minecraft 447, java/lang 198, java/util 115, org/joml 39, java/awt 36, org/slf4j 31
   busiest members: net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×32, java/lang/Float.floatValue()F ×19, net/minecraft/util/Mth.lerp(DDD)D ×16, net/minecraft/client/Minecraft.guiLnet/minecraft/client/gui/Gui; ×14, java/lang/Float.valueOf(F)Ljava/lang/Float; ×14, org/joml/Vector3f.<init>(FFF)V ×13, net/minecraft/util/RandomSource.nextFloat()F ×13, net/minecraft/client/renderer/texture/Stitcher.registerSprite(Lnet/minecraft/client/renderer/texture/Stitcher$Entry;)V ×12, java/util/Iterator.next()Ljava/lang/Object; ×11, net/minecraft/client/Minecraft.levelLnet/minecraft/client/multiplayer/ClientLevel; ×11, net/minecraft/network/chat/Component.literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×11, java/lang/Double.TYPELjava/lang/Class; ×10
+  translatable ×32: table has translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;, translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent;
+  floatValue ×19: table has floatValue()F
+  lerp ×16: table has lerp(DDD)D, lerp(DLnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;, lerp(FFF)F
+  guiLnet/minecraft/client/gui/Gui; ×14: the table has no guiLnet/minecraft/client/gui/Gui;(…) at all
+  valueOf ×14: table has valueOf(B)Ljava/lang/Byte;, valueOf(B)Lnet/minecraft/nbt/ByteTag;, valueOf(C)Ljava/lang/Character;
+  <init> ×13: table has <init>()V, <init>(B)V, <init>(BI)V
+  nextFloat ×13: table has nextFloat()F, nextFloat(Lnet/minecraft/util/RandomSource;FF)F
+  registerSprite ×12: table has registerSprite(Lnet/minecraft/client/renderer/texture/Stitcher$Entry;)V
+  next ×11: table has next()C, next()I, next()Lio/netty/channel/IoEventLoop;
+  levelLnet/minecraft/client/multiplayer/ClientLevel; ×11: the table has no levelLnet/minecraft/client/multiplayer/ClientLevel;(…) at all
+  literal ×11: table has literal(Ljava/lang/String;)Lcom/mojang/brigadier/builder/LiteralArgumentBuilder;, literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;
+  TYPELjava/lang/Class; ×10: the table has no TYPELjava/lang/Class;(…) at all
   busiest: Component 50, Mth 46, Minecraft 45, Float 42, Color 36, Field 31, Logger 31, List 29
   cannot bind com/google/gson/reflect/TypeToken.<init>()V: com.google.gson.reflect.TypeToken.<init>()V is not an instance method in the client
   cannot bind java/awt/Color.decode(Ljava/lang/String;)Ljava/awt/Color;: class java.awt.Color is not in the name table
@@ -1034,6 +1058,18 @@ answered: 3 of 23 unresolved client methods — a body the source decides outrig
 load: prepared — 1534 site(s) unbound, 1534 error line(s)
   by family: java/util 512, net.minecraft 374, java/lang 144, net.fabricmc 120, com/google 105, java/net 45
   busiest members: java/util/Iterator.next()Ljava/lang/Object; ×49, net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×36, java/util/Set.contains(Ljava/lang/Object;)Z ×29, java/util/List.iterator()Ljava/util/Iterator; ×27, java/util/Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object; ×27, java/util/Locale.ROOTLjava/util/Locale; ×21, java/util/Map.put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; ×20, java/util/Set.add(Ljava/lang/Object;)Z ×20, java/lang/String.toLowerCase(Ljava/util/Locale;)Ljava/lang/String; ×20, net/minecraft/client/Minecraft.fontLnet/minecraft/client/gui/Font; ×20, java/util/HashMap.<init>()V ×18, java/util/Map.get(Ljava/lang/Object;)Ljava/lang/Object; ×17
+  next ×49: table has next()C, next()I, next()Lio/netty/channel/IoEventLoop;
+  translatable ×36: table has translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;, translatable(Ljava/lang/String;[Ljava/lang/Object;)Lnet/minecraft/network/chat/MutableComponent;
+  contains ×29: table has contains(B)Z, contains(D)Z, contains(DDD)Z
+  iterator ×27: table has iterator()Lcom/google/common/collect/UnmodifiableIterator;, iterator()Lit/unimi/dsi/fastutil/booleans/BooleanBidirectionalIterator;, iterator()Lit/unimi/dsi/fastutil/booleans/BooleanIterator;
+  requireNonNull ×27: table has requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;, requireNonNull(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;, requireNonNull(Ljava/lang/Object;Ljava/util/function/Supplier;)Ljava/lang/Object;
+  ROOTLjava/util/Locale; ×21: the table has no ROOTLjava/util/Locale;(…) at all
+  put ×20: table has put(B)Ljava/nio/ByteBuffer;, put(FFFLnet/minecraft/client/resources/model/geometry/BakedQuad;Lcom/mojang/blaze3d/vertex/QuadInstance;)V, put(I)Ljava/nio/IntBuffer;
+  add ×20: table has add(B)V, add(B)Z, add(D)V
+  toLowerCase ×20: table has toLowerCase()Ljava/lang/String;, toLowerCase(C)C, toLowerCase(I)I
+  fontLnet/minecraft/client/gui/Font; ×20: the table has no fontLnet/minecraft/client/gui/Font;(…) at all
+  <init> ×18: table has <init>()V, <init>(B)V, <init>(BI)V
+  get ×17: table has get()B, get()C, get()I
   busiest: List 76, Map 75, Set 69, Component 66, String 64, Optional 62, Stream 51, Iterator 49
   cannot bind java/util/Set.contains(Ljava/lang/Object;)Z: java.util.Set.contains(Ljava/lang/Object;)Z is not an instance method in the client
   cannot bind java/util/List.iterator()Ljava/util/Iterator;: java.util.List.iterator()Ljava/util/Iterator; is not an instance method in the client
