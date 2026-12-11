@@ -317,6 +317,41 @@ check('installing twice does not wrap twice', (booted.installPatches(), booted.p
       clientHud.map(h => `${h.mixin}@${h.at}`).join(' '));
     check('it asks for no call site at all, so it needs no span sidecar',
       report.mixins.handlers.every(h => !h.callee), report.mixins.handlers.filter(h => h.callee).length);
+
+    /* the same ten handlers against a table shaped like a real one: every target class and the
+     * method the mixin names, with an alias. This is the step the build's names.json feeds, and
+     * it is checked with the descriptors the jar really carries, not ones made up for a fixture. */
+    const classes = {};
+    const instanceMethods = {};
+    report.mixins.handlers.forEach(h => {
+      h.targets.forEach(t => { classes[t] = t.split('.').pop().toLowerCase(); });
+      /* the table is keyed `name + descriptor`, and the mixin names the method either bare or
+       * with the descriptor it has: both spellings resolve against one row per method */
+      const ref = String(h.methodRef || '');
+      const name = ref.split('(')[0];
+      const desc = ref.includes('(') ? ref.slice(name.length) : '()V';
+      if (!(name + desc in instanceMethods)) instanceMethods[name + desc] = 'm' + Object.keys(instanceMethods).length;
+    });
+    const table = { classes, instanceMethods, staticMethods: {} };
+    /* resolution is the question a table answers: is this class here, is this method here. What
+     * the handler's shape can do with it is the shape's question, and its answers are tested
+     * above with descriptors written for it. */
+    const found = report.mixins.handlers.map(h => patches.resolve(h, table));
+    check('and against a table that has them, all ten resolve to a class and a method',
+      found.every(r => r.ok), found.filter(r => !r.ok).map(r => r.why).join(' | '));
+    check('with the HUD ones landing on Hud and not on something that shares their name',
+      found.filter((r, i) => /Hud$/.test(report.mixins.handlers[i].targets.join(' ')))
+        .every(r => r.ok && /Hud$/.test(r.owner)),
+      found.map(r => r.owner || r.why).join(' '));
+
+    /* a table missing one method is a refusal that names it, not a hook on something else */
+    const thinned = { classes, instanceMethods: { ...instanceMethods }, staticMethods: {} };
+    const victim = report.mixins.handlers.find(h => /HudMixin#renderFoodPre/.test(`${h.mixin}#${h.method}`));
+    const victimName = String(victim.methodRef).split('(')[0];
+    Object.keys(thinned.instanceMethods).forEach(k => { if (k.split('(')[0] === victimName) delete thinned.instanceMethods[k]; });
+    const missing = patches.resolve(victim, thinned);
+    check('and a method the table does not have is refused by name',
+      !missing.ok && missing.why.includes(victimName), missing.why);
   } else {
     console.log('SKIP AppleSkin jar not present');
   }

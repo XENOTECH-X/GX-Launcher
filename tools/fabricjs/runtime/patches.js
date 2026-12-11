@@ -55,7 +55,9 @@ function resolve(handler, names) {
   if (!owners.length) return { ok: false, why: 'the mixin names no target class' };
 
   const written = String(handler.methodRef || handler.target || '').trim();
-  const named = /^([^(\s]+)\s*(\([^)]*\))?$/.exec(written);
+  /* `render`, `render(F)V`, and also the whole `create(Lfoo;)Lbar;` a MixinExtras target
+   * sometimes writes: the descriptor includes its return type, and a name table is keyed that way */
+  const named = /^([^(\s]+)\s*(\([^)]*\)[^\s]*)?$/.exec(written);
   if (!named) return { ok: false, why: `cannot read the target method from "${written}"` };
   const name = named[1];
 
