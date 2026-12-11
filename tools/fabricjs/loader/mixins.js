@@ -120,7 +120,11 @@ function classifyMethod(method) {
         target: methodName(a), callee: calleeOf(a),
         /* @ModifyArg names the argument it rewrites; the rest of the family does not */
         index: a.values && a.values.index !== undefined ? Number(a.values.index) : undefined,
-        why: 'rewrites a call site inside a compiled method'
+        /* the page can splice this, but only where the build marked that call in the client
+         * and the handler takes the receiver and the arguments — a report without the sidecar
+         * can say that much and no more */
+        why: 'rewrites a call site inside a compiled method: spliceable where the build marked ' +
+          'that call and the handler takes the receiver and its arguments, otherwise refused'
       });
     }
   });
