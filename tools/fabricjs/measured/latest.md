@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T10:45:56Z
+against `fabricjs-15` on 2026-12-11T10:47:59Z
 
 # measured against this build
 
@@ -126,6 +126,7 @@ unresolved: 9 classes, 23 methods, 2 fields
   class me.shedaniel.autoconfig.AutoConfigClient
   class me.shedaniel.rei.api.client.gui.widgets.Tooltip$Entry
   class me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes
+  class org.apache.logging.log4j.LogManager
   method com.mrcrayfish.configured.api.ActionResult#fail (Lnet/minecraft/network/chat/Component;)Lcom/mrcrayfish/configured/api/ActionResult;
   method com.mrcrayfish.configured.api.ActionResult#success ()Lcom/mrcrayfish/configured/api/ActionResult;
   method com.mrcrayfish.configured.api.ModContext#modId ()Ljava/lang/String;
@@ -134,6 +135,21 @@ unresolved: 9 classes, 23 methods, 2 fields
   method net.minecraft.client.gui.GuiGraphicsExtractor#blit (Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V
   method net.minecraft.client.gui.Hud#getGuiTicks ()I
   method net.minecraft.client.gui.components.debug.DebugScreenEntries#register (Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;
+  method net.minecraft.client.player.LocalPlayer#getFoodData ()Lnet/minecraft/world/food/FoodData;
+  method net.minecraft.network.chat.Component#nullToEmpty (Ljava/lang/String;)Lnet/minecraft/network/chat/Component;
+  method net.minecraft.network.protocol.common.custom.CustomPacketPayload#codec (Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec;
+  method net.minecraft.server.level.ServerPlayer#getFoodData ()Lnet/minecraft/world/food/FoodData;
+  method net.minecraft.util.StringDecomposer#iterateFormatted (Lnet/minecraft/network/chat/FormattedText;Lnet/minecraft/network/chat/Style;Lnet/minecraft/util/FormattedCharSink;)Z
+  method net.minecraft.world.effect.MobEffectInstance#getEffect ()Lnet/minecraft/core/Holder;
+  method net.minecraft.world.food.FoodData#setSaturation (F)V
+  method net.minecraft.world.food.FoodProperties#canAlwaysEat ()Z
+  method net.minecraft.world.food.FoodProperties#nutrition ()I
+  method net.minecraft.world.food.FoodProperties#saturation ()F
+  method net.minecraft.world.item.component.Consumable#onConsumeEffects ()Ljava/util/List;
+  method net.minecraft.world.item.component.TooltipDisplay#hideTooltip ()Z
+  method net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect#effects ()Ljava/util/List;
+  method org.apache.logging.log4j.LogManager#getLogger ()Lorg/apache/logging/log4j/Logger;
+  method org.joml.Matrix3x2fStack#translate (FF)Lorg/joml/Matrix3x2f;
   field com.mrcrayfish.configured.api.ConfigType#CLIENT Lcom/mrcrayfish/configured/api/ConfigType;
   field me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes#ITEM Lme/shedaniel/rei/api/common/entry/type/EntryType;
 verdict: unresolved
@@ -250,6 +266,23 @@ unresolved: 2 classes, 25 methods, 1 fields
   method net.minecraft.client.Camera#rotation ()Lorg/joml/Quaternionf;
   method net.minecraft.client.CameraType#isFirstPerson ()Z
   method net.minecraft.client.Options#fov ()Lnet/minecraft/client/OptionInstance;
+  method net.minecraft.client.Options#fovEffectScale ()Lnet/minecraft/client/OptionInstance;
+  method net.minecraft.client.Options#getCameraType ()Lnet/minecraft/client/CameraType;
+  method net.minecraft.client.gui.components.debug.DebugScreenEntries#register (Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;
+  method net.minecraft.client.gui.layouts.GridLayout#columnSpacing (I)Lnet/minecraft/client/gui/layouts/GridLayout;
+  method net.minecraft.client.resources.metadata.animation.AnimationMetadataSection#calculateFrameSize (II)Lnet/minecraft/client/resources/metadata/animation/FrameSize;
+  method net.minecraft.core.Direction#getAxisDirection ()Lnet/minecraft/core/Direction$AxisDirection;
+  method net.minecraft.core.Direction#step ()Lorg/joml/Vector3f;
+  method net.minecraft.world.entity.Display$BlockDisplay#setId (I)V
+  method net.minecraft.world.level.biome.Biome#getBaseTemperature ()F
+  method net.minecraft.world.level.material.MapColor#calculateARGBColor (Lnet/minecraft/world/level/material/MapColor$Brightness;)I
+  method net.minecraft.world.phys.shapes.VoxelShape#min (Lnet/minecraft/core/Direction$Axis;DD)D
+  method org.joml.AxisAngle4f#<init> (FLorg/joml/Vector3fc;)V
+  method org.joml.Math#acos (F)F
+  method org.joml.Quaternionf#<init> (Lorg/joml/AxisAngle4d;)V
+  method org.joml.Quaternionf#<init> (Lorg/joml/AxisAngle4f;)V
+  method org.joml.Quaternionf#<init> (Lorg/joml/Quaternionfc;)V
+  method org.joml.Vector3f#z ()F
   field net.irisshaders.iris.api.v0.IrisProgram#PARTICLES_TRANSLUCENT Lnet/irisshaders/iris/api/v0/IrisProgram;
 verdict: unresolved
 near misses (what the table has under the same name):
@@ -580,6 +613,7 @@ unresolved: 9 classes, 23 methods, 2 fields
   class org.quiltmc.loader.api.ModContainer$BasicSourceType
   class org.quiltmc.loader.api.ModContributor
   class org.quiltmc.loader.api.QuiltLoader
+  class org.quiltmc.loader.api.Version$Semantic
   method com.google.common.collect.LinkedListMultimap#create ()Lcom/google/common/collect/LinkedListMultimap;
   method com.google.common.collect.Multimaps#synchronizedListMultimap (Lcom/google/common/collect/ListMultimap;)Lcom/google/common/collect/ListMultimap;
   method com.google.common.hash.Hashing#sha512 ()Lcom/google/common/hash/HashFunction;
@@ -588,6 +622,21 @@ unresolved: 9 classes, 23 methods, 2 fields
   method com.google.gson.GsonBuilder#registerTypeHierarchyAdapter (Ljava/lang/Class;Ljava/lang/Object;)Lcom/google/gson/GsonBuilder;
   method com.google.gson.GsonBuilder#setFieldNamingPolicy (Lcom/google/gson/FieldNamingPolicy;)Lcom/google/gson/GsonBuilder;
   method com.google.gson.JsonObject#addProperty (Ljava/lang/String;Ljava/lang/Boolean;)V
+  method com.google.gson.JsonParser#parseReader (Ljava/io/Reader;)Lcom/google/gson/JsonElement;
+  method eu.pb4.placeholders.api.ParserContext#of ()Leu/pb4/placeholders/api/ParserContext;
+  method eu.pb4.placeholders.api.parsers.NodeParser#builder ()Leu/pb4/placeholders/api/parsers/ParserBuilder;
+  method eu.pb4.placeholders.api.parsers.ParserBuilder#build ()Leu/pb4/placeholders/api/parsers/NodeParser;
+  method eu.pb4.placeholders.api.parsers.ParserBuilder#quickText ()Leu/pb4/placeholders/api/parsers/ParserBuilder;
+  method net.minecraft.client.Options#guiScale ()Lnet/minecraft/client/OptionInstance;
+  method net.minecraft.client.gui.Font#getSplitter ()Lnet/minecraft/client/StringSplitter;
+  method net.minecraft.client.gui.GuiGraphicsExtractor#blit (Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V
+  method net.minecraft.client.gui.components.SpriteIconButton$Builder#size (II)Lnet/minecraft/client/gui/components/SpriteIconButton$Builder;
+  method net.minecraft.client.gui.components.SpriteIconButton$Builder#sprite (Lnet/minecraft/client/gui/components/WidgetSprites;II)Lnet/minecraft/client/gui/components/SpriteIconButton$Builder;
+  method net.minecraft.client.gui.components.SpriteIconButton$Builder#tooltip (Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/gui/components/SpriteIconButton$Builder;
+  method net.minecraft.client.gui.screens.ConfirmLinkScreen#confirmLinkNow (Lnet/minecraft/client/gui/screens/Screen;Ljava/lang/String;Z)V
+  method net.minecraft.network.chat.contents.TranslatableContents#getKey ()Ljava/lang/String;
+  method org.quiltmc.loader.api.QuiltLoader#getModContainer (Ljava/lang/String;)Ljava/util/Optional;
+  method org.quiltmc.loader.api.Version$Semantic#of (Ljava/lang/String;)Lorg/quiltmc/loader/api/Version$Semantic;
   field org.quiltmc.loader.api.ModContainer$BasicSourceType#NORMAL_FABRIC Lorg/quiltmc/loader/api/ModContainer$BasicSourceType;
   field org.quiltmc.loader.api.ModContainer$BasicSourceType#NORMAL_QUILT Lorg/quiltmc/loader/api/ModContainer$BasicSourceType;
 verdict: unresolved
