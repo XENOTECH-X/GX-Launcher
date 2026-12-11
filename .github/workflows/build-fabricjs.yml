@@ -382,11 +382,24 @@ jobs:
             exit 1
           fi
           echo "the JavaScript target is :target_teavm:$JS_TASK"
+          # strict mode. The workspace's own wasm linker passes strict=true (its banner says so)
+          # and the gradle JS target does not, so the JS graph is the non-strict one: every type
+          # it touches can also be reached reflectively, which is a much larger model for the
+          # dependency analyzer to hold. Kept only if the project still configures with it.
+          cp target_teavm/build.gradle.kts target_teavm/build.gradle.kts.orig
+          printf '\n// fabricjs: strict, as the workspace's own linker builds the client\nteavm {\n\tall {\n\t\tstrict = true\n\t}\n}\n' >> target_teavm/build.gradle.kts
+          if ./gradlew --no-daemon --console=plain -q :target_teavm:tasks --all > strict-check.log 2>&1; then
+            echo "strict mode accepted"
+          else
+            echo "strict mode refused by the build script, building without it"
+            echo "::error::strict refused: $(grep -A3 'What went wrong' strict-check.log | tr '\n' ' ' | cut -c1-400)"
+            cp target_teavm/build.gradle.kts.orig target_teavm/build.gradle.kts
+          fi
           # The workspace caps the Gradle JVM at 4 GiB because ordinary javac tasks peak around
           # 2 GiB, and its own expensive links override that per task; a full client compiled to
           # JavaScript is one of those, and it is not a task this checkout can size. 4 GiB is
           # what a nine-minute link ends in, so the heap is raised on the command line.
-          BUILD_COMMAND="./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs=-Xmx12G :target_teavm:$JS_TASK"
+          BUILD_COMMAND="./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs=-Xmx13G -XX:MaxMetaspaceSize=1g :target_teavm:$JS_TASK"
           $BUILD_COMMAND --dry-run > dryrun.log 2>&1
           $BUILD_COMMAND --info 2>&1 | tee -a build.log
           status=${PIPESTATUS[0]}
@@ -398,6 +411,7 @@ jobs:
             echo "::error::what went wrong: $(grep -A4 'What went wrong' workspace/build.log 2>/dev/null | tr '\n' ' ' | cut -c1-700)"
             echo "::error::errors: $(grep -E '^e: |error:|Caused by|OutOfMemory|heap space' workspace/build.log 2>/dev/null | head -8 | tr '\n' ' ' | cut -c1-700)"
             echo "::error::tasks: $(grep -E '^> Task' workspace/build.log 2>/dev/null | tail -10 | tr '\n' ' ' | cut -c1-600)"
+            echo "::error::memory: $(grep -iE 'daemon.*memory|Started build in|MaxHeapSize' workspace/build.log 2>/dev/null | head -3 | tr '\n' ' ' | cut -c1-400) strict=$(grep -c 'strict = true' workspace/target_teavm/build.gradle.kts 2>/dev/null || echo 0)"
             exit 1
           fi
           # An exit code of 0 is not the same as a client: gradle is happy to run a task that

@@ -1,2 +1,2 @@
-run: raise the Gradle heap for the JS link (4 GiB is where it ended); report the compile error
-at: 2026-12-11T06:23:33Z
+run: strict mode + 13 GiB for the JS link; report the daemon heap in the failure
+at: 2026-12-11T06:52:03Z
