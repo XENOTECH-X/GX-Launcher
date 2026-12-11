@@ -13,6 +13,7 @@ const bytecode = require('../tools/fabricjs/loader/bytecode');
 const emit = require('../tools/fabricjs/loader/emit');
 const jar = require('../tools/fabricjs/loader/jar');
 const bind = require('../tools/fabricjs/runtime/bind');
+const accessors = require('../tools/fabricjs/runtime/accessors');
 
 let ok = true;
 let n = 0;
@@ -206,5 +207,53 @@ check('and the mixin class binds every one of its sites',
     `${call(first, first.sites[0].id)} / ${call(second, second.sites[0].id)}`);
 }
 
+/* ---------------- accessors: a method the jar added to a class it does not own ---------------- */
+
+{
+  const names = {
+    classes: { 'net.minecraft.client.particle.ParticleEngine': 'a1f' },
+    instanceMethods: { 'clearParticles()V': 'z' },
+    instanceFields: { particles: 'b' },
+    staticMethods: {}, staticFields: {}
+  };
+  const declared = [
+    { mixin: 'pr/ParticleEngineAccessor', method: 'getParticles', desc: '()Ljava/util/Map;', kind: 'get', target: 'net.minecraft.client.particle.ParticleEngine', member: 'particles' },
+    { mixin: 'pr/ParticleEngineAccessor', method: 'setParticles', desc: '(Ljava/util/Map;)V', kind: 'set', target: 'net.minecraft.client.particle.ParticleEngine', member: 'particles' },
+    { mixin: 'pr/ParticleEngineAccessor', method: 'callClear', desc: '()V', kind: 'invoke', target: 'net.minecraft.client.particle.ParticleEngine', member: 'clearParticles', memberDesc: '()V' }
+  ];
+  const plan = accessors.plan(declared, names);
+  check('an accessor is mapped to the field the table names', plan.calls.get('pr.ParticleEngineAccessor#getParticles()Ljava/util/Map;').key === 'b',
+    JSON.stringify(plan.calls.get('pr.ParticleEngineAccessor#getParticles()Ljava/util/Map;')));
+  check('and nothing in that set is refused', plan.refused.length === 0, JSON.stringify(plan.refused));
+
+  const client = {
+    fieldGet: (alias, name) => self => self[name],
+    fieldSet: (alias, name) => (self, value) => { self[name] = value; return value; },
+    instanceMethod: (alias, name, desc) => self => `called ${name}`
+  };
+  const emitted = { classes: [{ name: 'pr/ParticleEngineAccessor', sites: [
+    { id: 'g1', kind: 'interface', owner: 'pr/ParticleEngineAccessor', name: 'getParticles', desc: '()Ljava/util/Map;' },
+    { id: 's1', kind: 'interface', owner: 'pr/ParticleEngineAccessor', name: 'setParticles', desc: '(Ljava/util/Map;)V' },
+    { id: 'i1', kind: 'interface', owner: 'pr/ParticleEngineAccessor', name: 'callClear', desc: '()V' }
+  ] }] };
+  const bound = bind.bind(emitted, { names, client, strict: false, accessors: plan });
+  const engine = { particles: 'the live map' };
+  check('the getter reads the field off the object it was cast from', bound.$c.g1(engine) === 'the live map', bound.$c.g1(engine));
+  /* a setter site is called the way the emitter calls it: the arguments arrive as one array */
+  check('the setter writes it and answers what it stored',
+    bound.$c.s1(engine, ['a new map']) === 'a new map' && engine.particles === 'a new map', engine.particles);
+  check('and the invoker calls the method the interface stands for', bound.$c.i1(engine) === 'called clearParticles', bound.$c.i1(engine));
+
+  const withoutField = accessors.plan([declared[0]], { classes: names.classes, instanceMethods: {}, instanceFields: {} });
+  check('a field the table does not have is refused by name, not answered undefined',
+    withoutField.calls.size === 0 && /no field net\.minecraft\.client\.particle\.ParticleEngine#particles/.test(withoutField.refused[0].why),
+    withoutField.refused[0] && withoutField.refused[0].why);
+
+  const staticOne = accessors.plan([{ mixin: 'a/B', method: 'getX', desc: '()I', kind: 'get', target: 'a.C', member: 'x', static: true }], names);
+  check('a static accessor is refused with its own sentence', staticOne.refused.length === 1 && /class object/.test(staticOne.refused[0].why),
+    staticOne.refused[0] && staticOne.refused[0].why);
+}
+
 console.log(ok ? `\nALL PASS (${n} checks)` : '\nFAILURES');
 process.exit(ok ? 0 : 1);
+

@@ -107,8 +107,11 @@ function classifyMethod(method) {
         injector: name, at: '', ok: false,
         target: methodName(a) || method.name,
         member: a.values && a.values.value !== undefined ? String(a.values.value) : '',
-        why: `adds ${method.name} to the target class; calling it through the accessor interface ` +
-          'needs the binder to map that call to the member, which it does not do yet'
+        /* the binder can map this kind now, but only to a member the name table carries: the
+         * sentence says what it takes rather than claiming the thing is impossible */
+        why: `adds ${method.name} to the target class; the binder maps it to ` +
+          `${methodName(a) || method.name}#${a.values && a.values.value !== undefined ? String(a.values.value) : method.name} ` +
+          'through the accessor table, which needs that member in the name table'
       });
     } else if (MEMBER.has(name)) {
       found.push({ injector: name, at: '', ok: true, why: 'member lookup through the name table' });
@@ -129,8 +132,40 @@ function classifyMethod(method) {
  * @param files Map<string, Buffer> the jar
  * @param configs from fabric.mod.json (strings or {config, environment})
  */
+/* An @Accessor or @Invoker is a method the mixin adds to the target class. What the binder needs
+ * is the mapping: which interface method, which target, which member, and whether it reads,
+ * writes or calls. The member's own name is `value`, defaulting to the interface method's name
+ * with its get/set/is prefix taken off, which is how Mixin itself resolves it. */
+function accessorOf(mixin, targets, method) {
+  const out = [];
+  const target = (targets && targets[0]) || null;
+  (method.annotations || []).forEach(a => {
+    const name = simple(a.type);
+    if (name !== 'Accessor' && name !== 'Invoker') return;
+    const values = a.values || {};
+    const named = values.value !== undefined ? String(values.value) : '';
+    const bare = method.name.replace(/^(get|set|is)/, '');
+    const member = named || (bare ? bare[0].toLowerCase() + bare.slice(1) : method.name);
+    const isStatic = values.static === true || values.static === 'true';
+    const setter = name === 'Accessor' && values.value === undefined &&
+      /^set/.test(method.name) && method.desc && method.desc.endsWith(')V');
+    out.push({
+      mixin, target, method: method.name, desc: method.desc || '',
+      kind: name === 'Invoker' ? 'invoke' : setter ? 'set' : 'get',
+      member, memberDesc: name === 'Invoker' ? (method.desc || '') : '',
+      static: isStatic
+    });
+  });
+  return out;
+}
+
 function read(files, configs) {
-  const report = { configs: [], handlers: [], problems: [], wrappable: 0, blocked: 0 };
+  const report = {
+    configs: [], handlers: [], problems: [], wrappable: 0, blocked: 0,
+    /* accessors are collected apart from handlers: an @Accessor adds a method to the target
+     * class, so what it needs is a mapping, not a wrapper */
+    accessors: []
+  };
 
   (configs || []).forEach(entry => {
     const name = typeof entry === 'string' ? entry : entry.config;
@@ -183,6 +218,7 @@ function read(files, configs) {
             if (f.ok) report.wrappable++;
             else report.blocked++;
           });
+          accessorOf(cls, targets, method).forEach(a => report.accessors.push(a));
         });
       });
     });
@@ -194,4 +230,4 @@ function read(files, configs) {
 }
 
 module.exports = {
-  read, classifyMethod, OK_POINTS, methodName, methodRef, calleeOf };
+  read, classifyMethod, accessorOf, OK_POINTS, methodName, methodRef, calleeOf };

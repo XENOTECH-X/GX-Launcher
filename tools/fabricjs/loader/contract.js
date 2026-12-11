@@ -20,6 +20,7 @@ const mixins = require('./mixins');
 const spans = require('./spans');
 const page = require('../runtime/page');
 const fabricApi = require('../runtime/fabric');
+const accessors = require('../runtime/accessors');
 const patches = require('../runtime/patches');
 
 const isMc = n => /^net\.minecraft\./.test(n) || /^com\.mojang\./.test(n);
@@ -177,6 +178,10 @@ function contract(files, opts = {}) {
   mixinReport.spliced = spliced.length;
   mixinReport.methodHooks = methodHooks;
 
+  /* an accessor maps onto a member, so what it needs is a name table; without one the count of
+   * declared accessors is still worth printing, because it is what a mod would need mapped */
+  const accessorPlan = names ? accessors.plan(mixinReport.accessors, names) : null;
+
   const fabric = fabricApi.createSurface();
   const fabricAudit = fabric.audit([...fabricMembers].sort());
 
@@ -200,6 +205,8 @@ function contract(files, opts = {}) {
     refusals: broken,
     classes,
     mixins: mixinReport,
+    accessors: mixinReport.accessors,
+    accessorPlan,
     spliced: spliced.length,
     blocked: blocked.map(h => `${h.mixin}#${h.method} ${h.injector}: ${h.why}`),
     symbols: Object.fromEntries(Object.entries(symbols).map(([k, v]) => [k, dedupe([...v])])),
@@ -266,6 +273,11 @@ function render(report) {
       out.push(`  ${h.ok ? 'ok  ' : 'NO  '} ${h.mixin}#${h.method} ${h.injector}${h.at && h.at !== '*' ? ' @' + h.at : ''}` +
         ` -> ${h.targets.join(',') || '(target not declared in class)'}  [${h.why}]`);
     });
+  }
+
+  if (report.accessors && report.accessors.length) {
+    if (report.accessorPlan) accessors.render(report.accessorPlan).forEach(line => out.push(line));
+    else out.push(`accessors: ${report.accessors.length} declared (a name table is needed to map them)`);
   }
 
   report.errors.forEach(e => out.push('error: ' + e));

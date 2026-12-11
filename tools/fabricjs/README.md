@@ -137,7 +137,7 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
 | 3 | a client built with a table | JavaScript target of the pinned workspace, in the workflow; wasm-gc clients are out of scope |
 | 4 | loader: jar → `fabric.mod.json` → entrypoints → mixins → symbol resolve | **done** — `loader/`, 33 checks in `tests/fabricjs-loader.test.js` |
 | 5 | emitter: the jar's classes → JS, calling through the table | **done** — 532 of 532 methods of Mod Menu, longs included |
-| 8 | `@Accessor` / `@Invoker`: a method *added* to the target class | **refused by name** — calling it through the accessor interface needs the binder to map that call to the member; it does not, and the report says so |
+| 8 | `@Accessor` / `@Invoker`: a method *added* to the target class | **done for the mapping, pending a table** — `runtime/accessors.js` turns an accessor interface into calls on the member behind it (`get`→read the field, `set`→write it, `Invoker`→call the method); a member the name table does not carry is refused by name |
 | 6 | a real Fabric mod running in the page | method hooks done (`@Inject` HEAD/RETURN, `@Overwrite`); call-site splicing waits on the span sidecar |
 | 7 | fabric-api, as far as a mod actually reaches into it | **measured** — `runtime/fabric.js`, 16 checks in `tests/fabricjs-fabric.test.js`; AppleSkin's 8 members: 4 served, 1 pending, 3 refused by name |
 
@@ -200,7 +200,7 @@ Measured so far, and not extrapolated beyond what was measured:
 | Fabric API, 44 modules | 467 | 244 (52%) |
 | Mod Menu 20.0.3 | 8 | 2 (25%) |
 | AppleSkin `3.0.10+mc26.2`, all mixins | 10 | 10 (all `@Inject` HEAD/RETURN/TAIL) |
-| Particle Rain `4.0.4+26.2`, all mixins | 32 | 9 — 14 accessors, 7 call sites and 2 INVOKE points are refused by name |
+| Particle Rain `4.0.4+26.2`, all mixins | 32 | 9, plus 14 accessors now mappable — 7 call sites and 2 INVOKE points still refused by name |
 
 Roughly half of modern Fabric mixin handlers ask for a call site — `@WrapOperation` and
 MixinExtras expressions are the idiomatic choice now, which is worse for us than the old
@@ -211,10 +211,16 @@ verdict is the number that matters and a percentage of the catalogue is not.
 Particle Rain is the useful contrast to AppleSkin, because it is exactly the mod someone would
 expect to be easy: client-only, particles, no networking, no registries. Measured from its jar:
 32 mixin handlers, 9 honourable. The other 23 are not rendering complexity — they are 8
-`@Accessor` and 6 `@Invoker` methods (a binder that maps an accessor interface call to the member
-behind it does not exist yet), 6 `@WrapOperation` and 1 `@ModifyExpressionValue` (call sites, which
-the built client can now support: 409,257 span markers survive into it), and 2 `@Inject` at
-`INVOKE`. Its fabric-api use is seven members, four of them registries or hooks it cannot have.
+`@Accessor` and 6 `@Invoker` methods, 6 `@WrapOperation` and 1 `@ModifyExpressionValue` (call sites,
+which the built client can now support: 409,257 span markers survive into it), and 2 `@Inject` at
+`INVOKE`.
+
+The 14 accessors are no longer refused blind. `runtime/accessors.js` plans them: a `get` becomes a
+read of the field the annotation names, a `set` a write, an `Invoker` a call of the method, each
+through the same alias the name table gives that member. So the useful question is now per member —
+does the table carry `ParticleEngine#particles`, `Particle#xd` and the rest — and the answer comes
+from the table of the build that shipped, not from an opinion. A static accessor (one that names a
+member on the class object) is still refused, with its own sentence. Its fabric-api use is seven members, four of them registries or hooks it cannot have.
 
 The Mod Menu row is 2 of 8 now, not 1: `@ModifyArg` on a marked call is honoured by rewriting the
 argument in the call expression, and the other six ask for a local, a MixinExtras expression, or

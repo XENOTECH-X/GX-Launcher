@@ -93,10 +93,31 @@ function lookupKeys(site) {
  * Resolve one site against a name table and an adapter. Returns {call, reason} — a callable
  * or a named reason it could not be built. Never returns undefined silently.
  */
-function resolveSite(site, { names, client, own }) {
+function resolveSite(site, { names, client, own, accessors }) {
   const keys = lookupKeys(site);
   const java = JAVA[`${keys.owner}.${keys.method}`];
   if (java) return java;
+
+  /* an accessor mixin's method is not on any object: it is a mapping to a field read, a field
+   * write or a call to something that does exist. It is checked before the jar's own classes,
+   * because the accessor interface *is* one of the jar's own classes and would otherwise be
+   * looked for as a method on itself. */
+  const accessor = accessors && accessors.calls && accessors.calls.get(`${keys.owner}#${keys.method}`);
+  if (accessor) {
+    if (accessor.kind === 'invoke') {
+      const fn = client.instanceMethod && client.instanceMethod(accessor.alias, accessor.member, accessor.memberDesc, 'virtual');
+      if (!fn) return { reason: `${keys.owner}.${keys.method} is an @Invoker for ${accessor.owner}#${accessor.member}, which the client does not answer` };
+      return { call: (self, args) => fn(self, ...(args || [])) };
+    }
+    if (accessor.kind === 'set') {
+      const write = client.fieldSet && client.fieldSet(accessor.alias, accessor.member, false, { owner: accessor.owner });
+      if (!write) return { reason: `${keys.owner}.${keys.method} is an @Accessor for ${accessor.owner}#${accessor.member}, which the client does not answer` };
+      return { call: (self, args) => write(self, (args || [])[0]) };
+    }
+    const read = client.fieldGet && client.fieldGet(accessor.alias, accessor.member, false, { owner: accessor.owner });
+    if (!read) return { reason: `${keys.owner}.${keys.method} is an @Accessor for ${accessor.owner}#${accessor.member}, which the client does not answer` };
+    return { call: self => read(self) };
+  }
   if (own && own.has(keys.owner)) {
     // the jar's own classes are JavaScript objects, so their calls are property lookups
     // emitted methods take the receiver as the first argument (it lands in local 0), so it
@@ -180,7 +201,7 @@ function resolveField(site, { names, client, own }) {
  * Returns `{ $c, unbound, classes }`. `unbound` is a list of named failures, so the loader
  * can refuse a jar by saying which symbol is missing rather than crashing somewhere later.
  */
-function bind(emitted, { names, client, strict = true }) {
+function bind(emitted, { names, client, strict = true, accessors = null }) {
   const unbound = [];
   const bound = {};
   // the jar's own classes are ours: their calls and fields are JavaScript properties
@@ -197,7 +218,7 @@ function bind(emitted, { names, client, strict = true }) {
   };
 
   for (const cls of emitted.classes || [emitted]) {
-    (cls.sites || []).forEach(site => take(site, resolveSite(site, { names, client, own })));
+    (cls.sites || []).forEach(site => take(site, resolveSite(site, { names, client, own, accessors })));
     (cls.fieldSites || []).forEach(site => take(site, resolveField(site, { names, client, own })));
   }
 
