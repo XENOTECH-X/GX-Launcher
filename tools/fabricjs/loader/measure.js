@@ -202,8 +202,14 @@ function main(argv) {
         /* why the busiest one specifically failed: the sentence the binder gave */
         const why = (errs.find(line => line.startsWith(`cannot bind ${member}`)) || '')
           .replace(/^cannot bind [^:]*: /, '').slice(0, 150);
+        /* the raw evidence: is the descriptor's name in the table, and is the class? A "yes" and a
+         * refusal in the same line means the lookup key is spelled differently than assumed. */
+        const md = /[.#]([A-Za-z_$][\w$]*)(\(.*)$/.exec(member);
+        const dotOwner = member.slice(0, member.search(/[A-Za-z_$][\w$]*\(/)).replace(/\/$/, '');
+        const raw = md ? `raw instanceMethods['${md[1]}${md[2]}'] = ${JSON.stringify((names.instanceMethods || {})[`${md[1]}${md[2]}`])}` : '';
+        const cls = dotOwner ? `classes['${dotOwner.replace(/\//g, '.')}'] = ${JSON.stringify((names.classes || {})[dotOwner.replace(/\//g, '.')])}` : '';
         return `${name} ×${n}: ${all.length ? `table has ${all.join(', ')}` : `the table has no ${name}(…) at all`}` +
-          (why ? ` | ${why}` : '');
+          (why ? ` | ${why}` : '') + (raw ? ` | ${raw}` : '') + (cls ? ` | ${cls}` : '');
       });
       if (shape.length) shape.forEach(line => lines.push(`  ${line}`));
       const owners = [...byOwner].sort((a, b) => b[1] - a[1]).slice(0, 8);
