@@ -80,9 +80,19 @@ function main(argv) {
         const name = m[2];
         if (!/^net\.minecraft\.|^com\.mojang\./.test(owner)) return;
         const keys = Object.keys(names[bucket] || {}).filter(k => k.startsWith(name + '('));
-        near.push(keys.length
-          ? `${kind} ${owner}#${name}: the table has ${keys.slice(0, 3).join(', ')}${keys.length > 3 ? `, +${keys.length - 3}` : ''}`
-          : `${kind} ${owner}#${name}: the table has no ${kind} of that name at all`);
+        if (keys.length) {
+          near.push(`${kind} ${owner}#${name}: the table has ${keys.slice(0, 3).join(', ')}${keys.length > 3 ? `, +${keys.length - 3}` : ''}`);
+          return;
+        }
+        /* a getter or a setter the client never calls is inlined away by TeaVM, so there is no
+         * method to call — but the field it reads or writes may still be in the table, and a shim
+         * that reads that field is the difference between "impossible" and "a table entry". */
+        const bare = name.replace(/^(get|set|is)/, '');
+        const field = Object.keys(names.instanceFields || {})
+          .filter(k => k.split(':')[0].toLowerCase() === bare.toLowerCase());
+        near.push(field.length
+          ? `${kind} ${owner}#${name}: no method, but the table has the field ${field.slice(0, 2).join(', ')} — a shim could ${/^set/.test(name) ? 'write' : 'read'} it`
+          : `${kind} ${owner}#${name}: the table has no method or field of that name at all`);
       });
       look(report.unresolved.methods, 'instanceMethods', 'method');
       look(report.unresolved.methods, 'staticMethods', 'static');
