@@ -127,6 +127,41 @@ function callShape(desc, argCount, types) {
 }
 
 /**
+ * `@ModifyArg`: the handler rewrites one argument of the marked call, and nothing else.
+ *
+ * This is the first of the family that a splice *can* honour, because the thing it rewrites is
+ * the call expression itself — the argument is in the text. The handler takes the argument and
+ * returns its replacement, optionally with the instance in front of it; it cannot cancel, so a
+ * `CallbackInfo` in its signature is a contradiction and is refused rather than ignored.
+ */
+function modifyArgShape(desc, index, types) {
+  const params = paramsOf(desc);
+  const ret = desc.slice(desc.lastIndexOf(')') + 1);
+  const values = params.filter(p => p !== CALLBACK_RETURNABLE && p !== CALLBACK_INFO);
+  if (values.length !== params.length) {
+    return { reason: 'a @ModifyArg handler returns the argument it rewrites, so it cannot take a CallbackInfo' };
+  }
+  if (values.length !== 1 && values.length !== 2) {
+    return {
+      reason: `@ModifyArg handler takes ${values.length} values; it needs the argument it rewrites,` +
+        ' and at most the instance in front of it'
+    };
+  }
+  if (!types || !types.args) return { reason: 'the call site does not say what its arguments are' };
+  const at = types.args[index];
+  if (!at) {
+    return {
+      reason: `index ${index} is past the ${types.args.length} argument${types.args.length === 1 ? '' : 's'} of the call`
+    };
+  }
+  const takesSelf = values.length === 2;
+  const argType = takesSelf ? values[1] : values[0];
+  if (argType !== at) return { reason: `handler takes ${argType} and the argument at index ${index} is ${at}` };
+  if (ret !== at) return { reason: `handler returns ${ret} and the argument at index ${index} is ${at}` };
+  return { ok: true, mode: 'modifyArg', index, takesSelf };
+}
+
+/**
  * The values a call site's descriptor says it takes: `(I, Lnet/minecraft/ItemStack;)V` ->
  * `{ self, args: ['I', 'Lnet/minecraft/ItemStack;'] }`. The instance is the call's owner, and a
  * static call has none — the sidecar's call type says which, and the callee carries the owner.
@@ -202,5 +237,5 @@ function returnOf(site) {
 
 module.exports = {
   paramsOf, OPERATION, CALLBACK_INFO, CALLBACK_RETURNABLE, PRIMITIVES, isRef, fills,
-  callShape, typesOf, callbackInfo, defaultOf, returnOf
+  callShape, modifyArgShape, typesOf, callbackInfo, defaultOf, returnOf
 };

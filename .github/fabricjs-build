@@ -18,3 +18,7 @@ now, the way build-client.yml does it. Same recorder, same table.
 Build 5: 2026-12-10 — the standalone is wasm-gc, which never loads the JavaScript backend the
 recorders are patched into. Build the JavaScript target instead (:target_teavm:teavm), and patch
 the compiler jars the Gradle plugin resolves as well as the ones in the tree.
+
+Build 6: 2026-12-10 — the JavaScript target compiles. It compiled with a Gradle *transformed* copy
+of the unpatched teavm-core, so patch every copy under ~/.gradle/caches, refuse to proceed when a
+copy that exists is unpatched, and check all of them before the build rather than one path.

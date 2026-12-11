@@ -200,27 +200,30 @@ check('the synthetic client is well formed', spans.check(clientText).ok === true
 
 const after = contract.contract(modFiles, { spans: spans.fromTsv(sidecarText) });
 
-/* A marked call is necessary and not sufficient. Of the four handlers that name a call, one
- * has a signature the splice can fill — the @WrapOperation on I18n#get — and the rest ask for
- * something a call site does not carry: a local (`GridLayout$RowHelper`, `LocalIntRef`), or
- * an argument that is not the call's own. The count below is the page's verdict, not this
- * test's opinion: contract.js asks page.spliceVerdict() the same question boot() does. */
-check('one handler of the four that name a call can be spliced, and is',
-  after.spliced === 1 && after.mixins.blocked === before.mixins.blocked - 1,
+/* A marked call is necessary and not sufficient. Of the four handlers that name a call, two
+ * have a signature the splice can fill — the @WrapOperation on I18n#get, and a @ModifyArg whose
+ * argument is part of the call expression — and the rest ask for something a call site does not
+ * carry: a local (`GridLayout$RowHelper`, `LocalIntRef`), or a MixinExtras expression. The count
+ * below is the page's verdict, not this test's opinion: contract.js asks
+ * page.spliceVerdict() the same question boot() does. */
+check('two handlers of the four that name a call can be spliced, and are',
+  after.spliced === 2 && after.mixins.blocked === before.mixins.blocked - 2,
   `${after.spliced} spliced, ${after.mixins.blocked} still out of reach`);
-check('and it is the @WrapOperation whose signature fits the call',
-  after.mixins.handlers.filter(h => h.ok && h.splice).map(h => h.method).join(',') === 'modifyModdedVersionString',
+check('and they are the @WrapOperation whose signature fits the call, and the @ModifyArg',
+  after.mixins.handlers.filter(h => h.ok && h.splice).map(h => h.method).sort().join(',') ===
+    ['adjustRealmsHeight', 'modifyModdedVersionString'].join(','),
   after.mixins.handlers.filter(h => h.ok && h.splice).map(h => h.method).join(','));
 check('every handler that named a call still carries the span it was matched to',
   after.mixins.handlers.filter(h => h.span).length === withCallee,
   after.mixins.handlers.filter(h => h.span).length);
-check('splicing rewrites the span of the one that can be spliced',
-  spans.rewrite(clientText, after.mixins.handlers.filter(h => h.ok && h.span).map(h => h.span)).rewritten.length === 1);
+check('splicing rewrites the span of each one that can be spliced',
+  spans.rewrite(clientText, after.mixins.handlers.filter(h => h.ok && h.span).map(h => h.span)).rewritten.length === 2);
 check('the ones that stay out of reach say what did not line up',
   after.mixins.handlers.filter(h => h.splice && !h.splice.ok).every(h => h.splice.why && h.splice.why.length > 20),
   after.mixins.handlers.filter(h => h.splice && !h.splice.ok).map(h => h.splice.why).join(' | '));
-check('nothing that addresses a value rather than a call is spliced',
-  after.mixins.handlers.filter(h => h.ok && h.splice).every(h => h.callee && /WrapOperation|Redirect|Inject/.test(h.injector)),
+check('nothing that addresses something other than a call or one of its arguments is spliced',
+  after.mixins.handlers.filter(h => h.ok && h.splice)
+    .every(h => h.callee && /WrapOperation|Redirect|Inject|ModifyArg/.test(h.injector)),
   after.mixins.handlers.filter(h => h.ok && h.splice).map(h => h.injector).join(','));
 check('the report says so', /by splicing a marked call/.test(contract.render(after)),
   contract.render(after).split('\n').find(l => l.startsWith('mixins:')));

@@ -206,7 +206,7 @@ jobs:
       # patched, because a workspace can carry more than one copy.
       - name: Patch TeaVM so it records names
         run: |
-          mapfile -t JARS < <(find "$PWD/workspace" "$HOME/.gradle/caches/modules-2/files-2.1/org.teavm" -name 'teavm-*.jar' 2>/dev/null)
+          mapfile -t JARS < <(find "$PWD/workspace" "$HOME/.gradle/caches" -name 'teavm-*.jar' 2>/dev/null)
           test ${#JARS[@]} -gt 0 || { echo "no teavm jar"; exit 1; }
           for TEAVM in "${JARS[@]}"; do
             if ! unzip -l "$TEAVM" | grep -q 'codegen/DefaultAliasProvider.class'; then
@@ -229,16 +229,22 @@ jobs:
             jar uf core.jar "${CLASSES[@]}" -C "$GITHUB_WORKSPACE/names/tools" fabricjs/Names.class
             unzip -p core.jar fabricjs/Names.class > /dev/null || { echo "recorder not in the jar"; exit 1; }
             cp core.jar "$TEAVM"
+            echo "${TEAVM#$HOME/}" >> "$RUNNER_TEMP/patched-names.txt"
             cd "$GITHUB_WORKSPACE"
           done
-          echo "patched ${#JARS[@]} teavm-core jar(s)"
+          patched=$(grep -c . "$RUNNER_TEMP/patched-names.txt" 2>/dev/null || echo 0)
+          echo "patched $patched of ${#JARS[@]} teavm jar(s)"
+          [ "$patched" -gt 0 ] || {
+            echo "::error::no teavm jar was patched — every copy was skipped, so the build cannot record anything"
+            exit 1
+          }
 
       # The second recorder answers a different question: not "what is this called" but
       # "where did the call to it end up". Same shape of patch, same jar, two classes:
       # the one that writes a call expression and the one that knows the enclosing method.
       - name: Patch TeaVM so it marks every call
         run: |
-          mapfile -t JARS < <(find "$PWD/workspace" "$HOME/.gradle/caches/modules-2/files-2.1/org.teavm" -name 'teavm-*.jar' 2>/dev/null)
+          mapfile -t JARS < <(find "$PWD/workspace" "$HOME/.gradle/caches" -name 'teavm-*.jar' 2>/dev/null)
           test ${#JARS[@]} -gt 0 || { echo "no teavm jar"; exit 1; }
           for TEAVM in "${JARS[@]}"; do
             if ! unzip -l "$TEAVM" | grep -q 'rendering/StatementRenderer.class'; then
@@ -263,16 +269,22 @@ jobs:
               -C "$GITHUB_WORKSPACE/names/tools" fabricjs/Spans.class
             unzip -p core.jar fabricjs/Spans.class > /dev/null || { echo "span recorder not in the jar"; exit 1; }
             cp core.jar "$TEAVM"
+            echo "${TEAVM#$HOME/}" >> "$RUNNER_TEMP/patched-spans.txt"
             cd "$GITHUB_WORKSPACE"
           done
-          echo "patched ${#JARS[@]} teavm-core jar(s) for spans"
+          patched=$(grep -c . "$RUNNER_TEMP/patched-spans.txt" 2>/dev/null || echo 0)
+          echo "patched $patched of ${#JARS[@]} teavm jar(s) for spans"
+          [ "$patched" -gt 0 ] || {
+            echo "::error::no teavm jar was patched for spans — every copy was skipped"
+            exit 1
+          }
 
-      # The patch loops skip any teavm jar whose shape they do not recognise, which is right for a
-      # jar that will never be used and wrong for the one the build will compile with. The
-      # JavaScript target resolves its compiler from the Gradle cache, so if that copy is not the
-      # patched one the build succeeds and writes no table — after forty minutes. This says so in
-      # fifteen seconds instead.
-      - name: The compiler the build will use is the patched one
+      # Gradle keeps more than one copy of a compiler: the resolved artifact, and any number of
+      # transformed copies under caches/*/transforms. The first attempt patched the tree and the
+      # build compiled with a transformed copy of the unpatched jar — a client with no table and
+      # a step that said "success". So every copy that exists is checked, and the ones that are
+      # missing the recorder are named.
+      - name: Every compiler copy the build could reach carries the recorder
         run: |
           bad=0
           n=0
@@ -282,12 +294,14 @@ jobs:
               bad=$((bad + 1))
               echo "unpatched: ${j#$HOME/}"
             fi
-          done < <(find "$HOME/.gradle/caches/modules-2/files-2.1/org.teavm" -name 'teavm-core-*.jar' 2>/dev/null)
-          echo "cache teavm-core jars: $n, unpatched: $bad"
+          done < <(find "$PWD/workspace" "$HOME/.gradle/caches" -name 'teavm-core-*.jar' 2>/dev/null)
+          echo "teavm-core copies found: $n, unpatched: $bad"
           if [ "$n" -eq 0 ]; then
-            echo "::warning::no teavm-core jar in the Gradle cache — the JavaScript target will have to resolve one at compile time, and it will not be patched"
-          elif [ "$bad" -ne 0 ]; then
-            echo "::error::$bad of $n cached teavm-core jars are unpatched: the build would compile with one of them and record nothing"
+            echo "::error::no teavm-core jar anywhere — this workspace cannot be compiled with a patched compiler"
+            exit 1
+          fi
+          if [ "$bad" -ne 0 ]; then
+            echo "::error::$bad of $n teavm-core copies are unpatched: the build could compile with one of them and record nothing"
             exit 1
           fi
 

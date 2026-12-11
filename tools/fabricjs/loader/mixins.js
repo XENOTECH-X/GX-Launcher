@@ -97,6 +97,8 @@ function classifyMethod(method) {
       found.push({
         injector: name, at: '', ok: false,
         target: methodName(a), callee: calleeOf(a),
+        /* @ModifyArg names the argument it rewrites; the rest of the family does not */
+        index: a.values && a.values.index !== undefined ? Number(a.values.index) : undefined,
         why: 'rewrites a call site inside a compiled method'
       });
     }

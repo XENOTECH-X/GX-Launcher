@@ -160,6 +160,84 @@ check('the splice names the hook', /\$fj\(1,/.test(booted.html), (booted.html.ma
     `${booted.hook.hits(1)}/${booted.hook.hits(2)}`);
 }
 
+/* ---------------- @ModifyArg: an argument is in the expression, so it can be rewritten ---------------- */
+
+{
+  /*   @Mixin(demo.Counter.class)
+   *   class DemoMixin {
+   *     @ModifyArg(method = "tick", at = @At(value = "INVOKE", target = "Ldemo/Counter;add(II)V"), index = 0)
+   *     int bumpFirst(int a) { return a + 1; }
+   *   }
+   */
+  const bump = new Assembler({ maxLocals: 2, maxStack: 2 });
+  bump.iload(1); bump.iconst(1); bump.iadd(); bump.returnInt();
+
+  const modify = (index) => ({
+    type: 'org/spongepowered/asm/mixin/injection/ModifyArg',
+    values: {
+      method: 'tick',
+      index,
+      at: { annotation: { type: AT, values: { value: 'INVOKE', target: 'Ldemo/Counter;add(II)V' } } }
+    }
+  });
+
+  const mixin = classFile({
+    name: 'demo/mixin/DemoMixin',
+    annotations: [{ type: MIXIN, values: { value: [{ class: 'Ldemo/Counter;' }] } }],
+    methods: [{
+      name: 'bumpFirst', desc: '(I)I', code: bump, access: ACCESS.PUBLIC,
+      annotations: [modify(0)]
+    }]
+  });
+
+  const out = page.boot({ html: clientHtml, spans: sidecar, names: { classes: {} }, mods: [wrap(mixin)] });
+  check('an @ModifyArg on a marked call is installed rather than refused',
+    out.installed.length === 1 && out.installed[0].mode === 'modifyArg',
+    `${out.installed.length} installed, ${(out.refused[0] || {}).reason || 'nothing refused'}`);
+  check('and its own site is the one spliced', out.spliced.join(',') === '1', out.spliced.join(','));
+
+  const context = vm.createContext({ window: {} });
+  context.$fj = out.hook.$fj;
+  context.window.$fj = out.hook.$fj;
+  const js = /<script[^>]*>([\s\S]*)<\/script>/.exec(out.html)[1];
+  let threw = null;
+  try { vm.runInContext(js, context); } catch (e) { threw = e.stack || e.message; }
+  check('the spliced client with an argument rewritten runs', threw === null, threw && String(threw).slice(0, 120));
+  check('the callee received the rewritten argument', context.window.first === 4, context.window.first);
+  check('and it still ran: the rewrite changes an argument, not whether the call happens',
+    context.window.calls.join(',') === 'add,sub', context.window.calls.join(','));
+  check('a call with no handler still goes straight through', context.window.second === 4, context.window.second);
+
+  /* an index the call does not have is a refusal with the number in it, not a silent no-op */
+  const past = classFile({
+    name: 'demo/mixin/DemoMixin',
+    annotations: [{ type: MIXIN, values: { value: [{ class: 'Ldemo/Counter;' }] } }],
+    methods: [{
+      name: 'bumpFirst', desc: '(I)I', code: bump, access: ACCESS.PUBLIC,
+      annotations: [modify(7)]
+    }]
+  });
+  const bad = page.boot({ html: clientHtml, spans: sidecar, names: { classes: {} }, mods: [wrap(past)] });
+  check('an index past the end of the call is refused by index',
+    bad.installed.length === 0 && bad.refused.some(r => /index 7 is past the 2 arguments of the call/.test(r.reason)),
+    (bad.refused[0] || {}).reason);
+
+  /* the handler has to take the argument it claims to rewrite */
+  const wrong = classFile({
+    name: 'demo/mixin/DemoMixin',
+    annotations: [{ type: MIXIN, values: { value: [{ class: 'Ldemo/Counter;' }] } }],
+    methods: [{
+      name: 'bumpFirst', desc: '(J)I', code: bump, access: ACCESS.PUBLIC,
+      annotations: [modify(0)]
+    }]
+  });
+  const mismatched = page.boot({ html: clientHtml, spans: sidecar, names: { classes: {} }, mods: [wrap(wrong)] });
+  check('a handler whose parameter is not the argument type is refused by type',
+    mismatched.installed.length === 0 &&
+      mismatched.refused.some(r => /handler takes J and the argument at index 0 is I/.test(r.reason)),
+    (mismatched.refused[0] || {}).reason);
+}
+
 /* ---------------- what is refused, and why ---------------- */
 
 {

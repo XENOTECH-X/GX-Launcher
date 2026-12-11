@@ -28,7 +28,7 @@ const patches = require('./patches');
 const shape = require('./shape');
 const {
   paramsOf, OPERATION, CALLBACK_INFO, CALLBACK_RETURNABLE, fills,
-  callShape, typesOf, callbackInfo, defaultOf, returnOf
+  callShape, modifyArgShape, typesOf, callbackInfo, defaultOf, returnOf
 } = shape;
 
 const SPLICEABLE = new Set(['WrapOperation', 'Redirect', 'Inject']);
@@ -61,6 +61,20 @@ function spliceHandler(shape, body, site) {
     };
   }
 
+  if (shape.mode === 'modifyArg') {
+    /* the argument is in the call expression, so it is rewritten there: everything else about
+     * the call is untouched — the receiver, the other arguments, and the value it returns */
+    return (operation, receiver, ...args) => {
+      const changed = args.slice();
+      /* the handler's own `this` is filled with the call's receiver, exactly as an @Inject's
+       * first value is: either way the handler is a method of the mixin, and a spliced call has
+       * no mixin object to hand it. What it asked to see comes after. */
+      const values = shape.takesSelf ? [receiver, receiver, args[shape.index]] : [receiver, args[shape.index]];
+      changed[shape.index] = body(...values);
+      return operation.call(...changed);
+    };
+  }
+
   return (operation, receiver, ...args) => {
     const values = pick([receiver, ...args]);
     if (shape.wantsOperation) return body(...values, operation);
@@ -84,6 +98,22 @@ function spliceVerdict(handler, site, shapeOverride) {
   }
   if (handler.injector === 'Overwrite') {
     return { ok: false, why: '@Overwrite replaces the whole method, and method bodies are not spliced' };
+  }
+  if (handler.injector === 'ModifyArg') {
+    /* the argument is part of the call expression, so this is one of the few members of the
+     * family a splice can honour instead of refusing */
+    if (!handler.callee) {
+      const at = handler.at && handler.at !== '*' ? `its injection point is ${handler.at} and names no call` : 'it names no call';
+      return { ok: false, why: `${at}, so there is no marked call to rewrite an argument of` };
+    }
+    if (!site) return { ok: false, why: `no marked call matches ${handler.callee}` };
+    const index = handler.index === undefined ? 0 : Number(handler.index);
+    if (!Number.isInteger(index) || index < 0) {
+      return { ok: false, why: `index ${handler.index} is not an argument position` };
+    }
+    const argShape = modifyArgShape(handler.desc, index, typesOf(site));
+    if (argShape.reason) return { ok: false, why: argShape.reason };
+    return { ok: true, mode: 'modifyArg', shape: argShape, why: `call site ${site.id} is spliced (argument ${index})` };
   }
   if (!SPLICEABLE.has(handler.injector)) {
     return { ok: false, why: `@${handler.injector} rewrites something other than the call itself` };

@@ -170,26 +170,29 @@ const booted = page.boot({
 
 check('the mod loads', booted.mods.length === 1 && !booted.refused.some(r => /not in the name table/.test(r.reason)),
   booted.refused[0] && booted.refused[0].reason);
-/* Only one of this jar's four call-site handlers has a shape the loader can feed: the rest
- * take a CallbackInfo, or capture a local from the enclosing method, and a spliced call has
- * the receiver and the arguments — nothing else. Refusing them by name is the honest answer,
- * and it is what happens below. */
-check('the handler whose signature matches the call is installed',
-  booted.installed.length === 1 && /modifyModdedVersionString/.test(JSON.stringify(booted.installed)),
+/* Two of this jar's call-site handlers have a shape a splice can feed: the @WrapOperation that
+ * replaces the call, and a @ModifyArg that rewrites one of its arguments — an argument is in the
+ * call expression, so it can be rewritten there. The rest take a CallbackInfo, or capture a
+ * local from the enclosing method, and a spliced call has the receiver and the arguments —
+ * nothing else. Refusing those by name is the honest answer, and it is what happens below. */
+check('the handlers whose signatures match the call are installed',
+  booted.installed.length === 2 &&
+    /modifyModdedVersionString/.test(JSON.stringify(booted.installed)) &&
+    /ModifyArg/.test(JSON.stringify(booted.installed)),
   JSON.stringify(booted.installed.map(i => `${i.mixin}:${i.injector}`)));
 check('a handler that wants a local from the enclosing method is refused, by shape',
   booted.refused.some(r => /handler asks for .+ and the call offers .+/.test(r.reason)),
   booted.refused.map(r => r.reason).find(r => /asks for/.test(r)));
-check('an injector that rewrites something other than the call is refused by name',
-  booted.refused.some(r => /@ModifyArg rewrites something other than the call/.test(r.reason)),
-  booted.refused.map(r => r.reason).find(r => /ModifyArg/.test(r)));
+check('the @ModifyArg is installed as one, so the report can say an argument is rewritten',
+  booted.installed.some(i => i.mode === 'modifyArg' && i.injector === 'ModifyArg'),
+  booted.installed.map(i => `${i.injector}:${i.mode}`).join(' '));
 check('a handler whose injection point is neither a call nor HEAD/RETURN is refused, and says so',
   booted.refused.some(r => /injects at MIXINEXTRAS:EXPRESSION, which is not HEAD or RETURN/.test(r.reason)),
   booted.refused.map(r => r.reason).find(r => /EXPRESSION/.test(r)));
 check('nothing of this jar needs a method hook, so none is pending',
   booted.pending.length === 0, JSON.stringify(booted.pending));
 check('the mode is recorded, so a report can say how a site is hooked',
-  booted.installed.every(i => i.mode === 'wrap' || i.mode === 'inject'),
+  booted.installed.every(i => ['wrap', 'inject', 'modifyArg'].includes(i.mode)),
   booted.installed.map(i => i.mode).join(','));
 check('and the client text is spliced for exactly what was installed',
   booted.spliced.length === booted.installed.length && /\$fj\(/.test(booted.html), booted.spliced.join(','));
