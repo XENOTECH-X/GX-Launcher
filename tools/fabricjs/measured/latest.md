@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T10:47:59Z
+against `fabricjs-15` on 2026-12-11T11:07:59Z
 
 # measured against this build
 
@@ -88,6 +88,78 @@ near misses (what the table has under the same name):
   static net.minecraft.util.FoodStats#func_75116_a: the table has no method or field of that name at all
   static net.minecraft.util.FoodStats#func_75119_b: the table has no method or field of that name at all
   static net.minecraft.util.math.MathHelper#func_76143_f: the table has no method or field of that name at all
+
+source-derived: 0 of 70 unresolved client methods have a body the game source decides outright
+  no body   net.minecraft.client.Minecraft#func_110434_K()Lnet/minecraft/client/renderer/texture/TextureManager;
+  no body   net.minecraft.client.Minecraft#func_152344_a(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;
+  no body   net.minecraft.client.Minecraft#func_71410_x()Lnet/minecraft/client/Minecraft;
+  no body   net.minecraft.client.entity.EntityPlayerSP#func_70644_a(Lnet/minecraft/potion/Potion;)Z
+  no body   net.minecraft.client.entity.EntityPlayerSP#func_71024_bL()Lnet/minecraft/util/FoodStats;
+  no body   net.minecraft.client.gui.FontRenderer#func_175063_a(Ljava/lang/String;FFI)I
+  no body   net.minecraft.client.gui.FontRenderer#func_78256_a(Ljava/lang/String;)I
+  no body   net.minecraft.client.gui.Gui#func_73734_a(IIIII)V
+  no body   net.minecraft.client.gui.GuiIngame#func_73729_b(IIIIII)V
+  no body   net.minecraft.client.gui.GuiScreen#func_73729_b(IIIIII)V
+  no body   net.minecraft.client.gui.ScaledResolution#func_78326_a()I
+  no body   net.minecraft.client.gui.ScaledResolution#func_78328_b()I
+  no body   net.minecraft.client.renderer.GlStateManager#func_179084_k()V
+  no body   net.minecraft.client.renderer.GlStateManager#func_179094_E()V
+  no body   net.minecraft.client.renderer.GlStateManager#func_179097_i()V
+  no body   net.minecraft.client.renderer.GlStateManager#func_179101_C()V
+  no body   net.minecraft.client.renderer.GlStateManager#func_179112_b(II)V
+  no body   net.minecraft.client.renderer.GlStateManager#func_179121_F()V
+  no body   net.minecraft.client.renderer.GlStateManager#func_179131_c(FFFF)V
+  no body   net.minecraft.client.renderer.GlStateManager#func_179140_f()V
+  no body   net.minecraft.client.renderer.GlStateManager#func_179147_l()V
+  no body   net.minecraft.client.renderer.GlStateManager#func_179152_a(FFF)V
+  no body   net.minecraft.client.renderer.RenderHelper#func_74518_a()V
+  no body   net.minecraft.client.renderer.texture.TextureManager#func_110577_a(Lnet/minecraft/util/ResourceLocation;)V
+  no body   net.minecraft.entity.player.EntityPlayer#func_110124_au()Ljava/util/UUID;
+  no body   net.minecraft.entity.player.EntityPlayer#func_184592_cb()Lnet/minecraft/item/ItemStack;
+  no body   net.minecraft.entity.player.EntityPlayer#func_184614_ca()Lnet/minecraft/item/ItemStack;
+  no body   net.minecraft.entity.player.EntityPlayer#func_71024_bL()Lnet/minecraft/util/FoodStats;
+  no body   net.minecraft.entity.player.EntityPlayerMP#func_110124_au()Ljava/util/UUID;
+  no body   net.minecraft.entity.player.EntityPlayerMP#func_71024_bL()Lnet/minecraft/util/FoodStats;
+  no body   net.minecraft.item.ItemFood#func_150905_g(Lnet/minecraft/item/ItemStack;)I
+  no body   net.minecraft.item.ItemFood#func_150906_h(Lnet/minecraft/item/ItemStack;)F
+  no body   net.minecraft.item.ItemStack#func_190926_b()Z
+  no body   net.minecraft.item.ItemStack#func_77973_b()Lnet/minecraft/item/Item;
+  no body   net.minecraft.util.FoodStats#func_75115_e()F
+  no body   net.minecraft.util.FoodStats#func_75116_a()I
+  no body   net.minecraft.util.FoodStats#func_75119_b(F)V
+  no body   net.minecraft.util.math.MathHelper#func_76143_f(D)I
+  no body   net.minecraftforge.client.event.RenderGameOverlayEvent$Post#getResolution()Lnet/minecraft/client/gui/ScaledResolution;
+  no body   net.minecraftforge.client.event.RenderGameOverlayEvent$Post#getType()Lnet/minecraftforge/client/event/RenderGameOverlayEvent$ElementType;
+  no body   net.minecraftforge.client.event.RenderGameOverlayEvent$Post#isCanceled()Z
+  no body   net.minecraftforge.client.event.RenderGameOverlayEvent$Pre#getResolution()Lnet/minecraft/client/gui/ScaledResolution;
+  no body   net.minecraftforge.client.event.RenderGameOverlayEvent$Pre#getType()Lnet/minecraftforge/client/event/RenderGameOverlayEvent$ElementType;
+  no body   net.minecraftforge.client.event.RenderGameOverlayEvent$Pre#isCanceled()Z
+  no body   net.minecraftforge.client.event.RenderGameOverlayEvent$Text#getLeft()Ljava/util/ArrayList;
+  no body   net.minecraftforge.client.event.RenderGameOverlayEvent$Text#getType()Lnet/minecraftforge/client/event/RenderGameOverlayEvent$ElementType;
+  no body   net.minecraftforge.client.event.RenderTooltipEvent$PostText#getStack()Lnet/minecraft/item/ItemStack;
+  no body   net.minecraftforge.common.config.ConfigCategory#setComment(Ljava/lang/String;)V
+  no body   net.minecraftforge.common.config.ConfigElement#<init>(Lnet/minecraftforge/common/config/ConfigCategory;)V
+  no body   net.minecraftforge.common.config.ConfigElement#getChildElements()Ljava/util/List;
+  no body   net.minecraftforge.common.config.Configuration#get(Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)Lnet/minecraftforge/common/config/Property;
+  no body   net.minecraftforge.common.config.Configuration#getCategory(Ljava/lang/String;)Lnet/minecraftforge/common/config/ConfigCategory;
+  no body   net.minecraftforge.common.config.Configuration#hasChanged()Z
+  no body   net.minecraftforge.common.config.Property#getBoolean(Z)Z
+  no body   net.minecraftforge.event.entity.living.LivingEvent$LivingUpdateEvent#getEntity()Lnet/minecraft/entity/Entity;
+  no body   net.minecraftforge.fml.client.FMLClientHandler#getClientPlayerEntity()Lnet/minecraft/client/entity/EntityPlayerSP;
+  no body   net.minecraftforge.fml.client.FMLClientHandler#instance()Lnet/minecraftforge/fml/client/FMLClientHandler;
+  no body   net.minecraftforge.fml.client.config.GuiConfig#<init>(Lnet/minecraft/client/gui/GuiScreen;Ljava/util/List;Ljava/lang/String;ZZLjava/lang/String;)V
+  no body   net.minecraftforge.fml.client.config.GuiConfig#getAbridgedConfigPath(Ljava/lang/String;)Ljava/lang/String;
+  no body   net.minecraftforge.fml.client.event.ConfigChangedEvent$OnConfigChangedEvent#getModID()Ljava/lang/String;
+  no body   net.minecraftforge.fml.common.Loader#isModLoaded(Ljava/lang/String;)Z
+  no body   net.minecraftforge.fml.common.event.FMLInitializationEvent#getSide()Lnet/minecraftforge/fml/relauncher/Side;
+  no body   net.minecraftforge.fml.common.event.FMLPreInitializationEvent#getSuggestedConfigurationFile()Ljava/io/File;
+  no body   net.minecraftforge.fml.common.network.NetworkRegistry#newSimpleChannel(Ljava/lang/String;)Lnet/minecraftforge/fml/common/network/simpleimpl/SimpleNetworkWrapper;
+  no body   net.minecraftforge.fml.common.network.simpleimpl.MessageContext#getServerHandler()Lnet/minecraft/network/NetHandlerPlayServer;
+  no body   net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper#registerMessage(Ljava/lang/Class;Ljava/lang/Class;ILnet/minecraftforge/fml/relauncher/Side;)V
+  no body   net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper#sendTo(Lnet/minecraftforge/fml/common/network/simpleimpl/IMessage;Lnet/minecraft/entity/player/EntityPlayerMP;)V
+  no body   net.minecraftforge.fml.relauncher.ReflectionHelper#findField(Ljava/lang/Class;[Ljava/lang/String;)Ljava/lang/reflect/Field;
+  no body   org.apache.logging.log4j.LogManager#getLogger(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;
+  no body   org.lwjgl.input.Keyboard#isKeyDown(I)Z
 
 ## appleskin-fabric-mc26.2-3.0.10.jar
 appleskin "AppleSkin" 3.0.10+mc26.2  [*]
@@ -186,6 +258,31 @@ near misses (what the table has under the same name):
   static net.minecraft.world.item.component.Consumable#onConsumeEffects: no method, but the table has the field onConsumeEffects — a shim could read it
   static net.minecraft.world.item.component.TooltipDisplay#hideTooltip: no method, but the table has the field hideTooltip — a shim could read it
   static net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect#effects: no method, but the table has the field effects — a shim could read it
+
+source-derived: 12 of 23 unresolved client methods have a body the game source decides outright
+  answered  net.minecraft.client.gui.GuiGraphicsExtractor#blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V — call blit/13
+  answered  net.minecraft.client.gui.Hud#getGuiTicks()I — read Hud#tickCount
+  answered  net.minecraft.client.player.LocalPlayer#getFoodData()Lnet/minecraft/world/food/FoodData; — read Player#foodData
+  answered  net.minecraft.server.level.ServerPlayer#getFoodData()Lnet/minecraft/world/food/FoodData; — read Player#foodData
+  answered  net.minecraft.world.effect.MobEffectInstance#getEffect()Lnet/minecraft/core/Holder; — read MobEffectInstance#effect
+  answered  net.minecraft.world.food.FoodData#setSaturation(F)V — write saturationLevel
+  answered  net.minecraft.world.food.FoodProperties#canAlwaysEat()Z — read FoodProperties#canAlwaysEat
+  answered  net.minecraft.world.food.FoodProperties#nutrition()I — read FoodProperties#nutrition
+  answered  net.minecraft.world.food.FoodProperties#saturation()F — read FoodProperties#saturation
+  answered  net.minecraft.world.item.component.Consumable#onConsumeEffects()Ljava/util/List; — read Consumable#onConsumeEffects
+  answered  net.minecraft.world.item.component.TooltipDisplay#hideTooltip()Z — read TooltipDisplay#hideTooltip
+  answered  net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect#effects()Ljava/util/List; — read ApplyStatusEffectsConsumeEffect#effects
+  no body   com.mrcrayfish.configured.api.ActionResult#fail(Lnet/minecraft/network/chat/Component;)Lcom/mrcrayfish/configured/api/ActionResult;
+  no body   com.mrcrayfish.configured.api.ActionResult#success()Lcom/mrcrayfish/configured/api/ActionResult;
+  no body   com.mrcrayfish.configured.api.ModContext#modId()Ljava/lang/String;
+  no body   me.shedaniel.autoconfig.AutoConfig#register(Ljava/lang/Class;Lme/shedaniel/autoconfig/serializer/ConfigSerializer$Factory;)Lme/shedaniel/autoconfig/ConfigHolder;
+  no body   me.shedaniel.autoconfig.AutoConfigClient#getConfigScreen(Ljava/lang/Class;Lnet/minecraft/client/gui/screens/Screen;)Ljava/util/function/Supplier;
+  no body   net.minecraft.client.gui.components.debug.DebugScreenEntries#register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;
+  no body   net.minecraft.network.chat.Component#nullToEmpty(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;
+  no body   net.minecraft.network.protocol.common.custom.CustomPacketPayload#codec(Lnet/minecraft/network/codec/StreamMemberEncoder;Lnet/minecraft/network/codec/StreamDecoder;)Lnet/minecraft/network/codec/StreamCodec;
+  no body   net.minecraft.util.StringDecomposer#iterateFormatted(Lnet/minecraft/network/chat/FormattedText;Lnet/minecraft/network/chat/Style;Lnet/minecraft/util/FormattedCharSink;)Z
+  no body   org.apache.logging.log4j.LogManager#getLogger()Lorg/apache/logging/log4j/Logger;
+  no body   org.joml.Matrix3x2fStack#translate(FF)Lorg/joml/Matrix3x2f;
 
 ## fabric-api-0.161.0+26.2.jar
 fabric-api "Fabric API" 0.161.0+26.2  [*]
@@ -320,6 +417,33 @@ near misses (what the table has under the same name):
   static net.minecraft.world.level.biome.Biome#getBaseTemperature: the table has no method or field of that name at all
   static net.minecraft.world.level.material.MapColor#calculateARGBColor: the table has no method or field of that name at all
   static net.minecraft.world.phys.shapes.VoxelShape#min: no method, but the table has the field min — a shim could read it
+
+source-derived: 4 of 25 unresolved client methods have a body the game source decides outright
+  answered  net.minecraft.client.Camera#isInitialized()Z — read Camera#initialized
+  answered  net.minecraft.client.CameraType#isFirstPerson()Z — read CameraType#firstPerson
+  answered  net.minecraft.client.Options#getCameraType()Lnet/minecraft/client/CameraType; — read Options#cameraType
+  answered  net.minecraft.core.Direction#getAxisDirection()Lnet/minecraft/core/Direction$AxisDirection; — read Direction#axisDirection
+  no body   com.google.gson.Gson#toJson(Ljava/lang/Object;Ljava/lang/Appendable;)V
+  no body   com.mojang.blaze3d.pipeline.RenderPipeline$Builder#withLocation(Lnet/minecraft/resources/Identifier;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;
+  no body   com.mojang.blaze3d.platform.NativeImage#format()Lcom/mojang/blaze3d/platform/NativeImage$Format;
+  no body   net.irisshaders.iris.api.v0.IrisApi#getInstance()Lnet/irisshaders/iris/api/v0/IrisApi;
+  no body   net.minecraft.client.Camera#rotation()Lorg/joml/Quaternionf;
+  no body   net.minecraft.client.Options#fov()Lnet/minecraft/client/OptionInstance;
+  no body   net.minecraft.client.Options#fovEffectScale()Lnet/minecraft/client/OptionInstance;
+  no body   net.minecraft.client.gui.components.debug.DebugScreenEntries#register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/gui/components/debug/DebugScreenEntry;)Lnet/minecraft/resources/Identifier;
+  no body   net.minecraft.client.gui.layouts.GridLayout#columnSpacing(I)Lnet/minecraft/client/gui/layouts/GridLayout;
+  no body   net.minecraft.client.resources.metadata.animation.AnimationMetadataSection#calculateFrameSize(II)Lnet/minecraft/client/resources/metadata/animation/FrameSize;
+  no body   net.minecraft.core.Direction#step()Lorg/joml/Vector3f;
+  no body   net.minecraft.world.entity.Display$BlockDisplay#setId(I)V
+  no body   net.minecraft.world.level.biome.Biome#getBaseTemperature()F
+  no body   net.minecraft.world.level.material.MapColor#calculateARGBColor(Lnet/minecraft/world/level/material/MapColor$Brightness;)I
+  no body   net.minecraft.world.phys.shapes.VoxelShape#min(Lnet/minecraft/core/Direction$Axis;DD)D
+  no body   org.joml.AxisAngle4f#<init>(FLorg/joml/Vector3fc;)V
+  no body   org.joml.Math#acos(F)F
+  no body   org.joml.Quaternionf#<init>(Lorg/joml/AxisAngle4d;)V
+  no body   org.joml.Quaternionf#<init>(Lorg/joml/AxisAngle4f;)V
+  no body   org.joml.Quaternionf#<init>(Lorg/joml/Quaternionfc;)V
+  no body   org.joml.Vector3f#z()F
 accessors: 11 mapped, 3 refused
   refused  access.DisplayAccessor#callSetTransformation(Lcom/mojang/math/Transformation;)V — the name table has no net.minecraft.world.entity.Display#setTransformation(Lcom/mojang/math/Transformation;)V, so the invoker has nothing to call
   refused  access.DisplayAccessor#callSetTransformationInterpolationDuration(I)V — the name table has no net.minecraft.world.entity.Display#setTransformationInterpolationDuration(I)V, so the invoker has nothing to call
@@ -559,6 +683,194 @@ near misses (what the table has under the same name):
   static net.minecraft.world.gen.feature.WorldGenerator#func_180709_b: the table has no method or field of that name at all
   static net.minecraft.world.storage.WorldInfo#func_76065_j: the table has no method or field of that name at all
 
+source-derived: 0 of 186 unresolved client methods have a body the game source decides outright
+  no body   com.google.common.base.Functions#compose(Lcom/google/common/base/Function;Lcom/google/common/base/Function;)Lcom/google/common/base/Function;
+  no body   com.google.common.base.Joiner#join([Ljava/lang/Object;)Ljava/lang/String;
+  no body   com.google.common.base.Optional#absent()Lcom/google/common/base/Optional;
+  no body   com.google.common.base.Optional#of(Ljava/lang/Object;)Lcom/google/common/base/Optional;
+  no body   com.google.common.base.Throwables#propagate(Ljava/lang/Throwable;)Ljava/lang/RuntimeException;
+  no body   com.google.common.base.Throwables#propagateIfPossible(Ljava/lang/Throwable;Ljava/lang/Class;)V
+  no body   com.google.common.base.Throwables#propagateIfPossible(Ljava/lang/Throwable;Ljava/lang/Class;Ljava/lang/Class;)V
+  no body   com.google.common.collect.Iterators#concat(Ljava/util/Iterator;Ljava/util/Iterator;)Ljava/util/Iterator;
+  no body   com.google.common.collect.Iterators#concat([Ljava/util/Iterator;)Ljava/util/Iterator;
+  no body   com.google.common.collect.Multimaps#newSetMultimap(Ljava/util/Map;Lcom/google/common/base/Supplier;)Lcom/google/common/collect/SetMultimap;
+  no body   com.google.common.io.Files#createTempDir()Ljava/io/File;
+  no body   com.google.common.io.Resources#toString(Ljava/net/URL;Ljava/nio/charset/Charset;)Ljava/lang/String;
+  no body   com.google.common.primitives.Chars#asList([C)Ljava/util/List;
+  no body   com.google.common.util.concurrent.MoreExecutors#listeningDecorator(Ljava/util/concurrent/ExecutorService;)Lcom/google/common/util/concurrent/ListeningExecutorService;
+  no body   com.google.gson.Gson#fromJson(Ljava/lang/String;Ljava/lang/reflect/Type;)Ljava/lang/Object;
+  no body   com.google.gson.Gson#toJson(Ljava/lang/Object;Ljava/lang/Appendable;)V
+  no body   de.schlichtherle.util.zip.ZipFile#getEntry(Ljava/lang/String;)Lde/schlichtherle/util/zip/ZipEntry;
+  no body   de.schlichtherle.util.zip.ZipFile#getInputStream(Lde/schlichtherle/util/zip/ZipEntry;)Ljava/io/InputStream;
+  no body   io.netty.buffer.ByteBuf#toString(Ljava/nio/charset/Charset;)Ljava/lang/String;
+  no body   io.netty.buffer.Unpooled#copiedBuffer([B)Lio/netty/buffer/ByteBuf;
+  no body   net.minecraft.block.Block#func_149682_b(Lnet/minecraft/block/Block;)I
+  no body   net.minecraft.block.Block#func_149684_b(Ljava/lang/String;)Lnet/minecraft/block/Block;
+  no body   net.minecraft.block.Block#func_149729_e(I)Lnet/minecraft/block/Block;
+  no body   net.minecraft.block.Block#func_176201_c(Lnet/minecraft/block/state/IBlockState;)I
+  no body   net.minecraft.block.Block#func_176203_a(I)Lnet/minecraft/block/state/IBlockState;
+  no body   net.minecraft.block.Block#func_176223_P()Lnet/minecraft/block/state/IBlockState;
+  no body   net.minecraft.block.BlockLeaves#func_176223_P()Lnet/minecraft/block/state/IBlockState;
+  no body   net.minecraft.client.Minecraft#func_71410_x()Lnet/minecraft/client/Minecraft;
+  no body   net.minecraft.client.entity.EntityPlayerSP#func_71053_j()V
+  no body   net.minecraft.client.entity.EntityPlayerSP#openGui(Ljava/lang/Object;ILnet/minecraft/world/World;III)V
+  no body   net.minecraft.client.gui.GuiButton#<init>(IIIIILjava/lang/String;)V
+  no body   net.minecraft.client.gui.GuiScreen#func_73863_a(IIF)V
+  no body   net.minecraft.client.renderer.texture.TextureManager#func_110577_a(Lnet/minecraft/util/ResourceLocation;)V
+  no body   net.minecraft.client.settings.KeyBinding#func_151468_f()Z
+  no body   net.minecraft.command.CommandBase#compareTo(Lnet/minecraft/command/ICommand;)I
+  no body   net.minecraft.command.ServerCommandManager#func_71560_a(Lnet/minecraft/command/ICommand;)Lnet/minecraft/command/ICommand;
+  no body   net.minecraft.enchantment.Enchantment#func_185262_c(I)Lnet/minecraft/enchantment/Enchantment;
+  no body   net.minecraft.entity.Entity#func_189511_e(Lnet/minecraft/nbt/NBTTagCompound;)Lnet/minecraft/nbt/NBTTagCompound;
+  no body   net.minecraft.entity.Entity#func_70012_b(DDDFF)V
+  no body   net.minecraft.entity.Entity#func_70020_e(Lnet/minecraft/nbt/NBTTagCompound;)V
+  no body   net.minecraft.entity.Entity#func_70106_y()V
+  no body   net.minecraft.entity.EntityList#func_180125_b(Lnet/minecraft/util/ResourceLocation;)Z
+  no body   net.minecraft.entity.EntityList#func_188429_b(Lnet/minecraft/util/ResourceLocation;Lnet/minecraft/world/World;)Lnet/minecraft/entity/Entity;
+  no body   net.minecraft.entity.EntityList#func_75621_b(Lnet/minecraft/entity/Entity;)Ljava/lang/String;
+  no body   net.minecraft.entity.EntityLiving#func_145818_k_()Z
+  no body   net.minecraft.entity.item.EntityItem#<init>(Lnet/minecraft/world/World;DDDLnet/minecraft/item/ItemStack;)V
+  no body   net.minecraft.entity.item.EntityItem#func_174867_a(I)V
+  no body   net.minecraft.entity.passive.EntityTameable#func_70909_n()Z
+  no body   net.minecraft.entity.player.EntityPlayerMP#func_110124_au()Ljava/util/UUID;
+  no body   net.minecraft.entity.player.EntityPlayerMP#func_145747_a(Lnet/minecraft/util/text/ITextComponent;)V
+  no body   net.minecraft.entity.player.EntityPlayerMP#func_146103_bH()Lcom/mojang/authlib/GameProfile;
+  no body   net.minecraft.entity.player.EntityPlayerMP#func_184586_b(Lnet/minecraft/util/EnumHand;)Lnet/minecraft/item/ItemStack;
+  no body   net.minecraft.entity.player.EntityPlayerMP#func_70005_c_()Ljava/lang/String;
+  no body   net.minecraft.entity.player.InventoryPlayer#func_70441_a(Lnet/minecraft/item/ItemStack;)Z
+  no body   net.minecraft.item.Item#func_150891_b(Lnet/minecraft/item/Item;)I
+  no body   net.minecraft.item.Item#func_150899_d(I)Lnet/minecraft/item/Item;
+  no body   net.minecraft.item.Item#func_77658_a()Ljava/lang/String;
+  no body   net.minecraft.item.ItemStack#<init>(Lnet/minecraft/item/Item;II)V
+  no body   net.minecraft.item.ItemStack#func_179546_a(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumHand;Lnet/minecraft/util/EnumFacing;FFF)Lnet/minecraft/util/EnumActionResult;
+  no body   net.minecraft.item.ItemStack#func_77966_a(Lnet/minecraft/enchantment/Enchantment;I)V
+  no body   net.minecraft.item.ItemStack#func_77973_b()Lnet/minecraft/item/Item;
+  no body   net.minecraft.nbt.NBTTagByte#func_150290_f()B
+  no body   net.minecraft.nbt.NBTTagByteArray#func_150292_c()[B
+  no body   net.minecraft.nbt.NBTTagCompound#func_150296_c()Ljava/util/Set;
+  no body   net.minecraft.nbt.NBTTagCompound#func_74778_a(Ljava/lang/String;Ljava/lang/String;)V
+  no body   net.minecraft.nbt.NBTTagCompound#func_74781_a(Ljava/lang/String;)Lnet/minecraft/nbt/NBTBase;
+  no body   net.minecraft.nbt.NBTTagCompound#func_74782_a(Ljava/lang/String;Lnet/minecraft/nbt/NBTBase;)V
+  no body   net.minecraft.nbt.NBTTagCompound#func_82580_o(Ljava/lang/String;)V
+  no body   net.minecraft.nbt.NBTTagDouble#func_150286_g()D
+  no body   net.minecraft.nbt.NBTTagFloat#func_150288_h()F
+  no body   net.minecraft.nbt.NBTTagInt#func_150287_d()I
+  no body   net.minecraft.nbt.NBTTagIntArray#func_150302_c()[I
+  no body   net.minecraft.nbt.NBTTagList#func_74737_b()Lnet/minecraft/nbt/NBTTagList;
+  no body   net.minecraft.nbt.NBTTagList#func_74742_a(Lnet/minecraft/nbt/NBTBase;)V
+  no body   net.minecraft.nbt.NBTTagList#func_74744_a(I)Lnet/minecraft/nbt/NBTBase;
+  no body   net.minecraft.nbt.NBTTagList#func_74745_c()I
+  no body   net.minecraft.nbt.NBTTagLong#func_150291_c()J
+  no body   net.minecraft.nbt.NBTTagShort#func_150289_e()S
+  no body   net.minecraft.nbt.NBTTagString#func_150285_a_()Ljava/lang/String;
+  no body   net.minecraft.network.NetHandlerPlayServer#func_147359_a(Lnet/minecraft/network/Packet;)V
+  no body   net.minecraft.network.NetHandlerPlayServer#func_147364_a(DDDFF)V
+  no body   net.minecraft.network.play.server.SPacketCustomPayload#<init>(Ljava/lang/String;Lnet/minecraft/network/PacketBuffer;)V
+  no body   net.minecraft.network.play.server.SPacketCustomPayload#func_148833_a(Lnet/minecraft/network/play/INetHandlerPlayClient;)V
+  no body   net.minecraft.server.MinecraftServer#func_152344_a(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;
+  no body   net.minecraft.server.MinecraftServer#func_184103_al()Lnet/minecraft/server/management/PlayerList;
+  no body   net.minecraft.server.MinecraftServer#func_71187_D()Lnet/minecraft/command/ICommandManager;
+  no body   net.minecraft.server.MinecraftServer#getDataFixer()Lnet/minecraft/util/datafix/DataFixer;
+  no body   net.minecraft.server.management.PlayerInteractionManager#func_73081_b()Lnet/minecraft/world/GameType;
+  no body   net.minecraft.server.management.PlayerList#func_152596_g(Lcom/mojang/authlib/GameProfile;)Z
+  no body   net.minecraft.server.management.PlayerList#func_152612_a(Ljava/lang/String;)Lnet/minecraft/entity/player/EntityPlayerMP;
+  no body   net.minecraft.server.management.PlayerList#func_181057_v()Ljava/util/List;
+  no body   net.minecraft.tileentity.TileEntity#func_145839_a(Lnet/minecraft/nbt/NBTTagCompound;)V
+  no body   net.minecraft.tileentity.TileEntity#func_189515_b(Lnet/minecraft/nbt/NBTTagCompound;)Lnet/minecraft/nbt/NBTTagCompound;
+  no body   net.minecraft.tileentity.TileEntity#func_190200_a(Lnet/minecraft/world/World;Lnet/minecraft/nbt/NBTTagCompound;)Lnet/minecraft/tileentity/TileEntity;
+  no body   net.minecraft.util.math.BlockPos#func_177952_p()I
+  no body   net.minecraft.util.math.BlockPos#func_177956_o()I
+  no body   net.minecraft.util.math.BlockPos#func_177958_n()I
+  no body   net.minecraft.util.registry.RegistryNamespaced#func_148754_a(I)Ljava/lang/Object;
+  no body   net.minecraft.util.registry.RegistryNamespaced#func_148757_b(Ljava/lang/Object;)I
+  no body   net.minecraft.util.registry.RegistryNamespaced#func_82594_a(Ljava/lang/Object;)Ljava/lang/Object;
+  no body   net.minecraft.util.text.Style#func_150238_a(Lnet/minecraft/util/text/TextFormatting;)Lnet/minecraft/util/text/Style;
+  no body   net.minecraft.util.text.TextComponentString#func_150256_b()Lnet/minecraft/util/text/Style;
+  no body   net.minecraft.world.World#func_175625_s(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/tileentity/TileEntity;
+  no body   net.minecraft.world.World#func_175664_x(Lnet/minecraft/util/math/BlockPos;)Z
+  no body   net.minecraft.world.World#func_175690_a(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/tileentity/TileEntity;)V
+  no body   net.minecraft.world.World#func_175699_k(Lnet/minecraft/util/math/BlockPos;)I
+  no body   net.minecraft.world.World#func_175713_t(Lnet/minecraft/util/math/BlockPos;)V
+  no body   net.minecraft.world.World#func_175726_f(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/world/chunk/Chunk;
+  no body   net.minecraft.world.World#func_180495_p(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/state/IBlockState;
+  no body   net.minecraft.world.World#func_72800_K()I
+  no body   net.minecraft.world.World#func_72838_d(Lnet/minecraft/entity/Entity;)Z
+  no body   net.minecraft.world.World#func_72863_F()Lnet/minecraft/world/chunk/IChunkProvider;
+  no body   net.minecraft.world.World#func_72912_H()Lnet/minecraft/world/storage/WorldInfo;
+  no body   net.minecraft.world.World#func_72964_e(II)Lnet/minecraft/world/chunk/Chunk;
+  no body   net.minecraft.world.World#getBiomeForCoordsBody(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/world/biome/Biome;
+  no body   net.minecraft.world.World#markAndNotifyBlock(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/world/chunk/Chunk;Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/state/IBlockState;I)V
+  no body   net.minecraft.world.WorldProvider#getDimension()I
+  no body   net.minecraft.world.WorldServer#<init>(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/world/storage/ISaveHandler;Lnet/minecraft/world/storage/WorldInfo;ILnet/minecraft/profiler/Profiler;)V
+  no body   net.minecraft.world.WorldServer#func_175643_b()Lnet/minecraft/world/World;
+  no body   net.minecraft.world.WorldServer#func_72860_G()Lnet/minecraft/world/storage/ISaveHandler;
+  no body   net.minecraft.world.WorldServer#func_72912_H()Lnet/minecraft/world/storage/WorldInfo;
+  no body   net.minecraft.world.WorldServer#func_73046_m()Lnet/minecraft/server/MinecraftServer;
+  no body   net.minecraft.world.biome.Biome#func_150568_d(I)Lnet/minecraft/world/biome/Biome;
+  no body   net.minecraft.world.biome.Biome#func_185362_a(Lnet/minecraft/world/biome/Biome;)I
+  no body   net.minecraft.world.chunk.Chunk#func_177410_o()Z
+  no body   net.minecraft.world.chunk.Chunk#func_177435_g(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/state/IBlockState;
+  no body   net.minecraft.world.chunk.Chunk#func_177436_a(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/state/IBlockState;)Lnet/minecraft/block/state/IBlockState;
+  no body   net.minecraft.world.chunk.Chunk#func_76605_m()[B
+  no body   net.minecraft.world.chunk.storage.AnvilSaveHandler#<init>(Ljava/io/File;Ljava/lang/String;ZLnet/minecraft/util/datafix/DataFixer;)V
+  no body   net.minecraft.world.gen.feature.WorldGenBigMushroom#<init>(Lnet/minecraft/block/Block;)V
+  no body   net.minecraft.world.gen.feature.WorldGenMegaJungle#<init>(ZIILnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/state/IBlockState;)V
+  no body   net.minecraft.world.gen.feature.WorldGenShrub#<init>(Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/state/IBlockState;)V
+  no body   net.minecraft.world.gen.feature.WorldGenTrees#<init>(ZILnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/state/IBlockState;Z)V
+  no body   net.minecraft.world.gen.feature.WorldGenerator#func_180709_b(Lnet/minecraft/world/World;Ljava/util/Random;Lnet/minecraft/util/math/BlockPos;)Z
+  no body   net.minecraft.world.storage.WorldInfo#func_76065_j()Ljava/lang/String;
+  no body   net.minecraftforge.common.DimensionManager#getWorlds()[Lnet/minecraft/world/WorldServer;
+  no body   net.minecraftforge.common.DimensionManager#setWorld(ILnet/minecraft/world/WorldServer;Lnet/minecraft/server/MinecraftServer;)V
+  no body   net.minecraftforge.common.util.FakePlayer#<init>(Lnet/minecraft/world/WorldServer;Lcom/mojang/authlib/GameProfile;)V
+  no body   net.minecraftforge.event.CommandEvent#getCommand()Lnet/minecraft/command/ICommand;
+  no body   net.minecraftforge.event.CommandEvent#getParameters()[Ljava/lang/String;
+  no body   net.minecraftforge.event.CommandEvent#getSender()Lnet/minecraft/command/ICommandSender;
+  no body   net.minecraftforge.event.entity.player.PlayerInteractEvent#getEntity()Lnet/minecraft/entity/Entity;
+  no body   net.minecraftforge.event.entity.player.PlayerInteractEvent#getEntityPlayer()Lnet/minecraft/entity/player/EntityPlayer;
+  no body   net.minecraftforge.event.entity.player.PlayerInteractEvent#getPos()Lnet/minecraft/util/math/BlockPos;
+  no body   net.minecraftforge.event.entity.player.PlayerInteractEvent#getWorld()Lnet/minecraft/world/World;
+  no body   net.minecraftforge.event.entity.player.PlayerInteractEvent#setCanceled(Z)V
+  no body   net.minecraftforge.event.entity.player.PlayerInteractEvent$LeftClickBlock#getUseItem()Lnet/minecraftforge/fml/common/eventhandler/Event$Result;
+  no body   net.minecraftforge.event.entity.player.PlayerInteractEvent$LeftClickEmpty#<init>(Lnet/minecraft/entity/player/EntityPlayer;)V
+  no body   net.minecraftforge.event.entity.player.PlayerInteractEvent$RightClickBlock#getUseItem()Lnet/minecraftforge/fml/common/eventhandler/Event$Result;
+  no body   net.minecraftforge.fml.client.registry.ClientRegistry#registerKeyBinding(Lnet/minecraft/client/settings/KeyBinding;)V
+  no body   net.minecraftforge.fml.common.FMLCommonHandler#getMinecraftServerInstance()Lnet/minecraft/server/MinecraftServer;
+  no body   net.minecraftforge.fml.common.FMLCommonHandler#instance()Lnet/minecraftforge/fml/common/FMLCommonHandler;
+  no body   net.minecraftforge.fml.common.Loader#isModLoaded(Ljava/lang/String;)Z
+  no body   net.minecraftforge.fml.common.event.FMLPreInitializationEvent#getModConfigurationDirectory()Ljava/io/File;
+  no body   net.minecraftforge.fml.common.event.FMLPreInitializationEvent#getModLog()Lorg/apache/logging/log4j/Logger;
+  no body   net.minecraftforge.fml.common.network.FMLNetworkEvent$ClientCustomPacketEvent#getHandler()Lnet/minecraft/network/INetHandler;
+  no body   net.minecraftforge.fml.common.network.FMLNetworkEvent$ClientCustomPacketEvent#getPacket()Lnet/minecraftforge/fml/common/network/internal/FMLProxyPacket;
+  no body   net.minecraftforge.fml.common.network.FMLNetworkEvent$ServerCustomPacketEvent#getHandler()Lnet/minecraft/network/INetHandler;
+  no body   net.minecraftforge.fml.common.network.FMLNetworkEvent$ServerCustomPacketEvent#getPacket()Lnet/minecraftforge/fml/common/network/internal/FMLProxyPacket;
+  no body   net.minecraftforge.fml.common.network.NetworkRegistry#newEventDrivenChannel(Ljava/lang/String;)Lnet/minecraftforge/fml/common/network/FMLEventChannel;
+  no body   net.minecraftforge.fml.common.network.NetworkRegistry#newSimpleChannel(Ljava/lang/String;)Lnet/minecraftforge/fml/common/network/simpleimpl/SimpleNetworkWrapper;
+  no body   net.minecraftforge.fml.common.network.NetworkRegistry#registerGuiHandler(Ljava/lang/Object;Lnet/minecraftforge/fml/common/network/IGuiHandler;)V
+  no body   net.minecraftforge.fml.common.network.internal.FMLProxyPacket#channel()Ljava/lang/String;
+  no body   net.minecraftforge.fml.common.network.internal.FMLProxyPacket#payload()Lio/netty/buffer/ByteBuf;
+  no body   net.minecraftforge.fml.common.network.simpleimpl.MessageContext#getServerHandler()Lnet/minecraft/network/NetHandlerPlayServer;
+  no body   net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper#registerMessage(Ljava/lang/Class;Ljava/lang/Class;ILnet/minecraftforge/fml/relauncher/Side;)V
+  no body   net.minecraftforge.fml.common.network.simpleimpl.SimpleNetworkWrapper#sendToServer(Lnet/minecraftforge/fml/common/network/simpleimpl/IMessage;)V
+  no body   org.lwjgl.opengl.GL11#glColor4f(FFFF)V
+  no body   org.mozilla.javascript.Context#<init>(Lorg/mozilla/javascript/ContextFactory;)V
+  no body   org.mozilla.javascript.Context#evaluateReader(Lorg/mozilla/javascript/Scriptable;Ljava/io/Reader;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/Object;
+  no body   org.mozilla.javascript.Context#evaluateString(Lorg/mozilla/javascript/Scriptable;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/Object;
+  no body   org.mozilla.javascript.Context#initStandardObjects(Lorg/mozilla/javascript/ScriptableObject;)Lorg/mozilla/javascript/Scriptable;
+  no body   org.mozilla.javascript.Context#javaToJS(Ljava/lang/Object;Lorg/mozilla/javascript/Scriptable;)Ljava/lang/Object;
+  no body   org.mozilla.javascript.ContextFactory#doTopCall(Lorg/mozilla/javascript/Callable;Lorg/mozilla/javascript/Context;Lorg/mozilla/javascript/Scriptable;Lorg/mozilla/javascript/Scriptable;[Ljava/lang/Object;)Ljava/lang/Object;
+  no body   org.mozilla.javascript.ImporterTopLevel#<init>(Lorg/mozilla/javascript/Context;)V
+  no body   org.mozilla.javascript.RhinoException#lineNumber()I
+  no body   org.mozilla.javascript.RhinoException#sourceName()Ljava/lang/String;
+  no body   org.mozilla.javascript.ScriptableObject#putProperty(Lorg/mozilla/javascript/Scriptable;Ljava/lang/String;Ljava/lang/Object;)V
+  no body   org.yaml.snakeyaml.DumperOptions#calculateScalarStyle(Lorg/yaml/snakeyaml/emitter/ScalarAnalysis;Lorg/yaml/snakeyaml/DumperOptions$ScalarStyle;)Lorg/yaml/snakeyaml/DumperOptions$ScalarStyle;
+  no body   org.yaml.snakeyaml.DumperOptions#setDefaultFlowStyle(Lorg/yaml/snakeyaml/DumperOptions$FlowStyle;)V
+  no body   org.yaml.snakeyaml.DumperOptions#setIndent(I)V
+  no body   org.yaml.snakeyaml.DumperOptions$LineBreak#getPlatformLineBreak()Lorg/yaml/snakeyaml/DumperOptions$LineBreak;
+  no body   org.yaml.snakeyaml.Yaml#<init>(Lorg/yaml/snakeyaml/constructor/BaseConstructor;Lorg/yaml/snakeyaml/representer/Representer;Lorg/yaml/snakeyaml/DumperOptions;)V
+  no body   org.yaml.snakeyaml.Yaml#dump(Ljava/lang/Object;Ljava/io/Writer;)V
+  no body   org.yaml.snakeyaml.Yaml#load(Ljava/io/Reader;)Ljava/lang/Object;
+  no body   org.yaml.snakeyaml.representer.Representer#setDefaultFlowStyle(Lorg/yaml/snakeyaml/DumperOptions$FlowStyle;)V
+
 ## fabric-api-0.161.0+26.2.jar
 fabric-api "Fabric API" 0.161.0+26.2  [*]
 entrypoints: (none)
@@ -657,6 +969,31 @@ near misses (what the table has under the same name):
   static net.minecraft.client.gui.components.SpriteIconButton$Builder#tooltip: no method, but the table has the field tooltip — a shim could read it
   static net.minecraft.client.gui.screens.ConfirmLinkScreen#confirmLinkNow: the table has no method or field of that name at all
   static net.minecraft.network.chat.contents.TranslatableContents#getKey: no method, but the table has the field key — a shim could read it
+
+source-derived: 3 of 23 unresolved client methods have a body the game source decides outright
+  answered  net.minecraft.client.gui.Font#getSplitter()Lnet/minecraft/client/StringSplitter; — read Font#splitter
+  answered  net.minecraft.client.gui.GuiGraphicsExtractor#blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIII)V — call blit/13
+  answered  net.minecraft.network.chat.contents.TranslatableContents#getKey()Ljava/lang/String; — read TranslatableContents#key
+  no body   com.google.common.collect.LinkedListMultimap#create()Lcom/google/common/collect/LinkedListMultimap;
+  no body   com.google.common.collect.Multimaps#synchronizedListMultimap(Lcom/google/common/collect/ListMultimap;)Lcom/google/common/collect/ListMultimap;
+  no body   com.google.common.hash.Hashing#sha512()Lcom/google/common/hash/HashFunction;
+  no body   com.google.common.io.ByteSource#hash(Lcom/google/common/hash/HashFunction;)Lcom/google/common/hash/HashCode;
+  no body   com.google.common.io.Files#asByteSource(Ljava/io/File;)Lcom/google/common/io/ByteSource;
+  no body   com.google.gson.GsonBuilder#registerTypeHierarchyAdapter(Ljava/lang/Class;Ljava/lang/Object;)Lcom/google/gson/GsonBuilder;
+  no body   com.google.gson.GsonBuilder#setFieldNamingPolicy(Lcom/google/gson/FieldNamingPolicy;)Lcom/google/gson/GsonBuilder;
+  no body   com.google.gson.JsonObject#addProperty(Ljava/lang/String;Ljava/lang/Boolean;)V
+  no body   com.google.gson.JsonParser#parseReader(Ljava/io/Reader;)Lcom/google/gson/JsonElement;
+  no body   eu.pb4.placeholders.api.ParserContext#of()Leu/pb4/placeholders/api/ParserContext;
+  no body   eu.pb4.placeholders.api.parsers.NodeParser#builder()Leu/pb4/placeholders/api/parsers/ParserBuilder;
+  no body   eu.pb4.placeholders.api.parsers.ParserBuilder#build()Leu/pb4/placeholders/api/parsers/NodeParser;
+  no body   eu.pb4.placeholders.api.parsers.ParserBuilder#quickText()Leu/pb4/placeholders/api/parsers/ParserBuilder;
+  no body   net.minecraft.client.Options#guiScale()Lnet/minecraft/client/OptionInstance;
+  no body   net.minecraft.client.gui.components.SpriteIconButton$Builder#size(II)Lnet/minecraft/client/gui/components/SpriteIconButton$Builder;
+  no body   net.minecraft.client.gui.components.SpriteIconButton$Builder#sprite(Lnet/minecraft/client/gui/components/WidgetSprites;II)Lnet/minecraft/client/gui/components/SpriteIconButton$Builder;
+  no body   net.minecraft.client.gui.components.SpriteIconButton$Builder#tooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/gui/components/SpriteIconButton$Builder;
+  no body   net.minecraft.client.gui.screens.ConfirmLinkScreen#confirmLinkNow(Lnet/minecraft/client/gui/screens/Screen;Ljava/lang/String;Z)V
+  no body   org.quiltmc.loader.api.QuiltLoader#getModContainer(Ljava/lang/String;)Ljava/util/Optional;
+  no body   org.quiltmc.loader.api.Version$Semantic#of(Ljava/lang/String;)Lorg/quiltmc/loader/api/Version$Semantic;
 
 ## placeholder-api-3.1.0-beta.1+26.2.jar
 placeholder-api "Placeholder API" 3.1.0-beta.1+26.2  [*]
@@ -785,6 +1122,76 @@ near misses (what the table has under the same name):
   static net.minecraft.world.level.NaturalSpawner$SpawnState#getSpawnableChunkCount: no method, but the table has the field spawnableChunkCount — a shim could read it
   static net.minecraft.world.scores.PlayerScoreEntry#ownerName: no method, but the table has the field ownerName — a shim could read it
   static net.minecraft.world.scores.PlayerTeam#getColor: no method, but the table has the field color — a shim could read it
+
+source-derived: 22 of 68 unresolved client methods have a body the game source decides outright
+  answered  net.minecraft.core.Direction#getAxisDirection()Lnet/minecraft/core/Direction$AxisDirection; — read Direction#axisDirection
+  answered  net.minecraft.network.chat.MutableComponent#getSiblings()Ljava/util/List; — read MutableComponent#siblings
+  answered  net.minecraft.network.chat.MutableComponent#getStyle()Lnet/minecraft/network/chat/Style; — read MutableComponent#style
+  answered  net.minecraft.network.chat.contents.NbtContents#dataSource()Lnet/minecraft/network/chat/contents/data/DataSource; — read NbtContents#dataSource
+  answered  net.minecraft.network.chat.contents.NbtContents#interpreting()Z — read NbtContents#interpreting
+  answered  net.minecraft.network.chat.contents.NbtContents#nbtPath()Lnet/minecraft/util/CompilableString; — read NbtContents#nbtPath
+  answered  net.minecraft.network.chat.contents.NbtContents#plain()Z — read NbtContents#plain
+  answered  net.minecraft.network.chat.contents.NbtContents#separator()Ljava/util/Optional; — read NbtContents#separator
+  answered  net.minecraft.network.chat.contents.ObjectContents#contents()Lnet/minecraft/network/chat/contents/objects/ObjectInfo; — read ObjectContents#contents
+  answered  net.minecraft.network.chat.contents.ObjectContents#fallback()Ljava/util/Optional; — read ObjectContents#fallback
+  answered  net.minecraft.network.chat.contents.ScoreContents#name()Lcom/mojang/datafixers/util/Either; — read ScoreContents#name
+  answered  net.minecraft.network.chat.contents.ScoreContents#objective()Ljava/lang/String; — read ScoreContents#objective
+  answered  net.minecraft.network.chat.contents.SelectorContents#selector()Lnet/minecraft/util/CompilableString; — read SelectorContents#selector
+  answered  net.minecraft.network.chat.contents.SelectorContents#separator()Ljava/util/Optional; — read SelectorContents#separator
+  answered  net.minecraft.network.chat.contents.TranslatableContents#getArgs()[Ljava/lang/Object; — read TranslatableContents#args
+  answered  net.minecraft.network.chat.contents.TranslatableContents#getKey()Ljava/lang/String; — read TranslatableContents#key
+  answered  net.minecraft.network.chat.contents.data.BlockDataSource#coordinates()Lnet/minecraft/util/CompilableString; — read BlockDataSource#coordinates
+  answered  net.minecraft.network.chat.contents.data.EntityDataSource#selector()Lnet/minecraft/util/CompilableString; — read EntityDataSource#selector
+  answered  net.minecraft.server.MinecraftServer#getTickCount()I — read MinecraftServer#tickCount
+  answered  net.minecraft.stats.StatType#getRegistry()Lnet/minecraft/core/Registry; — read StatType#registry
+  answered  net.minecraft.world.entity.MobCategory#getMaxInstancesPerChunk()I — read MobCategory#max
+  answered  net.minecraft.world.scores.PlayerTeam#getColor()Ljava/util/Optional; — read PlayerTeam#color
+  no body   com.google.common.collect.ImmutableMultimap#of(Ljava/lang/Object;Ljava/lang/Object;)Lcom/google/common/collect/ImmutableMultimap;
+  no body   it.unimi.dsi.fastutil.chars.Char2ObjectOpenHashMap#get(C)Ljava/lang/Object;
+  no body   it.unimi.dsi.fastutil.chars.Char2ObjectOpenHashMap#put(CLjava/lang/Object;)Ljava/lang/Object;
+  no body   net.minecraft.commands.CommandSourceStack#getEntity()Lnet/minecraft/world/entity/Entity;
+  no body   net.minecraft.network.chat.ClickEvent$Action#isAllowedFromServer()Z
+  no body   net.minecraft.network.chat.ClickEvent$OpenFile#file()Ljava/io/File;
+  no body   net.minecraft.network.chat.Component#keybind(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;
+  no body   net.minecraft.network.chat.Component#nbt(Lnet/minecraft/util/CompilableString;ZZLjava/util/Optional;Lnet/minecraft/network/chat/contents/data/DataSource;)Lnet/minecraft/network/chat/MutableComponent;
+  no body   net.minecraft.network.chat.Component#nullToEmpty(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;
+  no body   net.minecraft.network.chat.Component#object(Lnet/minecraft/network/chat/contents/objects/ObjectInfo;)Lnet/minecraft/network/chat/MutableComponent;
+  no body   net.minecraft.network.chat.Component#object(Lnet/minecraft/network/chat/contents/objects/ObjectInfo;Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent;
+  no body   net.minecraft.network.chat.Component#score(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;
+  no body   net.minecraft.network.chat.Component#score(Lnet/minecraft/util/CompilableString;Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;
+  no body   net.minecraft.network.chat.Component#selector(Lnet/minecraft/util/CompilableString;Ljava/util/Optional;)Lnet/minecraft/network/chat/MutableComponent;
+  no body   net.minecraft.network.chat.MutableComponent#setStyle(Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/MutableComponent;
+  no body   net.minecraft.network.chat.Style#getClickEvent()Lnet/minecraft/network/chat/ClickEvent;
+  no body   net.minecraft.network.chat.Style#getColor()Lnet/minecraft/network/chat/TextColor;
+  no body   net.minecraft.network.chat.Style#getHoverEvent()Lnet/minecraft/network/chat/HoverEvent;
+  no body   net.minecraft.network.chat.Style#getInsertion()Ljava/lang/String;
+  no body   net.minecraft.network.chat.Style#getShadowColor()Ljava/lang/Integer;
+  no body   net.minecraft.network.chat.Style#withObfuscated(Ljava/lang/Boolean;)Lnet/minecraft/network/chat/Style;
+  no body   net.minecraft.network.chat.Style#withShadowColor(I)Lnet/minecraft/network/chat/Style;
+  no body   net.minecraft.network.chat.Style#withStrikethrough(Ljava/lang/Boolean;)Lnet/minecraft/network/chat/Style;
+  no body   net.minecraft.network.chat.TextColor#parseColor(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;
+  no body   net.minecraft.network.chat.contents.TranslatableContents#getFallback()Ljava/lang/String;
+  no body   net.minecraft.network.chat.contents.data.BlockDataSource#<init>(Lnet/minecraft/util/CompilableString;)V
+  no body   net.minecraft.network.chat.contents.data.EntityDataSource#<init>(Lnet/minecraft/util/CompilableString;)V
+  no body   net.minecraft.server.MinecraftServer#getServerModName()Ljava/lang/String;
+  no body   net.minecraft.server.MinecraftServer#getServerVersion()Ljava/lang/String;
+  no body   net.minecraft.server.MinecraftServer#tickRateManager()Lnet/minecraft/server/ServerTickRateManager;
+  no body   net.minecraft.server.network.ServerGamePacketListenerImpl#latency()I
+  no body   net.minecraft.util.CompilableString#source()Ljava/lang/String;
+  no body   net.minecraft.world.entity.Entity#getNearestViewDirection()Lnet/minecraft/core/Direction;
+  no body   net.minecraft.world.entity.EquipmentSlot#byName(Ljava/lang/String;)Lnet/minecraft/world/entity/EquipmentSlot;
+  no body   net.minecraft.world.entity.MobCategory#valueOf(Ljava/lang/String;)Lnet/minecraft/world/entity/MobCategory;
+  no body   net.minecraft.world.item.Rarity#color()Lnet/minecraft/ChatFormatting;
+  no body   net.minecraft.world.item.component.ResolvableProfile#createUnresolved(Ljava/lang/String;)Lnet/minecraft/world/item/component/ResolvableProfile;
+  no body   net.minecraft.world.item.component.ResolvableProfile#createUnresolved(Ljava/util/UUID;)Lnet/minecraft/world/item/component/ResolvableProfile;
+  no body   net.minecraft.world.level.Level#getDefaultClockTime()J
+  no body   net.minecraft.world.level.NaturalSpawner$SpawnState#getSpawnableChunkCount()I
+  no body   net.minecraft.world.scores.PlayerScoreEntry#ownerName()Lnet/minecraft/network/chat/Component;
+  no body   org.apache.commons.lang3.time.DurationFormatUtils#formatDuration(JLjava/lang/String;Z)Ljava/lang/String;
+  no body   org.apache.commons.lang3.tuple.Pair#getLeft()Ljava/lang/Object;
+  no body   org.apache.commons.lang3.tuple.Pair#getRight()Ljava/lang/Object;
+  no body   org.apache.commons.lang3.tuple.Pair#of(Ljava/lang/Object;Ljava/lang/Object;)Lorg/apache/commons/lang3/tuple/Pair;
+  no body   org.apache.commons.lang3.tuple.Pair#of(Ljava/util/Map$Entry;)Lorg/apache/commons/lang3/tuple/Pair;
 
 ## summary
 
