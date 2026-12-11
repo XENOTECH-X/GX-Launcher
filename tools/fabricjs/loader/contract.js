@@ -262,16 +262,34 @@ function render(report) {
   }
 
   if (report.mixins.handlers.length) {
+    /* An @Accessor or @Invoker handler stops being out of reach when the table carries the member
+     * it names — the binder maps it (runtime/accessors.js). Counting those as blocked while the
+     * accessor line below says "11 mapped" is the same fact told two ways, and the smaller number
+     * is the one a reader believes first. So they are counted here, and `ways` says how. */
+    const mapped = report.accessorPlan ? report.accessorPlan.calls.size : 0;
+    const honourable = report.mixins.wrappable + mapped;
+    const reachable = report.mixins.handlers.length - honourable;
     const ways = [
       report.mixins.spliced ? `${report.mixins.spliced} by splicing a marked call` : '',
+      mapped ? `${mapped} by mapping an @Accessor/@Invoker onto its member` : '',
       report.mixins.methodHooks && report.mixins.methodHooks.length
         ? `${report.mixins.methodHooks.length} by wrapping the method` : ''
     ].filter(Boolean).join(', ');
-    out.push(`mixins: ${report.mixins.wrappable} honourable, ${report.mixins.blocked} out of reach` +
+    out.push(`mixins: ${honourable} of ${report.mixins.handlers.length} honourable, ${reachable} out of reach` +
       (ways ? `  (${ways})` : ''));
     report.mixins.handlers.forEach(h => {
-      out.push(`  ${h.ok ? 'ok  ' : 'NO  '} ${h.mixin}#${h.method} ${h.injector}${h.at && h.at !== '*' ? ' @' + h.at : ''}` +
-        ` -> ${h.targets.join(',') || '(target not declared in class)'}  [${h.why}]`);
+      /* a handler the accessor plan maps is honoured by the binder, so it reads as ok — with the
+       * member it maps to, because that is what a reader wants to check */
+      const key = `${String(h.mixin).replace(/\//g, '.')}#${h.method}${h.desc || ''}`;
+      const accessor = report.accessorPlan && report.accessorPlan.calls.get(key);
+      const ok = h.ok || Boolean(accessor);
+      const why = accessor
+        ? (accessor.kind === 'invoke'
+          ? `calls ${accessor.owner}#${accessor.member} through the accessor table`
+          : `${accessor.kind === 'set' ? 'writes' : 'reads'} ${accessor.owner}#${accessor.member} through the accessor table`)
+        : h.why;
+      out.push(`  ${ok ? 'ok  ' : 'NO  '} ${h.mixin}#${h.method} ${h.injector}${h.at && h.at !== '*' ? ' @' + h.at : ''}` +
+        ` -> ${h.targets.join(',') || '(target not declared in class)'}  [${why}]`);
     });
   }
 
