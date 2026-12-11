@@ -56,7 +56,7 @@ function element(id) {
 
 function makeContext() {
   const elements = new Map();
-  const ids = ['client', 'names', 'spans', 'mods', 'run', 'need', 'verdict', 'report', 'stage', 'frame'];
+  const ids = ['client', 'names', 'spans', 'mods', 'run', 'demo', 'need', 'verdict', 'report', 'stage', 'frame'];
   ids.forEach(id => elements.set(id, element(id)));
   const window = { listeners: {} };
   const document = {
@@ -194,6 +194,39 @@ function fakeMount() {
     const detail = window.fabricjsPage.detail(result);
     check('and each refusal is listed with the class and the reason it gave',
       /refused {2}particlerain: PRMixin\.foo/.test(detail) && /not wrapped {2}particlerain: PRMixin\.bar/.test(detail), detail.split('\n')[2]);
+  }
+
+  /* ---------------- the demo button's fetch, without a server ---------------- */
+  {
+    const { window } = makeContext();
+    const demo = require('../tools/fabricjs/page/demo');
+    const zipWriter = require('../tools/mod2efi/lib/zip');
+    const files = {
+      'client.html': demo.clientHtml,
+      'names.json': demo.namesJson,
+      'spans.tsv': demo.spansText,
+      'demo-mod.jar': zipWriter.writeAll(demo.demoJar())
+    };
+    const fakeFetch = async url => {
+      const name = url.replace('out/demo/', '');
+      if (!(name in files)) return { ok: false, status: 404 };
+      return {
+        ok: true, status: 200,
+        text: async () => (typeof files[name] === 'string' ? files[name] : Buffer.from(files[name]).toString('utf8')),
+        arrayBuffer: async () => files[name]
+      };
+    };
+    const sources = await window.fabricjsPage.demoSources(fakeFetch);
+    check('the demo button fetches the four files the demo writes',
+      sources.clientText === demo.clientHtml && sources.jars.length === 1 && sources.jars[0].byteLength > 0,
+      `${sources.jars[0].byteLength} bytes of jar`);
+
+    let missing = null;
+    try { await window.fabricjsPage.demoSources(async () => ({ ok: false, status: 404 })); }
+    catch (e) { missing = e.message; }
+    check('and a missing demo says how to build one instead of failing obscurely',
+      /out\/demo\/client\.html is not there \(404\)/.test(missing || '') &&
+      /node tools\/fabricjs\/page\/demo\.js/.test(missing || ''), missing);
   }
 
   /* ---------------- the page, the real runtime, and a real jar: end to end --------------

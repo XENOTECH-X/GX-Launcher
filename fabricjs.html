@@ -47,6 +47,7 @@
     <label><span>Mod jars — Fabric 26.2 mods</span>
       <input id="mods" type="file" accept=".jar" multiple></label>
     <button id="run" disabled>Load the client with these mods</button>
+    <button id="demo" type="button" title="fetch the four files tools/fabricjs/page/demo.js writes to out/demo">Or try the small demo</button>
     <p class="hint" id="need">
       Pick a client, a name table and at least one jar. The sidecar is optional but a client
       without one cannot splice call sites, and the report will say so.
@@ -185,6 +186,24 @@
     return out.join('\n');
   }
 
+  /* The demo is four files on this server (tools/fabricjs/page/demo.js writes them). Fetching them
+   * is the only way to try the page where picking a file off the disk is not possible — a hosted
+   * copy, a preview — and it is the fastest way to see the page work at all. */
+  async function demoSources(fetchImpl) {
+    var get = fetchImpl || window.fetch;
+    var read = async function (name) {
+      var response = await get('out/demo/' + name, { cache: 'no-store' });
+      if (!response.ok) throw new Error('out/demo/' + name + ' is not there (' + response.status +
+        ') — build it with: node tools/fabricjs/page/demo.js');
+      return response;
+    };
+    var html = await (await read('client.html')).text();
+    var names = await (await read('names.json')).text();
+    var spansText = await (await read('spans.tsv')).text();
+    var jar = new Uint8Array(await (await read('demo-mod.jar')).arrayBuffer());
+    return { clientText: html, namesText: names, spansText: spansText, jars: [jar], demo: true };
+  }
+
   function ready() {
     var client = $('client').files[0];
     var names = $('names').files[0];
@@ -208,6 +227,37 @@
       'node tools/fabricjs/runtime/bundle.js -o out/fabricjs.bundle.js — then reload.';
     $('need').className = 'hint bad';
   }
+
+  $('demo').addEventListener('click', async function () {
+    var button = this;
+    button.disabled = true;
+    var verdict = $('verdict');
+    verdict.className = '';
+    verdict.textContent = 'Fetching out/demo…';
+    try {
+      var sources = await demoSources();
+      verdict.textContent = 'Splicing the demo client…';
+      $('stage').style.display = 'block';
+      var result = await load({
+        api: window.fabricjs,
+        clientText: sources.clientText,
+        namesText: sources.namesText,
+        spansText: sources.spansText,
+        jars: sources.jars,
+        mount: $('frame')
+      });
+      verdict.textContent = result.summary;
+      verdict.className = result.booted.refused.length || result.booted.patchErrors.length ? 'bad' : 'ok';
+      $('report').hidden = false;
+      $('report').textContent = detail(result);
+    } catch (e) {
+      verdict.className = 'bad';
+      verdict.textContent = e && e.message ? e.message : String(e);
+      $('report').hidden = true;
+    } finally {
+      button.disabled = false;
+    }
+  });
 
   $('run').addEventListener('click', async function () {
     var button = this;
@@ -247,7 +297,7 @@
     }
   });
 
-  window.fabricjsPage = { load: load, summarise: summarise, detail: detail };
+  window.fabricjsPage = { load: load, summarise: summarise, detail: detail, demoSources: demoSources };
 })();
 </script>
 </body>
