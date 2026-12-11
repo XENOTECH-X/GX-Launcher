@@ -304,6 +304,8 @@ function boot(options) {
 
   return {
     html: splicedHtml.source || html,
+    /** what the source layer answered, per mod: the members the table lost but the game decides */
+    answeredFromSource: loaded.flatMap(m => (m.fromSource || []).map(a => ({ mod: m.mod && m.mod.id, ...a }))),
     spliced: splicedHtml.rewritten || [],
     missing: splicedHtml.missing || [],
     hook,

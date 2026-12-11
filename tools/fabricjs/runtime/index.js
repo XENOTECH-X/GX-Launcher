@@ -159,7 +159,14 @@ function load(files, options = {}) {
     warnings: read.warnings || [],
     run,
     hook: context.hook,
-    count: { classes: emitted.classes.length, sites: bound.unbound.length }
+    /* the sites the name table could not answer but the game's source could: not errors, and
+     * worth showing, because they are the members a rebuild would otherwise have to buy back */
+    fromSource: bound.fromSource || [],
+    count: {
+      classes: emitted.classes.length,
+      sites: bound.unbound.length,
+      fromSource: (bound.fromSource || []).length
+    }
   };
 }
 
