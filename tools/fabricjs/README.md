@@ -122,11 +122,11 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
     expression does not contain — a local, a constant, a receiver *expression* — and a splice
     has no text of that to rewrite.
 
-  Measured on the mod this project started for, AppleSkin's `1.21.11-fabric` branch: its four
-  client mixins are `@Inject` at `HEAD`/`RETURN` of `InGameHud#renderFood`,
-  `InGameHud#renderHealthBar` and `ItemStack#getTooltip` — no `@Redirect`, no `locals`, no
-  call-site targets, so they are method hooks and need nothing from the sidecar at all. They
-  do need their methods to be in the name table, which is what the build records.
+  Measured on the jar that ships today, `appleskin-fabric-mc26.2-3.0.10.jar`: **every one of its
+  ten mixin handlers is `@Inject` at HEAD, RETURN or TAIL** — three on `Hud`, one on `Minecraft`,
+  one on `ItemStack`, one on `ClientTooltipComponent` twice, and the rest server-side or JEI. No
+  `@Redirect`, no `locals`, no call-site target anywhere, so they are method hooks: they need
+  nothing from the span sidecar, only their methods in the name table.
 
 ## Status
 
@@ -197,7 +197,7 @@ Measured so far, and not extrapolated beyond what was measured:
 |---|---|---|
 | Fabric API, 44 modules | 467 | 244 (52%) |
 | Mod Menu 20.0.3 | 8 | 2 (25%) |
-| AppleSkin `1.21.11-fabric`, client mixins | 4 | 4 (all `@Inject` HEAD/RETURN) |
+| AppleSkin `3.0.10+mc26.2`, all mixins | 10 | 10 (all `@Inject` HEAD/RETURN/TAIL) |
 
 Roughly half of modern Fabric mixin handlers ask for a call site — `@WrapOperation` and
 MixinExtras expressions are the idiomatic choice now, which is worse for us than the old

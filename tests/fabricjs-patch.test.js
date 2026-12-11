@@ -297,5 +297,30 @@ check('installing twice does not wrap twice', (booted.installPatches(), booted.p
     win2.h.prototype.b === before ? 'same' : 'different');
 }
 
+/* ---------------- the mod this started for, on the jar that ships today ---------------- */
+
+{
+  const fs = require('fs');
+  const path = require('path');
+  const jar = require('../tools/fabricjs/loader/jar');
+  const contract = require('../tools/fabricjs/loader/contract');
+
+  const jarPath = path.join(__dirname, '../appleskin-fabric-mc26.2-3.0.10.jar');
+  if (fs.existsSync(jarPath)) {
+    const report = contract.contract(jar.read(fs.readFileSync(jarPath)));
+    const clientHud = report.mixins.handlers.filter(h => /Hud$/.test(h.targets.join(' ')));
+    check('AppleSkin 26.2: every one of its ten mixin handlers is method-level, none refused',
+      report.mixins.handlers.length === 10 && report.mixins.wrappable === 10 && report.mixins.blocked === 0,
+      `${report.mixins.wrappable}/${report.mixins.handlers.length} honourable`);
+    check('and the three that draw on the HUD name net.minecraft.client.gui.Hud',
+      clientHud.length === 3 && clientHud.every(h => /Minecraft|Player/.test(h.mixin) === false),
+      clientHud.map(h => `${h.mixin}@${h.at}`).join(' '));
+    check('it asks for no call site at all, so it needs no span sidecar',
+      report.mixins.handlers.every(h => !h.callee), report.mixins.handlers.filter(h => h.callee).length);
+  } else {
+    console.log('SKIP AppleSkin jar not present');
+  }
+}
+
 console.log(`\n${ok ? 'ALL PASS' : 'FAILURES'} (${n} checks)`);
 process.exit(ok ? 0 : 1);
