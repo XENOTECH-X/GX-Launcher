@@ -66,6 +66,33 @@ function main(argv) {
     lines.push(`## ${name}`);
     String(contract.render(report)).split('\n').forEach(line => lines.push(line));
 
+    /* The unresolved list says what the table does not have. The question after it is whether the
+     * client has that member under another spelling: a mod built against a slightly different
+     * snapshot calls `blit(a,b,c,...)` and the client has an overload with one more int. So for
+     * every unresolved member of the client, the table's own keys that share its name are printed.
+     * Either there are some, or the client has no method of that name at all — both are answers. */
+    if (names && report.unresolved) {
+      const near = [];
+      const look = (list, bucket, kind) => (list || []).forEach(entry => {
+        const m = /^([^#]+)#([^(\s]+)\s*(\(.*)?$/.exec(entry);
+        if (!m) return;
+        const owner = m[1];
+        const name = m[2];
+        if (!/^net\.minecraft\.|^com\.mojang\./.test(owner)) return;
+        const keys = Object.keys(names[bucket] || {}).filter(k => k.startsWith(name + '('));
+        near.push(keys.length
+          ? `${kind} ${owner}#${name}: the table has ${keys.slice(0, 3).join(', ')}${keys.length > 3 ? `, +${keys.length - 3}` : ''}`
+          : `${kind} ${owner}#${name}: the table has no ${kind} of that name at all`);
+      });
+      look(report.unresolved.methods, 'instanceMethods', 'method');
+      look(report.unresolved.methods, 'staticMethods', 'static');
+      const unique = [...new Set(near)];
+      if (unique.length) {
+        lines.push('near misses (what the table has under the same name):');
+        unique.forEach(line => lines.push(`  ${line}`));
+      }
+    }
+
     /* the accessor plan is stated on its own, because "mapped" is the number that decides whether
      * a mod's custom content can reach its own members */
     if (names && report.accessors && report.accessors.length) {
