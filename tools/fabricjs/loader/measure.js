@@ -199,9 +199,11 @@ function main(argv) {
         const statics = Object.keys(names.staticMethods || {}).filter(k => k.endsWith(`#${name}(`) || k.startsWith(`${name}(`));
         const all = [...keys, ...statics].slice(0, 3);
         void bucket;
-        return all.length
-          ? `${name} ×${n}: table has ${all.join(', ')}`
-          : `${name} ×${n}: the table has no ${name}(…) at all`;
+        /* why the busiest one specifically failed: the sentence the binder gave */
+        const why = (errs.find(line => line.startsWith(`cannot bind ${member}`)) || '')
+          .replace(/^cannot bind [^:]*: /, '').slice(0, 150);
+        return `${name} ×${n}: ${all.length ? `table has ${all.join(', ')}` : `the table has no ${name}(…) at all`}` +
+          (why ? ` | ${why}` : '');
       });
       if (shape.length) shape.forEach(line => lines.push(`  ${line}`));
       const owners = [...byOwner].sort((a, b) => b[1] - a[1]).slice(0, 8);
