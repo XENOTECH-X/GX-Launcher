@@ -1,2 +1,2 @@
-run: stream the packed HTML (no 512 MB string); notice lines so numbers survive the run
-at: 2026-12-11T08:40:18Z
+run: rebuild with the single-copy packer (client.html was 337 MB and ran the game twice)
+at: 2026-12-11T09:33:24Z
