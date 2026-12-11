@@ -337,22 +337,33 @@ loader's `strict: false` reports them rather than refusing the mod.
 
 ## What happens if you pick AppleSkin today
 
-The loader binds every site, then starts the entrypoint, then installs the mixin handlers as method
-wrappers. Nothing in that path needs a rebuild, so with the client in `game/` and the jar:
+Measured on `fabricjs-15` with the loader running against the real table (`load:` in
+`measured/latest.md`): **`prepared`, 223 of ~1,400 call sites unbound.** Not a guess about a
+rebuild — the loader runs and every site is either bound or named.
 
-1. `runtime.load` prepares the jar — 76 classes emitted, all ten mixin handlers bound, the three
-   unresolved client members bound to a stub that throws *with the symbol in the message*.
-2. `start()` runs `AppleSkin.onInitializeClient`, which registers its listeners. Nothing it calls
-   there is one of the missing members.
-3. The HUD hook fires on the first frame. `getGuiTicks` reads `tickCount`, `blit` hands off to the
-   overload vanilla calls, the food fields are read off the live `FoodData`/`FoodProperties`.
-4. If a path reaches `iterateFormatted` or `DebugScreenEntries#register`, the call throws naming
-   the member — a failed draw, not a failed client.
+What the 223 are, by family: `java/lang` 94, `net/fabricmc` 39, `net.minecraft` 33, `java/util` 18,
+`me/shedaniel` 11 (AutoConfig, guarded), `java/io` 11. The busiest single members are
+`Math.ceil(D)D` ×13, `Identifier.withDefaultNamespace(String)` ×12, `Writer.append(C)` ×11.
 
-`measure-fabricjs` prints `load: prepared — N site(s) unbound` per jar from here on, so this stops
-being a story in a README and becomes a number in `measured/latest.md`. What is *not* claimed: it
-has not been run against a live client from this sandbox — the 161 MB build is not reachable here,
-and the honest place to find out is the page, not this paragraph.
+That number was 1,172 an hour ago, and it was measuring the wrong thing twice: `bind` refused every
+site whose *class* was not in the table before it ever asked whether the *method* had a name, and
+`measure.js` handed the loader no window at all, so `client.instanceMethod` was `undefined` and
+every JDK member came back "not an instance method in the client". With both fixed, the JDK surface
+— which is most of a Fabric mod's own Java — binds, and what is left is the game and the loader API.
+
+So the honest answer to "would it run": it would load, register its listeners, and the HUD hook
+would draw with the members it has. The paths that reach an unbound site throw *at the call*, with
+the symbol in the message, so the failure is a missing number on a bar rather than a dead client.
+What is still not claimed: this has not been run against a live client from this sandbox — the
+161 MB build is not reachable here, and the honest place to find out is the page.
+
+The next three things, in order of how many sites they free:
+
+| what | sites | how |
+|---|---|---|
+| `Math`/`String`/`Objects`/`Float` statics | ~94 `java/lang` | the runtime's own `JAVA` table — they are pure functions, no client needed |
+| `Identifier.fromNamespaceAndPath` / `withDefaultNamespace` | 12+ | source: a constructor call, so a served entry can build one |
+| `FabricLoader.getInstance()` and friends | 39 | a served object, the way `fabric.js` already serves the API |
 
 ## Status
 
