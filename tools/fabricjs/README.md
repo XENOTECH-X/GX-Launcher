@@ -341,15 +341,18 @@ Measured on `fabricjs-15` with the loader running against the real table (`load:
 `measured/latest.md`): **`prepared`, 223 of ~1,400 call sites unbound.** Not a guess about a
 rebuild — the loader runs and every site is either bound or named.
 
-What the 223 are, by family: `java/lang` 94, `net/fabricmc` 39, `net.minecraft` 33, `java/util` 18,
-`me/shedaniel` 11 (AutoConfig, guarded), `java/io` 11. The busiest single members are
-`Math.ceil(D)D` ×13, `Identifier.withDefaultNamespace(String)` ×12, `Writer.append(C)` ×11.
+What the 81 are, by family: `java/lang` 21, `me/shedaniel` 11 (AutoConfig, guarded), `java/io` 11,
+`net.minecraft` 10, `com/mrcrayfish` 9 (Configured, guarded), `net.fabricmc` 8. Two thirds of what
+is left is optional integrations that AppleSkin itself guards with `isModLoaded`.
 
-That number was 1,172 an hour ago, and it was measuring the wrong thing twice: `bind` refused every
-site whose *class* was not in the table before it ever asked whether the *method* had a name, and
-`measure.js` handed the loader no window at all, so `client.instanceMethod` was `undefined` and
-every JDK member came back "not an instance method in the client". With both fixed, the JDK surface
-— which is most of a Fabric mod's own Java — binds, and what is left is the game and the loader API.
+The path there, measured on every step:
+
+| unbound sites | what changed |
+|---|---|
+| 1,172 | the number as first measured — `bind` refused a site at its *class* before asking whether the *method* had a name, and the loader was given no window, so every lookup failed |
+| 223 | TeaVM names a method per descriptor, so the name is used when the class is absent; a recorded name is trusted even off the interface's prototype; the load measurement got a stub window |
+| 142 | `runtime/jdk.js`: Math, String, the boxes, `Objects`, `System` — pure JDK members a compiled game never carries |
+| 81 | `derive.js` reads `(int)Math.floor(v)` (a static call with a cast), `Identifier`'s factories through the client's `<init>`, `FabricLoader`'s guards, `Writer.append` as `write`, and Fabric's event/networking surfaces as inert registries |
 
 So the honest answer to "would it run": it would load, register its listeners, and the HUD hook
 would draw with the members it has. The paths that reach an unbound site throw *at the call*, with
@@ -361,9 +364,10 @@ The next three things, in order of how many sites they free:
 
 | what | sites | how |
 |---|---|---|
-| `Math`/`String`/`Objects`/`Float` statics | ~94 `java/lang` | the runtime's own `JAVA` table — they are pure functions, no client needed |
-| `Identifier.fromNamespaceAndPath` / `withDefaultNamespace` | 12+ | source: a constructor call, so a served entry can build one |
-| `FabricLoader.getInstance()` and friends | 39 | a served object, the way `fabric.js` already serves the API |
+| `Component.translatable(String)` | 2 | needs `MutableComponent.create(TranslatableContents…)` — a real body, not a one-liner |
+| `CustomPacketPayload.codec(…)` | 3 | delegates to `StreamCodec.ofMember`, which the client does not carry |
+| `StringDecomposer.iterateFormatted(…)` | 1 | a loop over the text, calling back into a Java functional interface |
+| `Enum.valueOf(Class, String)` | 3 | needs the class object's `values()` |
 
 ## Status
 

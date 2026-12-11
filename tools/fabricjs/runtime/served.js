@@ -149,6 +149,29 @@ const ENTRIES = [
     build({ global }) { return { call: () => consoleLogger(global), staticCall: () => consoleLogger(global) }; }
   },
   {
+    owner: 'java/io/Writer',
+    name: 'append',
+    arity: 1,
+    what: 'Writer.append(c) is write(c), through whichever write the client already has',
+    build({ names }) {
+      const table = names.instanceMethods || {};
+      const key = Object.keys(table).find(k => k === 'write(I)V' || k.startsWith('write(C)') || k === 'write(Ljava/lang/String;)V');
+      if (!key) return { why: 'the client has no write() on a Writer to hand the character to' };
+      const jsName = table[key];
+      const takesChar = key !== 'write(Ljava/lang/String;)V';
+      return {
+        direct: (self, args) => {
+          if (self == null) return undefined;
+          const fn = self[jsName];
+          if (typeof fn !== 'function') return undefined;
+          const value = args[0];
+          fn.call(self, takesChar ? value : String.fromCharCode(value));
+          return self;
+        }
+      };
+    }
+  },
+  {
     owner: 'net/minecraft/resources/Identifier',
     name: 'fromNamespaceAndPath',
     arity: 2,
@@ -164,6 +187,29 @@ const ENTRIES = [
           const made = context.client.newObject(alias);
           init(made, String(args[0]), String(args[1]));
           return made;
+        }
+      };
+    }
+  },
+  {
+    owner: 'java/io/Writer',
+    name: 'append',
+    arity: 1,
+    what: 'Writer.append(c) is write(c), through whichever write the client already has',
+    build({ names }) {
+      const table = names.instanceMethods || {};
+      const key = Object.keys(table).find(k => k === 'write(I)V' || k.startsWith('write(C)') || k === 'write(Ljava/lang/String;)V');
+      if (!key) return { why: 'the client has no write() on a Writer to hand the character to' };
+      const jsName = table[key];
+      const takesChar = key !== 'write(Ljava/lang/String;)V';
+      return {
+        direct: (self, args) => {
+          if (self == null) return undefined;
+          const fn = self[jsName];
+          if (typeof fn !== 'function') return undefined;
+          const value = args[0];
+          fn.call(self, takesChar ? value : String.fromCharCode(value));
+          return self;
         }
       };
     }
