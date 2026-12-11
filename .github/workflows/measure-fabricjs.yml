@@ -1,0 +1,97 @@
+name: measure-fabricjs
+
+# Measures the jars in this repository against a build's own artifacts — names.json and spans.tsv
+# — and writes what it found into tools/fabricjs/measured/latest.txt, so the numbers are a file in
+# the repository rather than a log line somebody has to go and find.
+#
+# It does not compile anything: the artifacts come from a release build-fabricjs already published,
+# which makes this a couple of minutes instead of an hour. That is the point — the question "can
+# this mod run on that client" should be cheap to ask again after every change to the loader.
+#
+# the marker is the trigger: a push that touches .github/fabricjs-measure
+# Started by a push that touches .github/fabricjs-measure (the marker file, which also names the
+# release tag), or by hand.
+
+on:
+  push:
+    paths:
+      - '.github/fabricjs-measure'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to measure against (empty = the newest fabricjs-* release)'
+        required: false
+        default: ''
+
+# measured after the Writer and fabric-event surfaces
+permissions:
+  contents: write
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Which build
+        id: which
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.tag }}"
+          if [ -z "$TAG" ] && [ -f .github/fabricjs-measure ]; then
+            TAG="$(sed -n 's/^run:[[:space:]]*//p' .github/fabricjs-measure | head -1)"
+          fi
+          if [ -z "$TAG" ] || [ "$TAG" = "latest" ]; then
+            TAG="$(gh release list --limit 30 --json tagName -q '[.[] | select(.tagName | startswith("fabricjs-"))][0].tagName')"
+          fi
+          [ -n "$TAG" ] || { echo "::error::no fabricjs-* release to measure against"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "measuring against $TAG"
+
+      - name: The build's own artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          gh release download "${{ steps.which.outputs.tag }}" -p names.json -p spans.tsv
+          mv names.json spans.tsv out/
+          ls -la out/
+
+      - name: Measure every jar in the checkout
+        run: |
+          JARS=$(ls ./*.jar tools/eagler-modloader/mods/*.jar 2>/dev/null || true)
+          [ -n "$JARS" ] || { echo "::error::there are no jars in this checkout to measure"; exit 1; }
+          node tools/fabricjs/loader/measure.js \
+            --names out/names.json --spans out/spans.tsv \
+            --out tools/fabricjs/measured/latest.txt $JARS
+          {
+            echo "### measured against ${{ steps.which.outputs.tag }}"
+            echo '```'
+            cat tools/fabricjs/measured/latest.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write it down
+        run: |
+          {
+            echo "<!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->"
+            echo "# what the jars in this repository can do, measured"
+            echo
+            echo "against \`${{ steps.which.outputs.tag }}\` on $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            cat tools/fabricjs/measured/latest.txt
+          } > tools/fabricjs/measured/latest.md
+          rm -f tools/fabricjs/measured/latest.txt
+          git config user.name 'fabricjs measure'
+          git config user.email 'noreply@github.com'
+          git add tools/fabricjs/measured/latest.md
+          git diff --cached --quiet && { echo "nothing changed"; exit 0; }
+          git commit -m "fabricjs: measured against ${{ steps.which.outputs.tag }} [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}

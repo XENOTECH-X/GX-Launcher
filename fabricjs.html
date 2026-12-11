@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FabricJS — run a Fabric mod in a built client</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 15px/1.55 system-ui, sans-serif; background: #14161a; color: #e6e8ea; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p.lead { margin: 0 0 22px; color: #a8b0b8; }
+  section { border: 1px solid #2a2f36; border-radius: 10px; padding: 16px 18px; margin: 0 0 16px; background: #191c21; }
+  h2 { font-size: 15px; margin: 0 0 12px; letter-spacing: .02em; text-transform: uppercase; color: #8f98a3; }
+  label { display: block; margin: 0 0 12px; }
+  label span { display: block; font-size: 13px; color: #a8b0b8; margin-bottom: 4px; }
+  input[type=file] { width: 100%; color: #cfd6dd; }
+  button { font: inherit; padding: 9px 18px; border-radius: 8px; border: 1px solid #3b8a4f; background: #2f7d43; color: #fff; cursor: pointer; }
+  button[disabled] { opacity: .5; cursor: default; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #0f1115; border: 1px solid #232830; border-radius: 8px; padding: 12px; margin: 12px 0 0; font: 13px/1.5 ui-monospace, monospace; max-height: 420px; overflow: auto; }
+  #verdict { font-size: 15px; margin: 14px 0 0; }
+  #verdict.ok { color: #7fd58f; }
+  #verdict.bad { color: #f08c8c; }
+  #frame { width: 100%; height: 70vh; border: 1px solid #2a2f36; border-radius: 10px; background: #000; }
+  #stage { display: none; margin-top: 16px; }
+  .hint { color: #8f98a3; font-size: 13px; }
+  code { font: 13px ui-monospace, monospace; color: #cfd6dd; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Run a Fabric mod in a built client</h1>
+  <p class="lead">
+    This takes the client this repository builds, the two files that build publishes next to it
+    (<code>names.json</code> and <code>spans.tsv</code>), and one or more mod jars — then loads the
+    mod into the client and tells you exactly what could be hooked and what could not.
+  </p>
+
+  <section>
+    <h2>Files</h2>
+    <label><span>The client — the <code>.html</code> the build publishes</span>
+      <input id="client" type="file" accept=".html,text/html"></label>
+    <label><span>The name table — <code>names.json</code> from the same build</span>
+      <input id="names" type="file" accept=".json,application/json"></label>
+    <label><span>The call-site sidecar — <code>spans.tsv</code> from the same build (needed for any mod that hooks a call inside a method)</span>
+      <input id="spans" type="file" accept=".tsv,.txt,text/plain"></label>
+    <label><span>Mod jars — Fabric 26.2 mods</span>
+      <input id="mods" type="file" accept=".jar" multiple></label>
+    <button id="run" disabled>Load the client with these mods</button>
+    <button id="demo" type="button" title="fetch the four files tools/fabricjs/page/demo.js writes to out/demo">Or try the small demo</button>
+    <p class="hint" id="need">
+      Pick a client, a name table and at least one jar. The sidecar is optional but a client
+      without one cannot splice call sites, and the report will say so.
+    </p>
+  </section>
+
+  <section>
+    <h2>Result</h2>
+    <p id="verdict">Nothing loaded yet.</p>
+    <pre id="report" hidden></pre>
+  </section>
+
+  <div id="stage"><iframe id="frame" title="the client"></iframe></div>
+</main>
+
+<!-- built by: node tools/fabricjs/runtime/bundle.js -o out/fabricjs.bundle.js -->
+<script src="out/fabricjs.bundle.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function textOf(file) { return file ? file.text() : Promise.resolve(null); }
+
+  /**
+   * Load one page's worth of work: read the jar, splice the client, write it into `mount`, then
+   * apply the method hooks and start the mods.
+   *
+   * The order is not cosmetic. `$fj` has to be on the client's window *before* the client's
+   * script runs, or every spliced call throws. The method hooks have to be applied *after* it
+   * runs, because the classes they wrap are properties the client defines. So the client is
+   * written between the two, and `start()` is called once the document has loaded.
+   *
+   * Everything here is handed in, so this function runs the same way in a test as in a page.
+   */
+  async function load(options) {
+    var api = options.api || window.fabricjs;
+    var mount = options.mount;
+    var log = options.log || function () {};
+
+    if (!api) throw new Error('fabricjs.bundle.js did not load — build it with: node tools/fabricjs/runtime/bundle.js -o out/fabricjs.bundle.js');
+    if (!mount || !mount.contentWindow) throw new Error('there is no window to boot the client into');
+
+    var names = JSON.parse(options.namesText);
+    var sidecar = options.spansText ? api.sidecar(options.spansText) : null;
+    var win = mount.contentWindow;
+
+    var booted = await api.boot({
+      html: options.clientText,
+      names: names,
+      spans: sidecar,
+      jars: options.jars,
+      global: win,
+      log: log
+    });
+
+    /* before the client's own script: the spliced calls are `$fj(site, receiver, args, original)` */
+    win.$fj = booted.hook.$fj;
+
+    /* a client that never fires load is not a reason to hang the page, and a client that does
+     * must not leave a timer behind holding the tab open */
+    var timeoutMs = options.timeoutMs || 15000;
+    var loaded = new Promise(function (resolve) {
+      var timer = setTimeout(function () { resolve('timeout'); }, timeoutMs);
+      win.addEventListener('load', function () { clearTimeout(timer); resolve('load'); }, { once: true });
+    });
+
+    win.document.open();
+    win.document.write(booted.html);
+    win.document.close();
+    var waited = await loaded;
+
+    /* the client's classes exist now, so the method hooks can be wrapped and the mods started */
+    var started = [];
+    var startError = null;
+    try { started = booted.start(); } catch (e) { startError = e.message || String(e); }
+
+    return {
+      waited: waited,
+      booted: booted,
+      started: started,
+      startError: startError,
+      summary: summarise(booted, started, startError)
+    };
+  }
+
+  /** The plain answer first, then the list. No jargon before the sentence that matters. */
+  function summarise(booted, started, startError) {
+    var mods = (booted.mods || []).map(function (m) { return m.mod.id; });
+    var installed = booted.installed.length;
+    var patched = booted.patched.length;
+    var refused = booted.refused.length;
+    var patchErrors = booted.patchErrors.length;
+    var lines = [];
+
+    if (!mods.length) {
+      lines.push('No mod loaded. The client ran on its own.');
+    } else {
+      lines.push(mods.join(', ') + ' ' + (mods.length === 1 ? 'is' : 'are') + ' in the client.');
+      lines.push('Hooked ' + installed + ' call site' + (installed === 1 ? '' : 's') +
+        ', wrapped ' + patched + ' method' + (patched === 1 ? '' : 's') + '.');
+      if (refused || patchErrors) {
+        lines.push('Refused ' + refused + ' handler' + (refused === 1 ? '' : 's') +
+          (patchErrors ? ' and failed to wrap ' + patchErrors : '') + ' — the reasons are below, by name.');
+      } else {
+        lines.push('Nothing was refused.');
+      }
+    }
+    if (startError) lines.push('Starting the mods threw: ' + startError);
+    (started || []).forEach(function (s) {
+      lines.push('  started ' + s.mod + (s.error ? ' — ' + s.error : ''));
+    });
+    return lines.join('\n');
+  }
+
+  /** the whole report, for a human reading it: what was hooked, what was not, and why */
+  function detail(result) {
+    var b = result.booted;
+    var out = [];
+    out.push('spliced call sites: ' + b.spliced.length + (b.missing.length ? ' (' + b.missing.length + ' not found)' : ''));
+    out.push('pending method hooks: ' + b.pending.length);
+    if (!b.refused.length) out.push('refused: none');
+    b.refused.forEach(function (r) {
+      out.push('refused  ' + (r.mod || '?') + ': ' + r.reason);
+    });
+    b.patchErrors.forEach(function (r) {
+      out.push('not wrapped  ' + (r.mod || '?') + ': ' + r.reason);
+    });
+    b.installed.forEach(function (i) {
+      out.push('hooked  ' + i.mod + ' — ' + i.injector + ' on ' + (i.callee || i.mixin) + ' (' + i.mode + ', site ' + i.site + ')');
+    });
+    b.patched.forEach(function (p) {
+      out.push('wrapped  ' + p.mod + ' — ' + p.injector + ' on ' + p.target + '.' + p.key + ' (' + p.mode + ')');
+    });
+    return out.join('\n');
+  }
+
+  /* The demo is four files on this server (tools/fabricjs/page/demo.js writes them). Fetching them
+   * is the only way to try the page where picking a file off the disk is not possible — a hosted
+   * copy, a preview — and it is the fastest way to see the page work at all. */
+  async function demoSources(fetchImpl) {
+    var get = fetchImpl || window.fetch;
+    var read = async function (name) {
+      var response = await get('out/demo/' + name, { cache: 'no-store' });
+      if (!response.ok) throw new Error('out/demo/' + name + ' is not there (' + response.status +
+        ') — build it with: node tools/fabricjs/page/demo.js');
+      return response;
+    };
+    var html = await (await read('client.html')).text();
+    var names = await (await read('names.json')).text();
+    var spansText = await (await read('spans.tsv')).text();
+    var jar = new Uint8Array(await (await read('demo-mod.jar')).arrayBuffer());
+    return { clientText: html, namesText: names, spansText: spansText, jars: [jar], demo: true };
+  }
+
+  function ready() {
+    var client = $('client').files[0];
+    var names = $('names').files[0];
+    var mods = Array.prototype.slice.call($('mods').files);
+    var ok = !!(client && names && mods.length);
+    $('run').disabled = !ok;
+    $('need').textContent = ok
+      ? 'Ready. ' + mods.length + ' jar' + (mods.length === 1 ? '' : 's') + ' selected.'
+      : 'Pick a client, a name table and at least one jar.';
+    return ok;
+  }
+
+  ['client', 'names', 'spans', 'mods'].forEach(function (id) {
+    $(id).addEventListener('change', ready);
+  });
+
+  /* the bundle is generated, not committed: say so before someone picks four files and wonders
+   * why the button does nothing */
+  if (!window.fabricjs) {
+    $('need').textContent = 'The runtime bundle is not next to this page. Build it with: ' +
+      'node tools/fabricjs/runtime/bundle.js -o out/fabricjs.bundle.js — then reload.';
+    $('need').className = 'hint bad';
+  }
+
+  $('demo').addEventListener('click', async function () {
+    var button = this;
+    button.disabled = true;
+    var verdict = $('verdict');
+    verdict.className = '';
+    verdict.textContent = 'Fetching out/demo…';
+    try {
+      var sources = await demoSources();
+      verdict.textContent = 'Splicing the demo client…';
+      $('stage').style.display = 'block';
+      var result = await load({
+        api: window.fabricjs,
+        clientText: sources.clientText,
+        namesText: sources.namesText,
+        spansText: sources.spansText,
+        jars: sources.jars,
+        mount: $('frame')
+      });
+      verdict.textContent = result.summary;
+      verdict.className = result.booted.refused.length || result.booted.patchErrors.length ? 'bad' : 'ok';
+      $('report').hidden = false;
+      $('report').textContent = detail(result);
+    } catch (e) {
+      verdict.className = 'bad';
+      verdict.textContent = e && e.message ? e.message : String(e);
+      $('report').hidden = true;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('run').addEventListener('click', async function () {
+    var button = this;
+    button.disabled = true;
+    var verdict = $('verdict');
+    var report = $('report');
+    verdict.className = '';
+    verdict.textContent = 'Reading the jar and splicing the client…';
+    report.hidden = true;
+
+    try {
+      var jars = [];
+      var files = Array.prototype.slice.call($('mods').files);
+      for (var i = 0; i < files.length; i++) {
+        jars.push(new Uint8Array(await files[i].arrayBuffer()));
+      }
+      $('stage').style.display = 'block';
+
+      var result = await load({
+        clientText: await textOf($('client').files[0]),
+        namesText: await textOf($('names').files[0]),
+        spansText: $('spans').files[0] ? await textOf($('spans').files[0]) : null,
+        jars: jars,
+        mount: $('frame')
+      });
+
+      verdict.textContent = result.summary;
+      verdict.className = result.booted.refused.length || result.booted.patchErrors.length ? 'bad' : 'ok';
+      report.hidden = false;
+      report.textContent = detail(result);
+    } catch (e) {
+      verdict.className = 'bad';
+      verdict.textContent = e && e.message ? e.message : String(e);
+      report.hidden = true;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  window.fabricjsPage = { load: load, summarise: summarise, detail: detail, demoSources: demoSources };
+})();
+</script>
+</body>
+</html>
