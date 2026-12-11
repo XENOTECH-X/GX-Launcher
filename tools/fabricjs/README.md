@@ -338,11 +338,11 @@ loader's `strict: false` reports them rather than refusing the mod.
 ## What happens if you pick AppleSkin today
 
 Measured on `fabricjs-15` with the loader running against the real table (`load:` in
-`measured/latest.md`): **`prepared`, 70 of ~1,400 call sites unbound.** Not a guess about a
+`measured/latest.md`): **`prepared`, 66 of ~1,400 call sites unbound.** Not a guess about a
 rebuild — the loader runs and every site is either bound or named.
 
-What the 70 are, by family: `java/lang` 21, `me/shedaniel` 11 (AutoConfig, guarded), `net.minecraft`
-10, `com/mrcrayfish` 9 (Configured, guarded), `net.fabricmc` 8, `java/util` 5. Half of what is left
+What the 66 are, by family: `java/lang` 21, `me/shedaniel` 11 (AutoConfig, guarded), `net.minecraft`
+10, `com/mrcrayfish` 9 (Configured, guarded), `net.fabricmc` 7, `java/util` 5. Half of what is left
 is optional integrations that AppleSkin itself guards with `isModLoaded`.
 
 The path there, measured on every step:
@@ -352,23 +352,44 @@ The path there, measured on every step:
 | 1,172 | the number as first measured — `bind` refused a site at its *class* before asking whether the *method* had a name, and the loader was given no window, so every lookup failed |
 | 223 | TeaVM names a method per descriptor, so the name is used when the class is absent; a recorded name is trusted even off the interface's prototype; the load measurement got a stub window |
 | 142 | `runtime/jdk.js`: Math, String, the boxes, `Objects`, `System` — pure JDK members a compiled game never carries |
-| 70 | `Writer.append` as `write`, `List.of`/`Set.of` as runtime lists, `Modifier`'s masks, `Character`'s int overloads |
 | 81 | `derive.js` reads `(int)Math.floor(v)` (a static call with a cast), `Identifier`'s factories through the client's `<init>`, `FabricLoader`'s guards, `Writer.append` as `write`, and Fabric's event/networking surfaces as inert registries |
+| 70 | `Writer.append` as `write`, `List.of`/`Set.of` as runtime lists, `Modifier`'s masks, `Character`'s int overloads |
+| 66 | `runtime/vfs.js`: a config directory — `FabricLoader.getConfigDir()`, `Path`, `File`, `Files`, a `BufferedWriter` over a `Map` |
 
-So the honest answer to "would it run": it would load, register its listeners, and the HUD hook
-would draw with the members it has. The paths that reach an unbound site throw *at the call*, with
-the symbol in the message, so the failure is a missing number on a bar rather than a dead client.
+So the honest answer to "would it run": it loads, and its initialiser is four calls long —
+`ClientSyncHandler.init`, `ModConfig.init`, `HUDOverlayHandler.init`, `TooltipOverlayHandler.init`.
+The site count alone does not say whether those four return, because a single unbound site inside
+one of them ends that call and everything after it; so the question was asked of the jar's own
+bytecode, one call at a time:
+
+| the call | what it asks for | state |
+|---|---|---|
+| `ClientSyncHandler.init` | three `ClientPlayNetworking.registerGlobalReceiver` | served (inert registry) |
+| `ModConfig.init` | `FabricLoader.getConfigDir().resolve(…)`, then `load()` → `exists()` = no → `save()` | **served since the 66**: the virtual config directory |
+| `HUDOverlayHandler.init` | `new Vector<>()` twice and a `Random` | **served since the 66**: `NEW` makes Vector/Stack/ArrayList as runtime lists, `setSize` written by hand |
+| `TooltipOverlayHandler.init` | event registration only | served |
+| then `DebugScreenEntries.register` | the one site left in the initialiser | refused at the call; the initialiser's throw is caught by `run()` and reported, not fatal |
+
+That is the first time the whole initialiser has a path, and it is worth being exact about what it
+does *not* mean: the food bar's own render path (`HudMixin` → `onRenderFood` → `drawSaturationOverlay`)
+has not been executed here either. The two sites on it that are still unbound are
+`StringDecomposer.iterateFormatted` (the first food tooltip) and `ClientPlayNetworking$Context.client()`
+(the first sync packet). Both throw *at the call*, with the symbol in the message.
+
 What is still not claimed: this has not been run against a live client from this sandbox — the
 161 MB build is not reachable here, and the honest place to find out is the page.
 
 The next three things, in order of how many sites they free:
 
+Ordered by what a first run touches, not by count:
+
 | what | sites | how |
 |---|---|---|
+| `StringDecomposer.iterateFormatted(FormattedText, Style, FormattedCharSink)` | 1 | the first food tooltip: a loop over the text, calling back into a Java functional interface |
+| `ClientPlayNetworking$Context.client()` | 3 | the first sync packet: the context object the surface hands a handler has to carry the client |
 | `Component.translatable(String)` | 2 | needs `MutableComponent.create(TranslatableContents…)` — a real body, not a one-liner |
 | `CustomPacketPayload.codec(…)` | 3 | delegates to `StreamCodec.ofMember`, which the client does not carry |
-| `StringDecomposer.iterateFormatted(…)` | 1 | a loop over the text, calling back into a Java functional interface |
-| `Enum.valueOf(Class, String)` | 3 | needs the class object's `values()` |
+| `Enum.valueOf(Class, String)` / `Class.forName` | 3 + 2 | the class registry: also Mod Menu's 400 |
 
 ## Status
 
