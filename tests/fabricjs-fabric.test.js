@@ -1,0 +1,135 @@
+/* What a Fabric mod asks of fabric-api, and what this runtime answers.
+ *
+ * The measurement is the point: AppleSkin names eight members of fabric-api in its whole
+ * bytecode, and each of the eight is either served or refused by name. A stand-in that returns
+ * undefined is what this suite exists to forbid. */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const jar = require('../tools/fabricjs/loader/jar');
+const { parse } = require('../tools/mod2efi/lib/classfile');
+const fabric = require('../tools/fabricjs/runtime/fabric');
+
+let passes = 0;
+const failures = [];
+function check(name, pass, detail) {
+  if (pass) { passes++; console.log(`PASS ${name}${detail === undefined ? '' : `  [${detail}]`}`); }
+  else { failures.push(name); console.log(`FAIL ${name}${detail === undefined ? '' : `  [${detail}]`}`); }
+}
+
+const surface = fabric.createSurface({ mods: [{ id: 'appleskin', version: '3.0.10' }] });
+
+/* ---------- the event bus ---------- */
+
+{
+  const event = fabric.createEvent();
+  const order = [];
+  event.register(() => order.push('first'));
+  event.register(() => order.push('second'));
+  event.invoker()();
+  check('a listener registered on an event is called when it is invoked', order.length === 2, order.join(','));
+  check('later listeners run first, as an array-backed event invokes them', order[0] === 'second', order.join(','));
+}
+
+{
+  const event = fabric.createEvent();
+  const seen = [];
+  event.register((a1, a2) => { seen.push([a1, a2]); return 1; });
+  event.register(() => 42);
+  const result = event.invoker()(7, 9);
+  check('the arguments reach every listener', seen.length === 1 && seen[0][0] === 7 && seen[0][1] === 9, JSON.stringify(seen));
+  // listeners run from the end of the array backwards, so the first one registered runs last,
+  // and its return is the one the invoker answers — 42 is overwritten, which is Fabric's rule too
+  check('and the invoker answers the listener that ran last, which is the first one registered',
+    result === 1, result);
+}
+
+{
+  const event = fabric.createEvent();
+  let threw = null;
+  try { event.register('not a function'); } catch (e) { threw = e.message; }
+  check('a listener that is not a function is refused rather than stored', threw && /has to be a function/.test(threw), threw);
+}
+
+/* ---------- the loader handle ---------- */
+
+{
+  const loader = surface.call('net.fabricmc.loader.api.FabricLoader#getInstance ()Lnet/fabricmc/loader/api/FabricLoader;');
+  check('FabricLoader.getInstance() knows the mod it was given', loader.isModLoaded('appleskin'));
+  check('and does not claim a mod that is not there', !loader.isModLoaded('create'));
+}
+
+/* ---------- the tick events ---------- */
+
+{
+  const ref = 'net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents#END_LEVEL_TICK Lnet/fabricmc/fabric/api/event/Event;';
+  const a = surface.field(ref);
+  const b = surface.field(ref);
+  let hits = 0;
+  a.register(() => { hits++; });
+  b.invoker()();
+  check('a tick event read twice is one event, so a listener registered through either is called', hits === 1, hits);
+}
+
+/* ---------- the measurement ---------- */
+
+const jarPath = path.join(__dirname, '..', 'appleskin-fabric-mc26.2-3.0.10.jar');
+if (!fs.existsSync(jarPath)) {
+  console.log('SKIP the real jar is not in the checkout: fabric-api members go unmeasured here');
+} else {
+  const files = jar.read(fs.readFileSync(jarPath));
+  const members = new Set();
+  for (const [name, buf] of files) {
+    if (!name.endsWith('.class') || name.startsWith('META-INF/versions/')) continue;
+    const parsed = parse(buf);
+    parsed.refs.methods.forEach(ref => { if (/^net\.fabricmc\./.test(ref)) members.add(ref); });
+    parsed.refs.fields.forEach(ref => { if (/^net\.fabricmc\./.test(ref)) members.add(ref); });
+  }
+  const refs = [...members].sort();
+  const audit = surface.audit(refs);
+
+  check('AppleSkin names eight members of fabric-api, and all eight are accounted for',
+    refs.length === 8 && audit.unknown.length === 0,
+    `${refs.length} named, ${audit.served.length} served, ${audit.refused.length} refused, ${audit.unknown.length} unknown`);
+
+  check('every refusal carries a sentence, not just a name',
+    audit.refused.every(r => typeof r.why === 'string' && r.why.split(' ').length >= 4),
+    audit.refused.map(r => r.why).join(' | ').slice(0, 120));
+
+  check('the networking calls are the ones refused, and they are named',
+    audit.refused.length === 3 && audit.refused.every(r => /networking/.test(r.ref)),
+    audit.refused.map(r => r.ref.split('#')[1].split(' ')[0]).join(', '));
+
+  const refused = audit.refused[0];
+  let threw = null;
+  try { surface.call(refused.ref); } catch (e) { threw = e.message; }
+  check('calling a refused member throws its sentence instead of returning undefined',
+    threw && threw.includes(refused.why), threw);
+
+  global.__refused = refused.ref;
+}
+
+/* ---------- refusals that are not on the list ---------- */
+
+{
+  let threw = null;
+  try { surface.call('net.fabricmc.fabric.api.transfer.v1.transaction.Transaction#open ()Lnet/fabricmc/fabric/api/transfer/v1/transaction/Transaction;'); }
+  catch (e) { threw = e.message; }
+  check('a member of the API nobody has heard of is refused too, not stubbed',
+    threw && /refused rather than stubbed/.test(threw), threw);
+}
+
+/* ---------- the report ---------- */
+
+{
+  const lines = fabric.render({ served: ['a#b ()V'], refused: [{ ref: 'c#d ()V', why: 'because it cannot' }], unknown: ['e#f ()V'] });
+  const text = lines.join('\n');
+  check('the report says how many of each, and names the refused member with its reason',
+    /1 served, 1 refused, 1 not known/.test(text) && text.includes('because it cannot') && text.includes('e#f'),
+    lines.length + ' lines');
+}
+
+console.log(failures.length ? `\nFAILURES\n${failures.map(f => '  ' + f).join('\n')}` : `\nALL PASS (${passes} checks)`);
+process.exit(failures.length ? 1 : 0);

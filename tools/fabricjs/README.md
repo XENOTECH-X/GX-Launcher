@@ -138,6 +138,7 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
 | 4 | loader: jar → `fabric.mod.json` → entrypoints → mixins → symbol resolve | **done** — `loader/`, 33 checks in `tests/fabricjs-loader.test.js` |
 | 5 | emitter: the jar's classes → JS, calling through the table | **done** — 532 of 532 methods of Mod Menu, longs included |
 | 6 | a real Fabric mod running in the page | method hooks done (`@Inject` HEAD/RETURN, `@Overwrite`); call-site splicing waits on the span sidecar |
+| 7 | fabric-api, as far as a mod actually reaches into it | **measured** — `runtime/fabric.js`, 14 checks in `tests/fabricjs-fabric.test.js`; AppleSkin's 8 members: 5 served, 3 refused by name |
 
 ## Reading a real jar
 
@@ -208,6 +209,48 @@ verdict is the number that matters and a percentage of the catalogue is not.
 The Mod Menu row is 2 of 8 now, not 1: `@ModifyArg` on a marked call is honoured by rewriting the
 argument in the call expression, and the other six ask for a local, a MixinExtras expression, or
 more values than the call offers.
+
+## Fabric API, member by member
+
+Most mods declare `fabric-api` and call into it, and the honest question is not whether the
+API can be loaded — it cannot: the client is compiled JavaScript, and fabric-api is Java, so
+none of its bytecode will ever run here. The question that can be answered is which *members*
+a mod actually names, because a mod needs far less of the API than the API contains.
+
+AppleSkin `3.0.10+mc26.2`, measured over every class in its jar: **eight** members of
+fabric-api, in total.
+
+| member | state |
+|---|---|
+| `Event#register`, `Event#invoker` | served — a listener list, invoked back to front as Fabric's array-backed event does |
+| `EventFactory#createArrayBacked` | served — makes one of those |
+| `ServerTickEvents#END_LEVEL_TICK` | served — the event object exists and can be registered on |
+| `FabricLoader#getInstance` | served — `isModLoaded`, `getAllMods` against the mods that were loaded |
+| `ClientPlayNetworking#registerGlobalReceiver` | **refused** — a custom-payload channel the compiled client does not open |
+| `ServerPlayNetworking#send` | **refused** — the same channel, from the side a browser client does not have |
+| `PayloadTypeRegistry#clientboundPlay` | **refused** — a registry for that channel |
+
+That split is what `runtime/fabric.js` is: a table of members, each either served or refused
+with a sentence. There is no third state, and in particular no stub: `call()` throws for a
+member that was not provided, because a stand-in that returns `undefined` makes a mod look
+loaded and behave wrong. `loader/contract.js` prints the table for any jar:
+
+```
+$ node tools/fabricjs/loader/contract.js appleskin-fabric-mc26.2-3.0.10.jar
+fabric api: 8 members named — 5 served, 3 refused, 0 not known
+  served   net.fabricmc.loader.api.FabricLoader#getInstance ()Lnet/fabricmc/loader/api/FabricLoader;
+  refused  net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking#registerGlobalReceiver (...)
+           registering a global receiver needs a custom-payload channel, and the compiled client opens none
+```
+
+So AppleSkin's HUD work — ten `@Inject`s, all honourable — is not the part standing between it
+and the screen. Its networking is, and that is one channel to open, not an API to port.
+
+Two consequences worth stating plainly. A mod whose fabric-api use is all init-time
+(`FabricLoader`, `EventFactory`, `*Events`) needs no additional work at all. A mod that
+registers content (`Registry.register`, `ItemGroupEvents`, `ClientTickEvents` with real
+objects) needs those members served *and* the game-side hook they act on; the member table
+is what makes the gap countable instead of mysterious.
 
 ## Three ways around a call site
 

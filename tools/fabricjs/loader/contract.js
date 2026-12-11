@@ -19,6 +19,7 @@ const modjs = require('./mod');
 const mixins = require('./mixins');
 const spans = require('./spans');
 const page = require('../runtime/page');
+const fabricApi = require('../runtime/fabric');
 const patches = require('../runtime/patches');
 
 const isMc = n => /^net\.minecraft\./.test(n) || /^com\.mojang\./.test(n);
@@ -62,6 +63,9 @@ function contract(files, opts = {}) {
   const classes = [];
   const symbols = { mc: new Set(), fabric: new Set(), mixin: new Set(), lwjgl: new Set(), jdk: new Set(), other: new Set() };
   const unresolved = { classes: [], methods: [], fields: [] };
+  /* the members of fabric-api this jar calls, in the spelling the bytecode uses — a class name
+   * alone says nothing about whether a call can be answered */
+  const fabricMembers = new Set();
   const broken = [];
   let refsTotal = 0;
 
@@ -78,6 +82,9 @@ function contract(files, opts = {}) {
       interfaces: parsed.interfaces || [],
       methods: (parsed.methods || []).length
     });
+
+    parsed.refs.methods.forEach(ref => { if (isFabric(String(ref))) fabricMembers.add(ref); });
+    parsed.refs.fields.forEach(ref => { if (isFabric(String(ref))) fabricMembers.add(ref); });
 
     parsed.refs.classes.forEach(ref => {
       const cls = ref;
@@ -170,6 +177,9 @@ function contract(files, opts = {}) {
   mixinReport.spliced = spliced.length;
   mixinReport.methodHooks = methodHooks;
 
+  const fabric = fabricApi.createSurface();
+  const fabricAudit = fabric.audit([...fabricMembers].sort());
+
   const blocked = mixinReport.handlers.filter(h => !h.ok);
   const refused = !modRead.ok;
   const missing = dedupe(unresolved.classes).length + dedupe(unresolved.methods).length + dedupe(unresolved.fields).length;
@@ -194,6 +204,8 @@ function contract(files, opts = {}) {
     blocked: blocked.map(h => `${h.mixin}#${h.method} ${h.injector}: ${h.why}`),
     symbols: Object.fromEntries(Object.entries(symbols).map(([k, v]) => [k, dedupe([...v])])),
     counts,
+    fabricMembers: [...fabricMembers].sort(),
+    fabricAudit,
     refsTotal,
     unresolved: {
       classes: dedupe(unresolved.classes),
@@ -230,6 +242,10 @@ function render(report) {
   out.push(`classes: ${report.classes.length}`);
   out.push(`symbols: minecraft ${c.mc}, fabric ${c.fabric}, mixin ${c.mixin}, lwjgl ${c.lwjgl}, ` +
     `jdk ${c.jdk}, other ${c.other}  (${report.refsTotal} references)`);
+
+  if (report.fabricAudit && report.fabricAudit.served.concat(report.fabricAudit.refused, report.fabricAudit.unknown).length) {
+    fabricApi.render(report.fabricAudit).forEach(line => out.push(line));
+  }
 
   if (report.mixins.handlers.length) {
     const ways = [
