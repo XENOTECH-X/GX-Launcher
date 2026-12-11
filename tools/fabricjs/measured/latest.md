@@ -1,7 +1,7 @@
 <!-- written by .github/workflows/measure-fabricjs.yml; do not edit by hand -->
 # what the jars in this repository can do, measured
 
-against `fabricjs-15` on 2026-12-11T11:34:05Z
+against `fabricjs-15` on 2026-12-11T11:37:25Z
 
 # measured against this build
 
@@ -289,6 +289,7 @@ answered: 15 of 23 unresolved client methods — a body the source decides outri
 
 load: prepared — 1172 site(s) unbound, 1173 error line(s)
   by family: java/lang 511, java/util 248, net.minecraft 125, java/io 50, net.fabricmc 41, me/shedaniel 13
+  busiest members: java/lang/StringBuilder.append(Ljava/lang/String;)Ljava/lang/StringBuilder; ×153, java/lang/StringBuilder.toString()Ljava/lang/String; ×56, java/lang/StringBuilder.<init>()V ×55, java/lang/StringBuilder.append(C)Ljava/lang/StringBuilder; ×40, java/util/Iterator.next()Ljava/lang/Object; ×36, java/util/List.size()I ×31, java/util/List.iterator()Ljava/util/Iterator; ×26, java/io/Writer.append(Ljava/lang/CharSequence;)Ljava/io/Writer; ×18, java/util/List.get(I)Ljava/lang/Object; ×17, java/util/Map.put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; ×15, java/lang/StringBuilder.append(I)Ljava/lang/StringBuilder; ×14, java/lang/Math.ceil(D)D ×13
   busiest: StringBuilder 268, List 100, Writer 40, Iterator 36, String 35, Math 34, Map 32, Class 25
   cannot translate squeek/appleskin/gui/ConfiguredConfigProvider$LeafEntry.class.<init>(Ljava/lang/String;)V: invokedynamic bootstrapped by java/lang/runtime/SwitchBootstraps.typeSwitch (at 91)
   cannot bind net/fabricmc/loader/api/FabricLoader.getInstance()Lnet/fabricmc/loader/api/FabricLoader;: class net.fabricmc.loader.api.FabricLoader is not in the name table
@@ -464,6 +465,7 @@ answered: 4 of 25 unresolved client methods — a body the source decides outrig
 
 load: prepared — 1125 site(s) unbound, 1125 error line(s)
   by family: net.minecraft 447, java/lang 198, java/util 115, org/joml 39, java/awt 36, org/slf4j 31
+  busiest members: net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×32, java/lang/Float.floatValue()F ×19, net/minecraft/util/Mth.lerp(DDD)D ×16, net/minecraft/client/Minecraft.guiLnet/minecraft/client/gui/Gui; ×14, java/lang/Float.valueOf(F)Ljava/lang/Float; ×14, org/joml/Vector3f.<init>(FFF)V ×13, net/minecraft/util/RandomSource.nextFloat()F ×13, net/minecraft/client/renderer/texture/Stitcher.registerSprite(Lnet/minecraft/client/renderer/texture/Stitcher$Entry;)V ×12, java/util/Iterator.next()Ljava/lang/Object; ×11, net/minecraft/client/Minecraft.levelLnet/minecraft/client/multiplayer/ClientLevel; ×11, net/minecraft/network/chat/Component.literal(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×11, java/lang/Double.TYPELjava/lang/Class; ×10
   busiest: Component 50, Mth 46, Minecraft 45, Float 42, Color 36, Field 31, Logger 31, List 29
   cannot bind com/google/gson/reflect/TypeToken.<init>()V: com.google.gson.reflect.TypeToken.<init>()V is not an instance method in the client
   cannot bind java/awt/Color.decode(Ljava/lang/String;)Ljava/awt/Color;: class java.awt.Color is not in the name table
@@ -1031,6 +1033,7 @@ answered: 3 of 23 unresolved client methods — a body the source decides outrig
 
 load: prepared — 1589 site(s) unbound, 1589 error line(s)
   by family: java/util 517, net.minecraft 374, net.fabricmc 156, java/lang 144, com/google 105, java/net 45
+  busiest members: java/util/Iterator.next()Ljava/lang/Object; ×49, net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; ×36, java/util/Set.contains(Ljava/lang/Object;)Z ×29, java/util/List.iterator()Ljava/util/Iterator; ×27, java/util/Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object; ×27, java/util/Locale.ROOTLjava/util/Locale; ×21, java/util/Map.put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; ×20, java/util/Set.add(Ljava/lang/Object;)Z ×20, java/lang/String.toLowerCase(Ljava/util/Locale;)Ljava/lang/String; ×20, net/minecraft/client/Minecraft.fontLnet/minecraft/client/gui/Font; ×20, java/util/HashMap.<init>()V ×18, java/util/Map.get(Ljava/lang/Object;)Ljava/lang/Object; ×17
   busiest: List 76, Map 75, Set 69, Component 66, String 64, Optional 62, Stream 51, Iterator 49
   cannot bind java/util/Set.contains(Ljava/lang/Object;)Z: java.util.Set.contains(Ljava/lang/Object;)Z is not an instance method in the client
   cannot bind java/util/List.iterator()Ljava/util/Iterator;: java.util.List.iterator()Ljava/util/Iterator; is not an instance method in the client
