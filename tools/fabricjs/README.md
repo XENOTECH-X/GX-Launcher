@@ -60,8 +60,9 @@ third — keep the names, but write them down.
    different build is worse than no table: the loader would call into whatever happens to share
    the alias.
 
-`.github/workflows/build-fabricjs.yml` runs the whole thing against a pinned workspace and
-publishes one client plus one `names.json`.
+`.github/workflows/build-fabricjs.yml` runs the whole thing against a pinned workspace: it
+compiles the JavaScript target (`:target_teavm:teavm`), packs the result into one HTML with
+`names/pack-single-html.js`, and publishes the client and its `names.json` together.
 
 ## What names.json is
 
@@ -122,10 +123,10 @@ Same as `forgejs`, and for the same reason: **bind, don't pretend.**
 |---|---|---|
 | 1 | TeaVM records every name it assigns | done — `names/`, 18 checks in `tests/fabricjs-names.test.js` |
 | 2 | table → `names.json`, verified against the built HTML | done |
-| 3 | a client built with a table (1.21.11 / 26.2) | needs a pinned workspace — see the workflow inputs |
+| 3 | a client built with a table | JavaScript target of the pinned workspace, in the workflow; wasm-gc clients are out of scope |
 | 4 | loader: jar → `fabric.mod.json` → entrypoints → mixins → symbol resolve | **done** — `loader/`, 33 checks in `tests/fabricjs-loader.test.js` |
-| 5 | emitter: the jar's classes → JS, calling through the table | next |
-| 6 | a real Fabric mod running in the page | after 5 |
+| 5 | emitter: the jar's classes → JS, calling through the table | **done** — 532 of 532 methods of Mod Menu, longs included |
+| 6 | a real Fabric mod running in the page | method hooks done (`@Inject` HEAD/RETURN, `@Overwrite`); call-site splicing waits on the span sidecar |
 
 ## Reading a real jar
 
