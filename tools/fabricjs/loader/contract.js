@@ -245,6 +245,13 @@ function render(report) {
 
   if (report.fabricAudit && report.fabricAudit.served.concat(report.fabricAudit.refused, report.fabricAudit.unknown).length) {
     fabricApi.render(report.fabricAudit).forEach(line => out.push(line));
+    /* the refusals above are reached from this jar's own classes — that is how they were found —
+     * so a mod that needs them does not run past its first call, whatever its mixins can do */
+    const refusedTotal = report.fabricAudit.refused.length + report.fabricAudit.unknown.length;
+    if (refusedTotal) {
+      out.push(`  this mod's own code calls ${refusedTotal} of those, so it stops at the first of ` +
+        'them however many of its mixins are honourable');
+    }
   }
 
   if (report.mixins.handlers.length) {

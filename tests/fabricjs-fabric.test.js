@@ -50,7 +50,18 @@ const surface = fabric.createSurface({ mods: [{ id: 'appleskin', version: '3.0.1
   const event = fabric.createEvent();
   let threw = null;
   try { event.register('not a function'); } catch (e) { threw = e.message; }
-  check('a listener that is not a function is refused rather than stored', threw && /has to be a function/.test(threw), threw);
+  check('a listener that is not callable is refused rather than stored',
+    threw && /has to be a function or an object with invoke/.test(threw), threw);
+}
+
+{
+  /* a translated Java listener is an object with the interface method on it */
+  const event = fabric.createEvent();
+  const seen = [];
+  event.register({ invoke: (...args) => seen.push(args) });
+  event.invoker()(5);
+  check('a listener object with invoke() is called the same way a function is',
+    seen.length === 1 && seen[0][0] === 5, JSON.stringify(seen));
 }
 
 /* ---------- the loader handle ---------- */

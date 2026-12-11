@@ -27,10 +27,14 @@ function createEvent() {
   const listeners = [];
   return {
     register(listener) {
-      if (typeof listener !== 'function') {
-        throw new Error('fabricjs: an event listener has to be a function');
+      if (typeof listener === 'function') { listeners.push(listener); return; }
+      /* a translated Java listener is an object whose interface method is `invoke`; Fabric's own
+       * listeners are that shape too, so both are accepted and neither is guessed at */
+      if (listener && typeof listener.invoke === 'function') {
+        listeners.push((...args) => listener.invoke(...args));
+        return;
       }
-      listeners.push(listener);
+      throw new Error('fabricjs: an event listener has to be a function or an object with invoke()');
     },
     invoker() {
       return (...args) => {
