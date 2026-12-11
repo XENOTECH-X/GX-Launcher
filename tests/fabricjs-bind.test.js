@@ -254,6 +254,41 @@ check('and the mixin class binds every one of its sites',
     staticOne.refused[0] && staticOne.refused[0].why);
 }
 
+/* ---------------- a member whose class the table does not carry ---------------- */
+{
+  /* TeaVM names a method per descriptor, not per class, so `List.size()I` has one name in the whole
+   * program. A site naming `java.util.List` therefore does not need `java.util.List` in `classes`;
+   * before this, every JDK interface a mod's own Java reached for was refused at the class line, and
+   * those refusals were most of AppleSkin's unbound sites. */
+  const globalNames = {
+    classes: {},
+    instanceMethods: { 'size()I': 'sz', 'next()Ljava/lang/Object;': 'nx' },
+    staticMethods: {},
+    instanceFields: { count: 'c0' },
+    staticFields: {}
+  };
+  const client = require('../tools/fabricjs/runtime/receiver').receiver({ global: {}, names: globalNames });
+  const listSite = { id: 90, kind: 'interface', owner: 'java/util/List', name: 'size', desc: '()I' };
+  const size = bind.resolveSite(listSite, { names: globalNames, client });
+  check('a method is found by its descriptor when its class is not in the table',
+    typeof size.call === 'function' && size.call({ sz: () => 12 }) === 12, size.reason || size.from);
+  check('and the reason says the name came from the descriptor, not the class',
+    /descriptor name 'sz'/.test(size.from || ''), size.from);
+
+  const missing = bind.resolveSite({ id: 91, kind: 'interface', owner: 'java/util/List', name: 'clear', desc: '()V' },
+    { names: globalNames, client });
+  check('a member with no name anywhere is still refused', /is not in the name table/.test(missing.reason || ''), missing.reason);
+
+  /* the guard is at the call, naming the property it wanted: an object of the wrong class says so */
+  let wrong = null;
+  try { size.call({}); } catch (e) { wrong = e.message; }
+  check('an object without the name fails at the call, naming it', /receiver has no 'sz'/.test(wrong || ''), wrong);
+  check('a field is found the same way', (() => {
+    const field = bind.resolveField({ id: 92, kind: 'virtual', owner: 'java/util/List', name: 'count' }, { names: globalNames, client });
+    return field.call({ c0: 5 }) === 5;
+  })());
+}
+
 console.log(ok ? `\nALL PASS (${n} checks)` : '\nFAILURES');
 process.exit(ok ? 0 : 1);
 

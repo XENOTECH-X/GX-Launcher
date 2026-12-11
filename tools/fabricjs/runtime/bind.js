@@ -74,7 +74,7 @@ const SHIMS = new Set([
   'org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable'
 ]);
 
-const { receiver } = require('./receiver');
+const { receiver, fieldKey } = require('./receiver');
 const { createDerived } = require('./derived');
 const { served } = require('./served');
 
@@ -95,6 +95,33 @@ function lookupKeys(site) {
  * Resolve one site against a name table and an adapter. Returns {call, reason} — a callable
  * or a named reason it could not be built. Never returns undefined silently.
  */
+/**
+ * The client's name for a member whose *class* the table does not carry.
+ *
+ * TeaVM names a method per descriptor, not per class: `size()I` has one JavaScript name in the
+ * whole program, because a call site is resolved by looking the name up on the receiver. So a site
+ * naming `java.util.List` does not need `java.util.List` in `classes` at all — it needs the name
+ * `size()I` happens to have, which the table does carry whenever the client called that method
+ * from anywhere.
+ *
+ * Without this, every interface a mod's own Java reaches for (`List.size()`, `Iterator.next()`,
+ * `Map.put()`, `StringBuilder.append()`) was refused at the class line, and the count of unbound
+ * sites was dominated by the JDK rather than by the game.
+ */
+function descriptorName(names, site, owner) {
+  const desc = site.desc || '';
+  if (!desc) return null;
+  if (site.kind === 'static') {
+    const table = names.staticMethods || {};
+    const exact = table[`${owner}#${site.name}${desc}`];
+    if (exact) return exact;
+    /* no owner: accept a single answer rather than choose between two */
+    const hits = Object.keys(table).filter(k => k.endsWith(`#${site.name}${desc}`)).map(k => table[k]);
+    return new Set(hits).size === 1 ? [...new Set(hits)][0] : null;
+  }
+  return (names.instanceMethods || {})[`${site.name}${desc}`] || null;
+}
+
 /** one source-derived layer per name table: the arity indexes are built once, not per site */
 const sourceLayers = new WeakMap();
 function defaultDerived(names, client) {
@@ -191,6 +218,23 @@ function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
      * in a game, and that is exactly why `getLogger` is served rather than looked up */
     const hand = handed();
     if (hand && hand.call) return hand;
+    /* the class is missing, but the *method* may still have a name: one per descriptor, decided
+     * by the whole program rather than by this owner */
+    const key = site.kind === 'static' ? null : descriptorName(names, site, keys.owner);
+    if (key) {
+      const from = `descriptor name '${key}' for ${keys.method}, whose class ${keys.owner} the table does not carry`;
+      return {
+        call: (self, args) => {
+          if (self == null) throw new Error(`fabricjs: ${keys.owner}.${keys.method} called on null`);
+          const fn = self[key];
+          if (typeof fn !== 'function') {
+            throw new Error(`fabricjs: ${keys.owner}.${keys.method} — the receiver has no '${key}', so the name the table gives that descriptor is not on this object`);
+          }
+          return fn.apply(self, args || []);
+        },
+        from
+      };
+    }
     if (hand && hand.why) return { reason: hand.why };
     return { reason: `class ${keys.owner} is not in the name table` };
   }
@@ -267,7 +311,22 @@ function resolveField(site, { names, client, own, fabric }) {
       : self[site.name]) };
   }
   const alias = names.classes && names.classes[keys.owner];
-  if (!alias) return { reason: `class ${keys.owner} is not in the name table` };
+  if (!alias) {
+    /* fields are named per program too, so a field of a class the table does not carry is still
+     * readable when the field's own name is in the table */
+    const key = fieldKey(names, site.name);
+    if (key && site.kind !== 'static') {
+      return {
+        call: (self, ...values) => {
+          if (self == null) return undefined;
+          if (values.length) { self[key] = values[0]; return values[0]; }
+          return self[key];
+        },
+        from: `field name '${key}' for ${keys.owner}.${site.name}, whose class the table does not carry`
+      };
+    }
+    return { reason: `class ${keys.owner} is not in the name table` };
+  }
 
   if (site.kind === 'static') {
     const get = client.fieldGet && client.fieldGet(alias, site.name, true, { owner: keys.owner });
