@@ -1,3 +1,4 @@
+# bump: config directory (vfs) measured against fabricjs-15
 name: measure-fabricjs
 
 # Measures the jars in this repository against a build's own artifacts — names.json and spans.tsv
