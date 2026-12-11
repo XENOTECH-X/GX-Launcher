@@ -44,7 +44,10 @@ function createEvent() {
 }
 
 /* Every member of fabric-api this runtime can answer for, in the spelling the bytecode uses. */
+const { SemanticVersion } = require('./semver');
+
 const SERVED = new Map([
+  ['net.fabricmc.loader.api.SemanticVersion#parse (Ljava/lang/String;)Lnet/fabricmc/loader/api/SemanticVersion;', 'version'],
   ['net.fabricmc.fabric.api.event.Event#invoker ()Ljava/lang/Object;', 'event'],
   ['net.fabricmc.fabric.api.event.Event#register (Ljava/lang/Object;)V', 'event'],
   ['net.fabricmc.fabric.api.event.EventFactory#createArrayBacked (Ljava/lang/Class;Ljava/util/function/Function;)Lnet/fabricmc/fabric/api/event/Event;', 'factory'],
@@ -77,6 +80,22 @@ const REFUSED = new Map([
     'sending a payload needs the same channel, from the server side of a client that has no server socket'],
   ['net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry#clientboundPlay ()Lnet/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry;',
     'a payload registry exists to declare a channel the client does not have']
+]);
+
+/* Enum constants a mod reads with GETSTATIC. Each is a value the API defines, not a behaviour:
+ * `ModEnvironment.CLIENT` is the string 'client' with a type around it, and a mod comparing
+ * against it is asking a question this client can answer exactly. */
+const SERVED_ENUMS = new Map([
+  ['net.fabricmc.loader.api.metadata.ModEnvironment#CLIENT', 'CLIENT'],
+  ['net.fabricmc.loader.api.metadata.ModEnvironment#SERVER', 'SERVER'],
+  ['net.fabricmc.loader.api.metadata.ModEnvironment#UNIVERSAL', 'UNIVERSAL'],
+  ['net.fabricmc.loader.api.metadata.ModOrigin$Kind#PATH', 'PATH'],
+  ['net.fabricmc.loader.api.metadata.ModOrigin$Kind#NESTED', 'NESTED'],
+  ['net.fabricmc.loader.api.metadata.CustomValue$CvType#OBJECT', 'OBJECT'],
+  ['net.fabricmc.loader.api.metadata.CustomValue$CvType#STRING', 'STRING'],
+  ['net.fabricmc.loader.api.metadata.CustomValue$CvType#NUMBER', 'NUMBER'],
+  ['net.fabricmc.loader.api.metadata.CustomValue$CvType#BOOLEAN', 'BOOLEAN'],
+  ['net.fabricmc.loader.api.metadata.CustomValue$CvType#ARRAY', 'ARRAY']
 ]);
 
 /* Members whose object exists but is not fired yet: the reason is the hook that is missing. */
@@ -131,6 +150,7 @@ function createSurface(options = {}) {
       return made;
     }
     if (kind === 'loader') return loader;
+    if (kind === 'version') return SemanticVersion.parse(args[0]);
     if (SERVED_FIELDS.has(fieldKey(ref))) return tickEvent(SERVED_FIELDS.get(fieldKey(ref)));
     const why = REFUSED.get(ref);
     if (why) throw new Error(`fabricjs: ${ref} — ${why}`);
@@ -142,6 +162,12 @@ function createSurface(options = {}) {
     used.set(ref, (used.get(ref) || 0) + 1);
     const key = fieldKey(ref);
     if (SERVED_FIELDS.has(key)) return tickEvent(SERVED_FIELDS.get(key));
+    if (SERVED_ENUMS.has(key)) {
+      const constant = SERVED_ENUMS.get(key);
+      const type = key.split('#')[0];
+      return { name: constant, ordinal: [...SERVED_ENUMS.keys()].filter(k => k.split('#')[0] === type).indexOf(key),
+        toString: () => constant, $enum: type };
+    }
     const why = REFUSED.get(key);
     if (why) throw new Error(`fabricjs: ${ref} — ${why}`);
     throw new Error(`fabricjs: ${ref} is not part of the Fabric API this runtime knows, so it is refused rather than stubbed`);
@@ -156,7 +182,7 @@ function createSurface(options = {}) {
     refs.forEach(ref => {
       const key = String(ref);
       const field = fieldKey(key);
-      if (SERVED.has(key)) served.push(key);
+      if (SERVED.has(key) || SERVED_ENUMS.has(field)) served.push(key);
       else if (SERVED_FIELDS.has(field)) pending.push({ ref: key, why: PENDING_FIELDS.get(field) || 'nothing fires this yet' });
       else if (REFUSED.has(key) || REFUSED.has(field)) refused.push({ ref: key, why: REFUSED.get(key) || REFUSED.get(field) });
       else unknown.push(key);
@@ -199,5 +225,5 @@ function render(audit) {
 
 module.exports = {
   createSurface, createEvent, render,
-  SERVED, SERVED_FIELDS, PENDING_FIELDS, REFUSED
+  SERVED, SERVED_FIELDS, SERVED_ENUMS, PENDING_FIELDS, REFUSED, SemanticVersion
 };

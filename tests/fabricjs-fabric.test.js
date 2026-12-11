@@ -73,6 +73,33 @@ const surface = fabric.createSurface({ mods: [{ id: 'appleskin', version: '3.0.1
   check('a tick event read twice is one event, so a listener registered through either is called', hits === 1, hits);
 }
 
+/* ---------- value types: versions and enum constants ---------- */
+
+{
+  const { SemanticVersion } = fabric;
+  const v = SemanticVersion.parse('1.2.3-beta.1+b7');
+  check('a version keeps its components, prerelease key and build key apart',
+    v.getVersionComponent(0) === 1 && v.getVersionComponent(2) === 3 &&
+    v.getPrereleaseKey().join('.') === 'beta.1' && v.getBuildKey().join('.') === 'b7',
+    v.toString());
+  check('a missing component is zero, so 1.2 and 1.2.0 compare equal',
+    SemanticVersion.parse('1.2').compareTo(SemanticVersion.parse('1.2.0')) === 0 &&
+    SemanticVersion.parse('1.2').compareTo(SemanticVersion.parse('1.2.3')) < 0);
+  check('components compare as numbers, not as text', SemanticVersion.parse('1.2.10').compareTo(SemanticVersion.parse('1.2.9')) > 0);
+  check('a release outranks a prerelease of the same version',
+    SemanticVersion.parse('2.0.0').compareTo(SemanticVersion.parse('2.0.0-rc.1')) > 0 &&
+    SemanticVersion.parse('2.0.0-rc.1').compareTo(SemanticVersion.parse('2.0.0')) < 0);
+  check('and the build key never changes the order', SemanticVersion.parse('1.0.0+a').compareTo(SemanticVersion.parse('1.0.0+b')) === 0);
+
+  const env = surface.field('net.fabricmc.loader.api.metadata.ModEnvironment#CLIENT Lnet/fabricmc/loader/api/metadata/ModEnvironment;');
+  check('an enum constant is handed out as the value the API defines',
+    env.name === 'CLIENT' && env.toString() === 'CLIENT');
+
+  const viaCall = surface.call('net.fabricmc.loader.api.SemanticVersion#parse (Ljava/lang/String;)Lnet/fabricmc/loader/api/SemanticVersion;', '3.1.0');
+  check('SemanticVersion.parse is answered through the surface, not only by the class',
+    viaCall.getVersionComponent(1) === 1, viaCall.toString());
+}
+
 /* ---------- the measurement ---------- */
 
 const jarPath = path.join(__dirname, '..', 'appleskin-fabric-mc26.2-3.0.10.jar');

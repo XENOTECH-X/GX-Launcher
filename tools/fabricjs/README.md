@@ -251,11 +251,13 @@ So AppleSkin's HUD work — ten `@Inject`s, all honourable — is not the part s
 and the screen. Its networking is, and that is one channel to open, not an API to port.
 
 Across the jars in this checkout — Mod Menu, placeholder-api, AppleSkin — 21 members of
-fabric-api are named in total: 7 served, 1 pending, 13 refused or not known. Mod Menu alone
-accounts for nine of those and they are not exotic: `ClientTickEvents#END_CLIENT_TICK`,
-`ScreenEvents#AFTER_INIT`, `Screens#getWidgets`, `KeyMappingHelper#registerKeyMapping` need
-hooks into the compiled client, while `SemanticVersion#parse`, `ModEnvironment#CLIENT`,
-`ModOrigin$Kind#PATH`, `CustomValue$CvType#OBJECT` are value types that could simply be written.
+fabric-api are named in total: 12 served, 1 pending, 8 refused or not known. Mod Menu alone
+accounts for nine of those, and they split neatly in two: `SemanticVersion#parse`,
+`ModEnvironment#CLIENT`, `ModOrigin$Kind#PATH`, `CustomValue$CvType#OBJECT` and `#STRING` are
+value types, and they are written — a version parser, and enum constants that are the values
+the API defines. The other four are hooks: `ClientTickEvents#END_CLIENT_TICK`,
+`ScreenEvents#AFTER_INIT`, `Screens#getWidgets`, `KeyMappingHelper#registerKeyMapping` each need
+a place in the compiled client to fire from, and each is refused by name until it has one.
 
 Two consequences worth stating plainly. A mod whose fabric-api use is all init-time
 (`FabricLoader`, `EventFactory`, `*Events`) needs no additional work at all. A mod that
