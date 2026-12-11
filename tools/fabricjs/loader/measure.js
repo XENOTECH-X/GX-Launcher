@@ -180,6 +180,7 @@ function main(argv) {
        * own; "1172, and 900 of them are java.util" says where the work is. */
       const byOwner = new Map();
       const byFamily = new Map();
+      const byMember = new Map();
       for (const line of errs) {
         const m = /^cannot (?:bind|translate) ([^\s]+?)\.([A-Za-z_$][\w$]*)(?:\(|\/|<)/.exec(line);
         if (!m) continue;
@@ -189,15 +190,14 @@ function main(argv) {
           .replace(/^net\/fabricmc$/, 'net.fabricmc');
         byFamily.set(family, (byFamily.get(family) || 0) + 1);
       }
-      const top = [...byFamily].sort((a, b) => b[1] - a[1]).slice(0, 6);
-      if (top.length) lines.push('  by family: ' + top.map(([k, n]) => `${k} ${n}`).join(', '));
-      /* the exact members, so the next shim is chosen from data and not from a hunch */
-      const byMember = new Map();
       for (const line of errs) {
         const m = /^cannot bind ([^:\s]+)/.exec(line);
         if (!m) continue;
         byMember.set(m[1], (byMember.get(m[1]) || 0) + 1);
       }
+      const top = [...byFamily].sort((a, b) => b[1] - a[1]).slice(0, 6);
+      if (top.length) lines.push('  by family: ' + top.map(([k, n]) => `${k} ${n}`).join(', '));
+      /* the exact members, so the next shim is chosen from data and not from a hunch */
       const members = [...byMember].sort((a, b) => b[1] - a[1]).slice(0, 12);
       if (members.length) lines.push('  busiest members: ' + members.map(([k, n]) => `${k} ×${n}`).join(', '));
       /* For the twelve busiest, does the table have that member under *any* descriptor? A miss here
@@ -224,6 +224,13 @@ function main(argv) {
           (why ? ` | ${why}` : '') + (raw ? ` | ${raw}` : '') + (cls ? ` | ${cls}` : '');
       });
       if (shape.length) shape.forEach(line => lines.push(`  ${line}`));
+      /* every distinct unbound member, so the next fix is chosen from the whole list */
+      const all = [...byMember].sort((a, b) => b[1] - a[1]);
+      if (all.length > 12) {
+        lines.push('  all unbound members:');
+        all.slice(0, 140).forEach(([k, n]) => lines.push(`    ${k}  ×${n}`));
+        if (all.length > 140) lines.push(`    … ${all.length - 140} more`);
+      }
       const owners = [...byOwner].sort((a, b) => b[1] - a[1]).slice(0, 8);
       if (owners.length) lines.push('  busiest: ' + owners.map(([k, n]) => `${k.split('/').pop()} ${n}`).join(', '));
       errs.slice(0, 6).forEach(line => lines.push(`  ${line}`));

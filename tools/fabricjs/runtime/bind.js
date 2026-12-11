@@ -31,34 +31,8 @@
  * ever be made. These are not stubs standing in for the client — they are the parts of Java
  * that map onto JavaScript itself, and they are listed here so the mapping is visible.
  */
-const JAVA = {
-  'java.lang.Object.<init>()V': { call: () => undefined },
-  'java.lang.Object.equals(Ljava/lang/Object;)Z': { call: (self, other) => self === other },
-  'java.lang.Object.hashCode()I': { call: self => (self && self.__hash) || 0 },
-  'java.lang.Object.toString()Ljava/lang/String;': { call: self => String(self) },
-  'java.lang.Object.getClass()Ljava/lang/Class;': { call: self => self && self.$class },
-  'java.lang.String.length()I': { call: self => String(self).length },
-  'java.lang.String.equals(Ljava/lang/Object;)Z': { call: (self, other) => String(self) === String(other) },
-  'java.lang.String.hashCode()I': { call: self => { let h = 0; const t = String(self); for (let i = 0; i < t.length; i++) h = (31 * h + t.charCodeAt(i)) | 0; return h; } },
-  'java.lang.String.toString()Ljava/lang/String;': { call: self => String(self) },
-  'java.lang.String.charAt(I)C': { call: (self, i) => String(self).charCodeAt(i) },
-  'java.lang.String.isEmpty()Z': { call: self => String(self).length === 0 },
-  'java.lang.Integer.valueOf(I)Ljava/lang/Integer;': { call: (self, n) => n | 0 },
-  'java.lang.Integer.intValue()I': { call: self => self | 0 },
-  'java.lang.Double.valueOf(D)Ljava/lang/Double;': { call: (self, d) => d },
-  /* a long arrives as a BigInt, so the box is the value and hashCode is the JVM's folding of
-   * its two halves — mods use entity ids and seeds as map keys */
-  'java.lang.Long.valueOf(J)Ljava/lang/Long;': { call: (self, v) => BigInt(v) },
-  'java.lang.Long.longValue()J': { call: self => BigInt(self) },
-  'java.lang.Long.hashCode()I': { call: self => Number(BigInt.asIntN(32, BigInt(self) ^ (BigInt(self) >> 32n))) },
-  'java.lang.Long.compare(JJ)I': { call: (self, a, b) => (a < b ? -1 : a > b ? 1 : 0) },
-  'java.lang.Double.intValue()I': { call: self => self | 0 },
-  'java.lang.Boolean.valueOf(Z)Ljava/lang/Boolean;': { call: (self, b) => Boolean(b) },
-  'java.lang.Boolean.booleanValue()Z': { call: self => Boolean(self) },
-  'java.lang.Math.max(II)I': { call: (self, a, b) => Math.max(a, b) },
-  'java.lang.Math.min(II)I': { call: (self, a, b) => Math.min(a, b) },
-  'java.lang.Math.abs(I)I': { call: (self, a) => Math.abs(a) }
-};
+/* the JDK members the runtime answers, in runtime/jdk.js */
+const { JAVA } = require('./jdk');
 
 /**
  * Objects the loader itself hands to mixin code. A mixin handler's `Operation.call()` is an
@@ -165,6 +139,18 @@ function fabricCall(site, keys, fabric) {
 
 function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
   const keys = lookupKeys(site);
+
+  /* A JDK member is not in the client in a form a mod can call: TeaVM compiles the JDK into the
+   * game as it goes, so `Math.ceil` exists only if the game called `Math.ceil`. These are pure
+   * functions, so the runtime has them, and they are checked first because there is nothing to
+   * prefer in the client's answer even when it has one. */
+  const jdk = JAVA[`${keys.owner}.${keys.method}`];
+  if (jdk) {
+    return {
+      call: (self, args) => jdk(self, ...(args || [])),
+      from: `the runtime's own ${keys.owner}.${site.name} (JDK member)`
+    };
+  }
   /* what the game's source says a lost member does; built once per name table */
   const source = () => derived || defaultDerived(names, client);
   /* a member the runtime writes itself, because the client and the source both have nothing */
@@ -272,8 +258,6 @@ function resolveSite(site, { names, client, own, accessors, fabric, derived }) {
       } };
     }
     if (site.owner === 'java/lang/Object' || site.owner.startsWith('java/')) {
-      const java = JAVA[`${keys.owner}.${keys.method}`];
-      if (java) return java;
       /* a JDK member is not in `classes` (the compiler never emitted a class for java.util.List),
        * but its *name* is in the table whenever the client called that method from anywhere --
        * `size()I` has one name in the whole program. Looking it up here is what turns the JDK
