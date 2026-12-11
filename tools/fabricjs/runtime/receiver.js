@@ -117,9 +117,17 @@ function receiver(options = {}) {
      */
     instanceMethod(alias, name, desc, kind) {
       const symbol = `${alias || '?'}.${name}${desc || ''}`;
-      const key = methodKey(names, name, desc) || name;
+      /* the name the build recorded for this descriptor, if it recorded one */
+      const recorded = methodKey(names, name, desc);
+      const key = recorded || name;
       const proto = alias && global[alias] && global[alias].prototype;
-      if (kind !== 'interface' && proto && !onChain(proto, key)) {
+      /* A recorded name is used even when the class alias's own prototype does not carry it: the
+       * name is per descriptor, not per class, so it lives on whichever class implements the
+       * method (ArrayList's prototype, not List's). The call still checks the receiver, and a
+       * receiver without the property fails there with the property in the message. Only a name
+       * the table never recorded is refused here, because that one would be a property nobody
+       * named. */
+      if (!recorded && kind !== 'interface' && proto && !onChain(proto, key)) {
         return miss(symbol, `no property ${key} on ${alias}.prototype, and the table has no other name for ${name}`);
       }
       return (self, ...args) => {
