@@ -359,7 +359,7 @@ jobs:
           # everything the build prints is kept, because a failure here has to be diagnosable
           # from an annotation: the log itself is not always reachable after the fact
           set -o pipefail
-          report() { echo "::error::$1"; tail -25 workspace/build.log 2>/dev/null | tr -s '\n' ' ' | cut -c1-900 || true; }
+          report() { echo "::error::$1"; tail -25 build.log 2>/dev/null | tr -s '\n' ' ' | cut -c1-900 || true; }
           # npm is only needed by the workspace's own packaging script; a Gradle task is not
           case "$BUILD_COMMAND" in
             *node*) npm install --no-audit --no-fund 2>&1 | tee build.log ;;
@@ -387,7 +387,7 @@ jobs:
           # it touches can also be reached reflectively, which is a much larger model for the
           # dependency analyzer to hold. Kept only if the project still configures with it.
           cp target_teavm/build.gradle.kts target_teavm/build.gradle.kts.orig
-          printf '\n// fabricjs: strict, as the workspace's own linker builds the client\nteavm {\n\tall {\n\t\tstrict = true\n\t}\n}\n' >> target_teavm/build.gradle.kts
+          printf '%s\n' '' '// fabricjs: strict, the way the workspace linker builds the client' 'teavm {' '\tall {' '\t\tstrict = true' '\t}' '}' >> target_teavm/build.gradle.kts
           if ./gradlew --no-daemon --console=plain -q :target_teavm:tasks --all > strict-check.log 2>&1; then
             echo "strict mode accepted"
           else
@@ -399,7 +399,7 @@ jobs:
           # 2 GiB, and its own expensive links override that per task; a full client compiled to
           # JavaScript is one of those, and it is not a task this checkout can size. 4 GiB is
           # what a nine-minute link ends in, so the heap is raised on the command line.
-          BUILD_COMMAND="./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs=-Xmx13G -XX:MaxMetaspaceSize=1g :target_teavm:$JS_TASK"
+          BUILD_COMMAND="./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs=-Xmx13G :target_teavm:$JS_TASK"
           $BUILD_COMMAND --dry-run > dryrun.log 2>&1
           $BUILD_COMMAND --info 2>&1 | tee -a build.log
           status=${PIPESTATUS[0]}

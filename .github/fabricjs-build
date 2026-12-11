@@ -1,2 +1,2 @@
-run: strict mode + 13 GiB for the JS link; report the daemon heap in the failure
-at: 2026-12-11T06:52:03Z
+run: strict (apostrophe gone, shell syntax checked before pushing)
+at: 2026-12-11T07:09:42Z
