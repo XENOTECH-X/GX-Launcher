@@ -154,6 +154,29 @@ const site = (owner, name, desc, kind = 'virtual') => ({ id: 1, kind, owner, nam
   check('and the miss has a reason', derived.stats().refused.length === 1, JSON.stringify(derived.stats().refused));
 }
 
+/* ---------------- the table's own field, when the source says nothing ---------------- */
+
+{
+  /* a class outside the pinned source (a library, or a mod's own target) with a getter the table
+   * never recorded: the name plus the table's field is still narrower than a refusal */
+  const libNames = {
+    classes: { 'com.example.Thing': 'ex_Thing' },
+    instanceMethods: {},
+    instanceFields: { count: 'c0' },
+    staticMethods: {}
+  };
+  const derived = createDerived({ table: { bodies: {}, parents: {} }, names: libNames, client: receiver({ global: {}, names: libNames }) });
+  const read = derived.resolve({ kind: 'virtual', name: 'getCount', desc: '()I' }, 'com.example.Thing', {});
+  check('a getter outside the source reads the table field of that name', read && read.call({ c0: 12 }) === 12, read && read.from);
+  check('and says it guessed from the name, not the source', /by name: read count/.test(read.from || ''), read.from);
+  const write = derived.resolve({ kind: 'virtual', name: 'setCount', desc: '(I)V' }, 'com.example.Thing', {});
+  const thing = {};
+  write.call(thing, [3]);
+  check('a setter writes it', thing.c0 === 3, JSON.stringify(thing));
+  const none = derived.resolve({ kind: 'virtual', name: 'render', desc: '()V' }, 'com.example.Thing', {});
+  check('a name with no field behind it is still a refusal', none === null);
+}
+
 /* ---------------- the generated table itself ---------------- */
 
 check('the table is generated and says what produced it', Object.keys(table.bodies).length > 5000, Object.keys(table.bodies).length);

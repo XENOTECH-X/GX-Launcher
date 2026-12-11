@@ -98,6 +98,24 @@ function createDerived(options = {}) {
     return null;
   }
 
+  /**
+   * The field a `getX`/`isX`/`setX` name is about, when the table knows the field but the source
+   * has nothing to say — a class outside the pinned tree, or a getter whose body is not one line.
+   * Only a field the table already carries is used: this narrows a name, it does not invent one.
+   */
+  function fieldByName(name) {
+    const match = /^(get|is|has|set)([A-Z_].*)$/.exec(name);
+    if (!match) return null;
+    const bare = match[2][0].toLowerCase() + match[2].slice(1);
+    const fields = names.instanceFields || {};
+    for (const candidate of [bare, name.slice(match[1].length)]) {
+      /* the table's key, and the JavaScript property it maps to (the two differ: `bar` is `a1`) */
+      const key = Object.keys(fields).find(k => k === candidate || k.split(':')[0] === candidate);
+      if (key) return { field: candidate, key: fields[key] || candidate };
+    }
+    return null;
+  }
+
   /** the JavaScript alias for a class, spelled the table's way (dots) */
   const aliasOf = owner => (names.classes && (names.classes[owner] || names.classes[String(owner).replace(/\//g, '.')])) || null;
 
@@ -195,6 +213,28 @@ function createDerived(options = {}) {
         const built = build(candidate, site);
         if (built) { answered.push({ owner: candidate, name: site.name, desc: site.desc, from: built.from }); return built; }
       }
+      /* the source has nothing; the table may still carry the field the name is about */
+      const field = fieldByName(site.name);
+      if (field && aliasOf(ownerDot)) {
+        const isSet = /^set/.test(site.name);
+        const from = `${ownerDot}#${site.name}${site.desc || ''} (by name: ${isSet ? 'write' : 'read'} ${field.field})`;
+        answered.push({ owner: ownerDot, name: site.name, desc: site.desc, from });
+        if (isSet) {
+          return { call: (self, args) => { if (self == null) return undefined; self[field.key] = (args || [])[0]; return (args || [])[0]; }, from };
+        }
+        return {
+          call: self => {
+            if (self == null) throw new Error(`fabricjs: ${ownerDot}#${site.name} read on null`);
+            const value = self[field.key];
+            if (value === undefined) {
+              throw new Error(`fabricjs: ${ownerDot}#${site.name} is ${field.field} by name, and the object has no ${field.key}`);
+            }
+            return value;
+          },
+          from
+        };
+      }
+
       const key = `${ownerSlash}#${site.name}/${site.desc ? descriptorArity(site.desc) : 0}`;
       refused.push({ owner: ownerDot, name: site.name, why: bodies[key] ? 'the body it has is not derivable' : 'the source says nothing decidable' });
       return null;

@@ -278,6 +278,11 @@ Two different problems are in that list, and they are worth keeping apart:
   out, because a guessed number is worse than a named miss — and a delegation is only followed
   when exactly one overload of that arity exists, so an ambiguity is a refusal that names both.
 
+  A fourth, narrower step runs when the source has nothing to say — a class outside the pinned
+  tree, or a member whose body is not one line: a `getX`/`isX`/`setX` name is narrowed through a
+  field the table *already* carries, and the report says so (`by name: read count`) rather than
+  claiming the source said it.
+
   This does not summon the client's code. It re-implements one-line members against the fields the
   client does hold, which is why the remaining unanswered members are the ones whose *field* is
   gone too, or whose body the source does not decide (`Component#nullToEmpty`,
