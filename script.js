@@ -1,5 +1,5 @@
 /* ============================================================
-   GX-LAUNCHER 2.4 SCRIPT
+   GX-LAUNCHER 2.7 SCRIPT
    ============================================================ */
 
 // ===== STORAGE HELPERS =====
@@ -643,6 +643,7 @@ function redirectToSkins()        { window.location.href = 'skins.html'; }
 function redirectToMain()         { window.location.href = 'index.html'; }
 function redirectToDownloads()    { window.location.href = 'downloads.html'; }
 function redirectToSettings()     { window.location.href = 'settings.html'; }
+function redirectToPlayers()      { window.location.href = 'players.html'; }
 function redirectToChat()         { window.location.href = 'chat.html'; }
 
 function openBlankPage(link) { window.open(link); }
@@ -748,6 +749,7 @@ function resetWispUrl() {
 
 // ===== CHAT SIGN-IN STATE (sidebar name + status) =====
 const GX_CHAT_API = 'https://gx-chat.jonstearns00-3.workers.dev';
+const GX_ONLINE_API = 'https://gx-chat.xxj0nxx-xeno.workers.dev';
 function gxApplyAuth(name, remember) {
     document.querySelectorAll('.profile-name, #profile-name').forEach(el => el.textContent = name || 'Not Signed In');
     document.querySelectorAll('.profile-name').forEach(el => el.title = name ? 'Click to change your display name' : 'Sign in to add a Display Name');
@@ -936,3 +938,29 @@ async function playCustom() {
     const safe = name.replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
     setStatus('LAUNCHED <span class="hl">CUSTOM: ' + safe + '</span>');
 }
+const gxOpen = window.open;
+window.open = function (url) {
+    const w = gxOpen.apply(window, arguments);
+    const client = _selectedVersion;
+    if (w && client && !String(url).includes('discord.gg')) {
+        const id = crypto.randomUUID();
+        const beat = () => {
+            if (w.closed) return clearInterval(timer);
+            fetch(GX_ONLINE_API + '/api/players?id=' + id + '&client=' + encodeURIComponent(client)).catch(() => {});
+        };
+        const timer = setInterval(beat, 30000);
+        beat();
+    }
+    return w;
+};
+
+function gxOnline() {
+    let id = sessionStorage.getItem('gxVisitor');
+    if (!id) sessionStorage.setItem('gxVisitor', id = crypto.randomUUID());
+    fetch(GX_ONLINE_API + '/api/online?id=' + id)
+        .then(r => r.json())
+        .then(d => document.querySelectorAll('.online-nav').forEach(el => el.textContent = d.online))
+        .catch(() => {});
+}
+document.addEventListener('DOMContentLoaded', gxOnline);
+setInterval(gxOnline, 30000);

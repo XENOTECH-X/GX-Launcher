@@ -5,6 +5,14 @@ const DOWNLOAD_GROUPS = [
     "group": "Release",
     "items": [
       {
+        "folder": "26.4-wasm",
+        "label": "26.4 WASM (u0)",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
         "folder": "26.3-wasm",
         "label": "26.3 WASM (u1)",
         "multi": false,
@@ -45,6 +53,14 @@ const DOWNLOAD_GROUPS = [
         ]
       },
       {
+        "folder": "1.21.1-wasm",
+        "label": "1.21.1 WASM (u0)",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
         "folder": "1.20.6-wasm",
         "label": "1.20.6 WASM (u0)",
         "multi": false,
@@ -54,7 +70,7 @@ const DOWNLOAD_GROUPS = [
       },
       {
         "folder": "1.19.4-wasm",
-        "label": "1.19.4 WASM (u0)",
+        "label": "1.19.4 WASM (u1)",
         "multi": false,
         "files": [
           "index.html"
@@ -62,7 +78,7 @@ const DOWNLOAD_GROUPS = [
       },
       {
         "folder": "1.19.4",
-        "label": "1.19.4 (u0)",
+        "label": "1.19.4 (u1)",
         "multi": false,
         "files": [
           "index.html"
@@ -96,14 +112,6 @@ const DOWNLOAD_GROUPS = [
       {
         "folder": "1.16.5-wasm",
         "label": "1.16.5 WASM (u3)",
-        "multi": false,
-        "files": [
-          "index.html"
-        ]
-      },
-      {
-        "folder": "1.16.5",
-        "label": "1.16.5 (u3)",
         "multi": false,
         "files": [
           "index.html"
@@ -168,6 +176,22 @@ const DOWNLOAD_GROUPS = [
       {
         "folder": "1.12.2",
         "label": "1.12.2 (u3)",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "1.10.2-wasm",
+        "label": "1.10.2 WASM (u0)",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "1.10.2",
+        "label": "1.10.2 (u0)",
         "multi": false,
         "files": [
           "index.html"
@@ -753,6 +777,54 @@ const DOWNLOAD_GROUPS = [
       {
         "folder": "Dylan Client",
         "label": "Dylan Client (26.3-u1)",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "Lunar Client 26.2",
+        "label": "Lunar Client (26.2-u1) WASM",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "One Client",
+        "label": "One Client (26.2-u1) WASM",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "Dawn Client",
+        "label": "Dawn Client (26.2-u1) WASM",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "Incari Client",
+        "label": "Incari Client (26.4-u0) WASM",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "Lunar Client 1.8.8",
+        "label": "Lunar Client (1.8.8-u53) WASM",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "Forge 1.8.8",
+        "label": "Forge 1.8.8",
         "multi": false,
         "files": [
           "index.html"
