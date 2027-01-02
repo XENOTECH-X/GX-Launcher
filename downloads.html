@@ -388,6 +388,112 @@
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
+  // Swap the auto-skip ending of downloaded files for the GX-Launcher splash
+  const OLD_END = `<body style="margin:0px;width:100%;height:100%;overflow:hidden;background-color:#121212;" id="game_frame">
+    <div style="margin:0px;width:100%;height:100%;font-family:sans-serif;display:flex;align-items:center;user-select:none;display:none;" id="launch_countdown_screen">
+        <div style="margin:auto;text-align:center;color:#FFFFFF;">
+            <h1><span style="color:#FF5555;">Launching Eaglercraft</span></h1>
+            <h2>Time Remaining  <span id="launchCountdownNumber">5</span>...</h2>
+            <div style="border:2px solid #FFFFFF;width:100%;height:15px;padding:1px;margin-bottom:20vh;">
+                <div id="launchCountdownProgress" style="background-color:#555555;width:0%;height:100%;"></div>
+            </div>
+            <button id="skipCountdown" autofocus style="padding:10px 20px;font-size:1rem;color:#FFFFFF;background-color:#333333;border:none;cursor:pointer;border-radius:5px;">Skip</button>
+        </div>
+    </div>
+<script>
+    window.addEventListener("load", () => {
+        document.getElementById("skipCountdown").click();
+    });
+<\/script>
+</body>
+</html>`;
+
+  const SPLASHES = [
+    "#lax1dude",
+    "#ayunami2000",
+    "#PeytonPlayz595",
+    "#Colbster937",
+    "#Mr.Noreshare",
+    "#French",
+    "#Syntaxsavy",
+    "#Notanorangedev",
+    "#RadmanPlays",
+    "#Arlenh7",
+    "#Pangrusak",
+    "#xXJ0NXx",
+    "#TheCookering",
+    "#maz_35",
+    "#hatrix1307",
+    "#Dylaniscool",
+    "#starified",
+    "RIP EymenWSMC",
+    "RIP Barnythegod",
+    "#o_xer",
+    "#Eagler",
+    "#EaglercraftX",
+    "#Eaglercraft",
+    "YEE",
+    "DEEV",
+    ":>",
+    "#GX-Launcher",
+    "#WebMC",
+    "#Ampler Launcher",
+    "#EaglerNOA",
+    "#Feather Launcher",
+    "MADE WITH HTML!",
+    "MADE WITH JS!",
+    "TeaVM",
+    "#FNAW",
+    "Made by teens",
+    "#resent",
+    "#astra",
+    "#gx-client",
+    "#eags modpack",
+    "#eb client",
+    "#chromium client",
+    "#eagtek",
+    "#This is an Easter Egg",
+    "#This file is from GX-Launcher",
+    "#wasm",
+    "we aren't paid for this yk",
+    "this is a splash text!",
+    ".com sucks",
+    "#tuff client",
+  ];
+
+  function newEnd() {
+    const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    // The hidden span keeps the game's countdown code from failing on a missing element
+    return OLD_END
+      .replace(/\n<script>\n    window[\s\S]*?<\/script>/, '')
+      .replace('user-select:none;display:none;', 'user-select:none;')
+      // The list goes into the file, so a new entry is picked each time it is opened
+      .replace('Launching Eaglercraft</span></h1>', () =>
+        '</span></h1>\n            <script>(function(){var l=' + JSON.stringify(SPLASHES) +
+        ';document.currentScript.previousElementSibling.firstChild.textContent=l[Math.floor(Math.random()*l.length)];})();<\/script>')
+      .replace('<h2>Time Remaining  <span id="launchCountdownNumber">5</span>...</h2>',
+               '<h2>' + date + '</h2>')
+      // Countdown number goes between the bar and the Skip button
+      .replace('margin-bottom:20vh;', 'margin-bottom:10px;')
+      .replace('<button id="skipCountdown"', '<h2 id="launchCountdownNumber">5</h2>\n            <button id="skipCountdown"')
+      .replace('>Skip</button>', '>Skip</button>\n            <div style="height:20vh;"></div>');
+  }
+
+  async function rebrand(blob) {
+    // Only read the tail, since game files can be very large
+    const start = Math.max(0, blob.size - 8192);
+    const bytes = new Uint8Array(await blob.slice(start).arrayBuffer());
+    // latin1-style mapping keeps string positions equal to byte positions
+    let tail = '';
+    for (const b of bytes) tail += String.fromCharCode(b);
+    const pattern = OLD_END.trim().split('\n')
+      .map(line => line.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('\\s*');
+    const match = new RegExp(pattern + '\\s*$').exec(tail);
+    if (!match) return blob;
+    return new Blob([blob.slice(0, start + match.index), newEnd() + '\n'], { type: 'text/html' });
+  }
+
   async function downloadSingle(item, btn) {
     const original = btn.innerHTML;
     btn.disabled = true;
@@ -395,7 +501,7 @@
     try {
       const res = await fetch(pathFor(item.folder, 'index.html'));
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const blob = await res.blob();
+      const blob = await rebrand(await res.blob());
       triggerBlobDownload(blob, safeName(item.folder) + '.html');
       showToast(item.label + ' downloaded');
     } catch (e) {
@@ -416,8 +522,9 @@
         btn.textContent = 'ZIPPING ' + done + '/' + item.files.length;
         const res = await fetch(pathFor(item.folder, file));
         if (!res.ok) throw new Error('HTTP ' + res.status + ' on ' + file);
-        const buf = await res.arrayBuffer();
-        zip.file(file, buf);
+        let data = await res.blob();
+        if (/\.html?$/i.test(file)) data = await rebrand(data);
+        zip.file(file, await data.arrayBuffer());
         done++;
       }
       btn.textContent = 'COMPRESSING...';

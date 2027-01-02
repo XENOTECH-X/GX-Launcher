@@ -6,9 +6,26 @@ const DOWNLOAD_GROUPS = [
     "items": [
       {
         "folder": "26.4-wasm",
-        "label": "26.4 WASM (u0)",
+        "label": "26.4 WASM (u1)",
         "multi": false,
         "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "26.4-wasm",
+        "label": "26.4 (u1)",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "Eaglerrock",
+        "label": "Eaglerrock 26.3 WASM",
+        "multi": true,
+        "files": [
+          "coi-serviceworker.js",
           "index.html"
         ]
       },
@@ -86,32 +103,23 @@ const DOWNLOAD_GROUPS = [
       },
       {
         "folder": "1.17.1-wasm",
-        "label": "1.17.1 WASM (u1)",
-        "multi": true,
+        "label": "1.17.1 WASM (u5)",
+        "multi": false,
         "files": [
-          "assets/css/index.css",
-          "assets/css/mc.css",
-          "assets/font/mojangles.otf",
-          "assets/game/assets.epk",
-          "assets/game/assets.epk.part0",
-          "assets/game/assets.epk.part1",
-          "assets/game/assets.epk.part2",
-          "assets/game/assets.epk.part3",
-          "assets/game/classes.js",
-          "assets/game/classes.js.part0",
-          "assets/game/classes.js.part1",
-          "assets/img/dirt.png",
-          "assets/img/icon.png",
-          "assets/js/index.js",
-          "assets/js/server-writer.js",
-          "assets/js/splits.js",
-          "assets/js/worker.js",
           "index.html"
         ]
       },
       {
         "folder": "1.16.5-wasm",
         "label": "1.16.5 WASM (u3)",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "1.16.1-wasm",
+        "label": "1.16.1 WASM (u0)",
         "multi": false,
         "files": [
           "index.html"
@@ -176,6 +184,22 @@ const DOWNLOAD_GROUPS = [
       {
         "folder": "1.12.2",
         "label": "1.12.2 (u3)",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "1.11.2-wasm",
+        "label": "1.11.2 WASM (27w01a)",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "1.11.2",
+        "label": "1.11.2 (27w01a)",
         "multi": false,
         "files": [
           "index.html"
@@ -562,8 +586,40 @@ const DOWNLOAD_GROUPS = [
         ]
       },
       {
+        "folder": "indev-20100223",
+        "label": "Indev 20100223",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
         "folder": "indev-20100219-wasm",
         "label": "Indev 20100219 WASM",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "indev-20100219",
+        "label": "Indev 20100219",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "indev-20100218-wasm",
+        "label": "Indev 20100218 WASM",
+        "multi": false,
+        "files": [
+          "index.html"
+        ]
+      },
+      {
+        "folder": "indev-20100218",
+        "label": "Indev 20100218",
         "multi": false,
         "files": [
           "index.html"
@@ -580,14 +636,6 @@ const DOWNLOAD_GROUPS = [
       {
         "folder": "indev-20100214",
         "label": "Indev 20100214",
-        "multi": false,
-        "files": [
-          "index.html"
-        ]
-      },
-      {
-        "folder": "indev",
-        "label": "Indev",
         "multi": false,
         "files": [
           "index.html"

@@ -150,13 +150,21 @@
             </div>
             <input type="file" id="custom-html-input" accept=".html,.htm,text/html" style="display:none" onchange="onCustomHtml(this)" onclick="event.stopPropagation()">
             <div class="version-group-label">Release</div>
-            <div class="version-option" onclick="selectVersion('26.4-wasm','26.4 WASM (u0)',true)">
+            <div class="version-option" onclick="selectVersion('26.4-wasm','26.4 WASM (u1)',true)">
               <img src="resources/main.png">
-              <span>26.4 (u0)</span><span class="version-badge wasm">WASM</span>
+              <span>26.4 (u1)</span><span class="version-badge wasm">WASM</span>
             </div>
-            <div class="version-option" onclick="selectVersion('26.3-wasm','26.3 WASM (u0)',true)">
+            <div class="version-option" onclick="selectVersion('26.4','26.4 (u1)',false)">
               <img src="resources/main.png">
-              <span>26.3 (u0)</span><span class="version-badge wasm">WASM</span>
+              <span>26.4 (u1)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('Eaglerrock','Eaglerrock 26.3 WASM (u0)',true)">
+              <img src="resources/main.png">
+              <span>Eaglerrock 26.3</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('26.3-wasm','26.3 WASM (u1)',true)">
+              <img src="resources/main.png">
+              <span>26.3 (u1)</span><span class="version-badge wasm">WASM</span>
             </div>
             <div class="version-option" onclick="selectVersion('26.2-wasm','26.2 WASM (u1)',true)">
               <img src="resources/main.png">
@@ -229,6 +237,14 @@
             <div class="version-option" onclick="selectVersion('1.12.2','1.12.2 (u3)',false)">
               <img src="resources/main.png">
               <span>1.12.2 (u3)</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('1.11.2-wasm','1.11.2 WASM (27w01a)',true)">
+              <img src="resources/main.png">
+              <span>1.11.2 (27w01a)</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('1.11.2','1.11.2 (27w01a)',false)">
+              <img src="resources/main.png">
+              <span>1.11.2 (27w01a)</span>
             </div>
             <div class="version-option" onclick="selectVersion('1.10.2-wasm','1.10.2 WASM (u0)',true)">
               <img src="resources/main.png">
@@ -406,25 +422,37 @@
               <img src="resources/main.png">
               <span>Infdev</span><span class="version-badge wasm">WASM</span>
             </div>
-            <div class="version-option" onclick="selectVersion('indev-20100223-wasm','Indev 20100223',true)">
+            <div class="version-option" onclick="selectVersion('indev-20100223-wasm','Indev 20100223 WASM',true)">
               <img src="resources/main.png">
               <span>Indev 20100223</span><span class="version-badge wasm">WASM</span>
             </div>
-            <div class="version-option" onclick="selectVersion('indev-20100219-wasm','Indev 20100219',true)">
+            <div class="version-option" onclick="selectVersion('indev-20100223','Indev 20100223',false)">
+              <img src="resources/main.png">
+              <span>Indev 20100223</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('indev-20100219-wasm','Indev 20100219 WASM',true)">
               <img src="resources/main.png">
               <span>Indev 20100219</span><span class="version-badge wasm">WASM</span>
             </div>
-            <div class="version-option" onclick="selectVersion('indev-20100214-wasm','Indev 20100214',true)">
+            <div class="version-option" onclick="selectVersion('indev-20100219','Indev 20100219',false)">
+              <img src="resources/main.png">
+              <span>Indev 20100219</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('indev-20100218-wasm','Indev 20100218 WASM',true)">
+              <img src="resources/main.png">
+              <span>Indev 20100218</span><span class="version-badge wasm">WASM</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('indev-20100218','Indev 20100218',false)">
+              <img src="resources/main.png">
+              <span>Indev 20100218</span>
+            </div>
+            <div class="version-option" onclick="selectVersion('indev-20100214-wasm','Indev 20100214 WASM',true)">
               <img src="resources/main.png">
               <span>Indev 20100214</span><span class="version-badge wasm">WASM</span>
             </div>
             <div class="version-option" onclick="selectVersion('indev-20100214','Indev 20100214',false)">
               <img src="resources/main.png">
               <span>Indev 20100214</span>
-            </div>
-            <div class="version-option" onclick="selectVersion('indev','Indev',false)">
-              <img src="resources/main.png">
-              <span>Indev</span>
             </div>
             <div class="version-option" onclick="selectVersion('4K','4K',false)">
               <img src="resources/main.png">
